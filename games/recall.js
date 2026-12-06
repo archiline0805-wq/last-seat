@@ -58,7 +58,7 @@ LS.register({
 .recall-pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .recall-pad button{height:58px;border-radius:12px;border:1px solid var(--line);background:linear-gradient(180deg,#1a1a20,#111115);font-size:30px;line-height:1;padding:0}
 .recall-pad button:disabled{opacity:.35}
-.recall-pad button:not(:disabled):active{transform:scale(.95)}
+.recall-pad button:not(:disabled):active{transform:scale(.96)}
 .recall-mpad{display:grid;grid-template-columns:repeat(3,52px);gap:6px}
 .recall-mpad i{height:42px;border-radius:10px;border:1px solid var(--line);display:grid;place-items:center;font-style:normal;font-size:22px}
 .recall-talk{margin-top:12px}.recall-talk .talk{height:auto;min-height:56px;justify-content:center}.recall-talk .ln:not(:last-child){display:none}

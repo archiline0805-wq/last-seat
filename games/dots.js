@@ -112,7 +112,7 @@ LS.register({
 .dots-l{position:absolute;padding:0;border:0;background:transparent;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);z-index:1}
 .dots-l::before{content:"";position:absolute;left:50%;top:50%;border-radius:3px;background:rgba(255,255,255,.07);transform:translate(-50%,-50%)}
 .dots-l.dots-h::before{width:calc(100% - 12px);height:4px}.dots-l.dots-v::before{height:calc(100% - 12px);width:4px}
-.dots-l:not(:disabled):hover::before{background:rgba(236,210,154,.35)}
+@media (hover:hover){.dots-l:not(:disabled):hover::before{background:rgba(236,210,154,.35)}}
 .dots-l:disabled{cursor:default}
 .dots-l.dots-set::before{background:var(--c);height:5px}.dots-l.dots-v.dots-set::before{width:5px;height:calc(100% - 12px)}
 .dots-l.dots-last::before{box-shadow:0 0 8px var(--c)}

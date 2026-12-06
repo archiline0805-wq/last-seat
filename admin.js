@@ -137,8 +137,8 @@ ${ban?`<dt>정지 사유</dt><dd>${esc(ban.why)} · ${esc(when(ban.t))}</dd>`:''
 ${self?'<p class="adm-note">관리자 본인 계정이에요. 정지·지우기는 막아 두었어요.</p>':ban
   ?`<div class="adm-act"><button class="btn" type="button" data-adm="unban">정지 풀기</button></div>`
   :`<label>정지 사유(${ADM_WHY}자까지)<input class="adm-why" maxlength="${ADM_WHY}" autocomplete="off" placeholder="예: 욕설 닉네임"></label><div class="adm-act"><button class="btn adm-red" type="button" data-adm="ban">이용 정지</button></div>`}
-${self?'':`<div class="adm-act"><button class="btn ghost" type="button" data-adm="wipe">계정 기록 지우기</button></div>`}
-<p class="adm-note">정지하면 이 계정으로 로그인해도 계정에 연결되지 않고, 온라인 방을 만들거나 들어갈 수 없어요. 기록 지우기는 계정에 저장된 기록만 지워요(그 사람 기기에 남은 기록은 정지하지 않으면 다음 접속 때 다시 올라와요). 아이디까지 완전히 지우는 건 Firebase 콘솔에서 해야 해요.</p></div>
+${self?'':`<div class="adm-act"><button class="btn ghost" type="button" data-adm="rkwipe">순위 기록 지우기</button><button class="btn ghost" type="button" data-adm="wipe">계정 기록 지우기</button></div>`}
+<p class="adm-note">정지하면 이 계정으로 로그인해도 계정에 연결되지 않고, 온라인 방을 만들거나 들어갈 수 없어요. 순위 기록 지우기는 전체 순위 칸만 0으로 돌려요(이상한 기록일 때). 계정 기록 지우기는 계정에 저장된 기록과 순위 칸을 지워요(그 사람 기기에 남은 기록은 정지하지 않으면 다음 접속 때 다시 올라와요). 아이디까지 완전히 지우는 건 Firebase 콘솔에서 해야 해요.</p></div>
 <div class="adm-act"><button class="btn ghost" type="button" data-adm="back">← 회원 목록</button></div>`;
 }
 function rooms(B){
@@ -163,12 +163,13 @@ async function onClick(e){
   if(a==='back'){S.sel=null;return draw()}
   if(a==='sel'){S.sel=t.dataset.u;return draw()}
   if(a==='reload'){await(S.tab==='room'?loadRooms():loadMem());return draw()}
-  if(['ban','unban','wipe','kill','sweep'].includes(a)&&!twice(t))return;
+  if(['ban','unban','wipe','rkwipe','kill','sweep'].includes(a)&&!twice(t))return;
   S.busy=true;t.disabled=true;
   try{
     if(a==='ban'){await db().doc('bans/'+S.sel).set({t:SV(),why:admWhy(($m('.adm-why')||{}).value)});S.bans[S.sel]={why:admWhy(($m('.adm-why')||{}).value),t:Date.now()};say('이용을 정지했어요')}
     else if(a==='unban'){await db().doc('bans/'+S.sel).delete();delete S.bans[S.sel];say('정지를 풀었어요')}
-    else if(a==='wipe'){await db().doc('saves/'+S.sel).delete();S.rows=S.rows.filter(x=>x.uid!==S.sel);S.sel=null;say('계정 기록을 지웠어요')}
+    else if(a==='rkwipe'){await db().doc('ranks/'+S.sel).delete();say('순위 기록을 지웠어요')}
+    else if(a==='wipe'){await db().doc('ranks/'+S.sel).delete().catch(()=>{});await db().doc('saves/'+S.sel).delete();S.rows=S.rows.filter(x=>x.uid!==S.sel);S.sel=null;say('계정 기록을 지웠어요')}
     else if(a==='kill'){await closeRoom(t.dataset.c);await loadRooms();say('방을 닫았어요')}
     else if(a==='sweep'){const now=Date.now(),old=S.rooms.filter(r=>admStale(r.hb,now));for(const r of old)await closeRoom(r.code);await loadRooms();say(`오래된 방 ${old.length}개를 정리했어요`)}
   }catch(x){say(errMsg(x))}

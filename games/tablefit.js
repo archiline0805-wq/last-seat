@@ -185,7 +185,7 @@ LS.register({
 .tablefit-info b{color:var(--gold2);font-size:14px}
 .tablefit-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-bottom:8px}
 .tablefit-t{display:block;width:100%;min-width:0;text-align:center;font:inherit;color:inherit;border:1px solid var(--line);border-radius:12px;padding:6px 6px 5px;background:radial-gradient(120% 90% at 50% 0%,rgba(236,210,154,.08),transparent 60%),linear-gradient(180deg,#17161b,#0c0c0f);box-shadow:inset 0 1px 0 rgba(236,210,154,.08),0 8px 18px -12px #000;transition:border-color .2s,box-shadow .2s,opacity .2s}
-button.tablefit-t{cursor:pointer}button.tablefit-t:active{transform:scale(.97)}
+button.tablefit-t{cursor:pointer}button.tablefit-t:active{transform:scale(.96)}
 .tablefit-t[aria-pressed="true"],.tablefit-sel{border-color:var(--gold2);box-shadow:0 0 0 1px rgba(236,210,154,.55),0 0 22px -6px rgba(214,170,92,.75)}
 .tablefit-h{display:flex;align-items:baseline;gap:5px;font-size:11.5px;color:var(--mu);line-height:1.2;white-space:nowrap}
 .tablefit-h>b{font-size:13px;color:var(--tx)}

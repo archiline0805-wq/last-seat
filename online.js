@@ -9,7 +9,9 @@
 const OL_CH='ACDEFGHJKMNPQRTUVWXY3479',OL_MAX=8,OL_T=20;
 // 하트비트 5초마다 · 15초 끊기면 방장이 나간 것 · 빈 방 찾기는 2분, 방 목록은 1분 안에 살아 있던 방만 · 마감 뒤 1.2초 기다림 · 공개 5.5초 · 탈락 창 7초
 const OL_HB=5000,OL_GONE=15000,OL_LIVE=120000,OL_LIST=60000,OL_GRACE=1200,OL_SHOW=5500,OL_ELIM=7000;
-const OL_C=['#ecd29a','#f59ac0','#8fd0ff','#c3e88d','#ffb366','#d0a8ff','#74e0cc','#ff8a80'];// 사람 자리 색(봇 7색과 다르게)
+// 사람 자리 색: 금색(방장, 나와 같음) + 방 코드로 섞은 봇 색 순서. 판에는 사람 색과 겹치는 봇이 빠지고 나머지가 앉는다
+// → 8자리가 늘 서로 다른 8색, 대기실 색 = 판 색(12-07 비슷한 색 정리)
+function olCols(code){let h=0;for(const ch of String(code))h=(h*31+ch.charCodeAt(0))>>>0;return['#ecd29a',...shuffle(BOTS.map(b=>b.c),rng(h))]}
 const OL_RE=new RegExp('^['+OL_CH+']{4}$'),OL_ID=/^[A-Za-z0-9]{1,40}$/;
 const olCode=R=>Array.from({length:4},()=>OL_CH[Math.floor(R()*OL_CH.length)]).join('');
 const olOkCode=s=>typeof s==='string'&&OL_RE.test(s);
@@ -30,14 +32,14 @@ const olK=d=>d&&olI(d.r,0,1e5)&&olI(d.k,0,OL_MAX-1)?{r:d.r,k:d.k}:null;
 // 자리 순서: 방장 먼저, 그다음 들어온 순
 function olOrder(PD,host){return Object.keys(PD).sort((a,b)=>(b===host)-(a===host)||PD[a].t-PD[b].t||(a<b?-1:1)).map(id=>({id,nm:PD[id].nm}))}
 // 사람(hs=[{id,name}]) + 빈 자리 봇. 사람은 type 'human'(CORE는 봇처럼 계획만 세우고 선언·고르기는 안 함)
-function olNewGame(R,hs){
-  const S=newGame(R,null,shuffle(BOTS.map(b=>b.id),R).slice(0,OL_MAX-hs.length));
-  S.P.unshift(...hs.map((h,i)=>({id:h.id,name:h.name,c:OL_C[i%OL_C.length],type:'human',alive:true,stage:0,total:0,sits:0,hits:0,made:0,kept:0})));
+function olNewGame(R,hs,cols){
+  cols=cols||olCols('');const used=cols.slice(0,hs.length),S=newGame(R,null,shuffle(BOTS.filter(b=>!used.includes(b.c)).map(b=>b.id),R).slice(0,OL_MAX-hs.length));
+  S.P.unshift(...hs.map((h,i)=>({id:h.id,name:h.name,c:cols[i%cols.length],type:'human',alive:true,stage:0,total:0,sits:0,hits:0,made:0,kept:0})));
   return S;
 }
 // 방장 심판 상태 H. 시각은 모두 서버 시각(ms). rk=라운드 번호(판이 바뀌어도 이어서 늘림 → 지난 판 선택과 안 섞임)
 // wa=탈락 뒤 관전(방장이 대기실에서 켜고 끔): 사람이 모두 떨어져도 봇끼리 남은 판을 그대로 보여 준다(끄면 바로 계산)
-function olStart(R,hs,now,rk,wa){const H={R,S:olNewGame(R,hs),rk:rk||0,miss:{},wa:!!wa};olRound(H,now);return H}
+function olStart(R,hs,now,rk,wa,cols){const H={R,S:olNewGame(R,hs,cols),rk:rk||0,miss:{},wa:!!wa};olRound(H,now);return H}
 // 봇만 남은 판인지 · 관전 중 건너뛰기: 자리에 있던 사람 중 아직 방에 있는 사람 n, 누른 사람 k.
 // 누름 표시는 참가자 문서의 '라운드 0 + 선언 7 + 골랐음'(판 중엔 아무도 라운드 0을 안 쓰고, 대기실 '준비 완료'는 선언 -1 → 서버 규칙 칸을 늘리지 않음)
 const olBotsOnly=S=>alive(S).length>1&&!alive(S).some(p=>p.type==='human');
@@ -162,10 +164,18 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .olcd{text-align:center}
 .olcode{margin:6px 0 12px;font-family:"Noto Sans KR","Apple SD Gothic Neo",sans-serif;font-size:48px;font-weight:900;line-height:1.1;letter-spacing:.3em;padding-left:.3em;background:linear-gradient(180deg,#f6e2b0,#b8904c);-webkit-background-clip:text;background-clip:text;color:transparent}
 .olcd .btn{width:100%}
-#olPub,#olWa{margin-top:8px;min-height:40px;font-size:13px}
+/* 방 설정: 목록 줄 + 오른쪽 스위치(애플 지침 '스위치는 목록 줄 안에서', 크기는 머티리얼 3 — 판 52×32, 손잡이 꺼짐 16·켜짐 24·누름 28) */
+.olsw{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:9px 0;border:0;background:none;color:var(--tx);font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.olsw+.olsw{border-top:1px solid rgba(203,165,94,.14)}
+.olsw-t{flex:1;min-width:0}.olsw-t b{display:block;font-size:14.5px;font-weight:800;color:var(--tx)}.olsw-t small{display:block;margin-top:2px;font-size:12px;line-height:1.4;color:var(--mu)}
+.sw{position:relative;flex:none;width:52px;height:32px;border-radius:16px;background-color:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1.5px rgba(203,165,94,.42);transition:background-color .2s cubic-bezier(.2,0,0,1),box-shadow .2s cubic-bezier(.2,0,0,1)}
+.sw::after{content:"";position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background-color:#857d6e;transform:scale(.667);transition:transform .2s cubic-bezier(.2,0,0,1),background-color .2s cubic-bezier(.2,0,0,1)}
+.olsw[aria-checked=true] .sw{background-color:#d6b26a;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(0,0,0,.2),0 0 16px -5px rgba(214,170,92,.8)}
+.olsw[aria-checked=true] .sw::after{background-color:#1b1407;transform:translateX(20px)}
+.olsw:active .sw::after{transform:scale(1.167)}.olsw[aria-checked=true]:active .sw::after{transform:translateX(20px) scale(1.167)}
 .oll{display:grid;gap:6px;margin-top:8px}
 .olr{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 10px;border:1px solid rgba(203,165,94,.28);border-radius:6px;background:rgba(0,0,0,.25);color:var(--tx);font:inherit;text-align:left;cursor:pointer}
-.olr:active{background:rgba(203,165,94,.1)}
+.olr:active{background:rgba(203,165,94,.1)}@media (hover:hover){.olr:hover{border-color:rgba(203,165,94,.55)}}
 .olr-t{flex:1;min-width:0}.olr-t b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.olr-t small{display:block;font-size:12px;color:var(--mu)}
 .olr-go{flex:none;font-size:13px;font-weight:800;color:var(--gold2)}
 .olnone{margin:0;font-size:12.5px;color:var(--mu);line-height:1.5}
@@ -192,7 +202,8 @@ $('#lobby .main-sv').insertAdjacentHTML('afterend',`<div class="sec olb"><h2>친
 <div class="olmsg" id="olMsg" role="status"></div></div>`);
 $('#game').insertAdjacentHTML('beforebegin',`<section id="room" class="screen" hidden>
 <div class="top"><button class="ib" id="olQuit" type="button" aria-label="나가기">←</button><div class="ttl">친구와 온라인</div><span class="pill" id="olPill"></span></div>
-<div class="sec olcd frame"><div class="kick">ROOM CODE</div><div class="olcode" id="olCode"></div><button class="btn ghost" id="olCopy" type="button">링크 복사</button><button class="btn ghost" id="olPub" type="button" hidden></button><button class="btn ghost" id="olWa" type="button" hidden></button><div class="olurl" id="olUrl" role="status"></div></div>
+<div class="sec olcd frame"><div class="kick">ROOM CODE</div><div class="olcode" id="olCode"></div><button class="btn ghost" id="olCopy" type="button">링크 복사</button><div class="olurl" id="olUrl" role="status"></div></div>
+<div class="sec frame" id="olSet" hidden><h2>방 설정</h2><button class="olsw" id="olPub" type="button" role="switch" aria-checked="false"><span class="olsw-t"><b>방 목록에 공개</b><small></small></span><span class="sw" aria-hidden="true"></span></button><button class="olsw" id="olWa" type="button" role="switch" aria-checked="true"><span class="olsw-t"><b>탈락 뒤 관전</b><small></small></span><span class="sw" aria-hidden="true"></span></button></div>
 <div class="sec frame"><h2>자리 8칸</h2><div class="olseats" id="olSeats"></div><p class="olnote" id="olNote"></p></div>
 <div class="bar"><button class="btn cta" id="olGo" type="button">시작</button></div></section>`);
 const msg=t=>{$('#olMsg').textContent=t||''};
@@ -294,7 +305,7 @@ async function list(quiet){
 function drawList(){
   const pages=Math.max(1,Math.ceil(LR.length/OL_PG));LP=Math.min(Math.max(LP,0),pages-1);
   const pg=$('#olPg'),[pv,nx]=pg.querySelectorAll('button');pg.hidden=pages<2;$('#olPgN').textContent=`${LP+1} / ${pages}`;pv.disabled=LP===0;nx.disabled=LP===pages-1;
-  $('#olList').innerHTML=LR.length?LR.slice(LP*OL_PG,LP*OL_PG+OL_PG).map(r=>`<button class="olr" type="button" data-ol="join" data-code="${esc(r.id)}"><span class="mono" style="--c:${OL_C[0]}">${esc((r.nm||'?')[0])}</span><span class="olr-t"><b>${esc(r.nm?r.nm+'의 방':'방장 이름 없음')}</b><small>코드 ${esc(r.id)} · ${r.n}/${OL_MAX}명</small></span><span class="olr-go">들어가기</span></button>`).join('')
+  $('#olList').innerHTML=LR.length?LR.slice(LP*OL_PG,LP*OL_PG+OL_PG).map(r=>`<button class="olr" type="button" data-ol="join" data-code="${esc(r.id)}"><span class="mono" style="--c:#ecd29a">${esc((r.nm||'?')[0])}</span><span class="olr-t"><b>${esc(r.nm?r.nm+'의 방':'방장 이름 없음')}</b><small>코드 ${esc(r.id)} · ${r.n}/${OL_MAX}명</small></span><span class="olr-go">들어가기</span></button>`).join('')
     :'<p class="olnone">지금 열린 방이 없어요. 방을 만들어 친구를 불러 보세요.</p>';
 }
 async function run(f){
@@ -352,16 +363,19 @@ function tick(){
 // ── 대기실 ──
 function toRoom(){closeDlg();hideCard();clearTimers();phase='idle';C.V=null;vWatch(null);C.key=null;C.rk=0;ready();roomView();show('room')}
 function roomView(){
-  const L=olOrder(C.PD,C.hostId).slice(0,OL_MAX),g=$('#olGo');
+  const L=olOrder(C.PD,C.hostId).slice(0,OL_MAX),g=$('#olGo'),cols=olCols(C.code);
   $('#olCode').textContent=C.code;$('#olPill').textContent=`${L.length}/${OL_MAX}명`;
   $('#olSeats').innerHTML=Array.from({length:OL_MAX},(x,i)=>{const p=L[i];
     if(!p)return`<div class="ols e"><span class="mono" style="--c:#5d584f">?</span><div><b>빈 자리</b><small>시작하면 봇</small></div></div>`;
     const tag=[p.id===C.hostId?'방장':rdy(p.id)?'준비 완료':'규칙 보는 중…',p.id===U?'나':''].filter(Boolean).join(' · ');
-    return`<div class="ols"><span class="mono" style="--c:${OL_C[i]}">${esc(p.nm[0])}</span><div><b>${esc(p.nm)}</b><small>${tag||'참가'}</small></div></div>`}).join('');
+    return`<div class="ols"><span class="mono" style="--c:${cols[i]}">${esc(p.nm[0])}</span><div><b>${esc(p.nm)}</b><small>${tag||'참가'}</small></div></div>`}).join('');
   const nr=L.filter(p=>!rdy(p.id)).length;
   g.disabled=!C.host;g.textContent=C.host?(nr?`시작 · ${nr}명 규칙 보는 중`:'시작'):rdy(U)?'방장이 시작하면 바로 시작해요':'규칙을 다 보면 준비 완료돼요';
-  const pb=$('#olPub'),pub=!!(C.room&&C.room.pub);pb.hidden=!C.host;pb.setAttribute('aria-pressed',pub);pb.textContent=pub?'방 목록에 보여요 · 숨기기':'방 목록에 안 보여요 · 보이기';
-  const wb=$('#olWa'),wa=C.wa!==false;wb.hidden=!C.host;wb.setAttribute('aria-pressed',wa);wb.textContent=wa?'탈락 뒤 관전 켜짐 · 끄기':'탈락 뒤 관전 꺼짐 · 켜기';
+  // 방 설정은 방장만(관전은 방장 기기가 심판이라 방 문서에 없음). 설명 글이 지금 상태를 말해 줘서 색만으로 알리지 않는다
+  const sw=(s,on,d)=>{const b=$(s);b.setAttribute('aria-checked',on);b.querySelector('small').textContent=d},pub=!!(C.room&&C.room.pub),wa=C.wa!==false;
+  $('#olSet').hidden=!C.host;
+  sw('#olPub',pub,pub?'열린 방 목록과 빈 방 바로 입장에 보여요':'코드나 링크를 아는 사람만 들어와요');
+  sw('#olWa',wa,wa?'모두 떨어져도 봇끼리 남은 판을 봐요':'모두 떨어지면 남은 판은 바로 결과로 가요');
   $('#olNote').textContent=C.host?(nr?'규칙을 보는 사람이 있어요. 다 보면 「준비 완료」로 바뀌어요.':L.length>1?'모두 모이면 시작하세요. 빈 자리는 봇이 앉아요.':'링크를 보내 친구를 부르세요. 혼자여도 시작할 수 있어요.'):'게임은 「마지막 의자」예요. 규칙은 판에서 ? 를 누르면 보여요.';
 }
 function go(){
@@ -370,7 +384,7 @@ function go(){
   if(!hs.some(h=>h.id===U))return;// 내 참가자 문서가 아직 안 올라감
   const nr=hs.filter(h=>!rdy(h.id)).length;
   if(nr&&!confirm(`아직 ${nr}명이 규칙을 보고 있어요. 그래도 시작할까요?`))return;
-  C.H=olStart(Math.random,hs,now(),C.rk0||0,C.wa!==false);
+  C.H=olStart(Math.random,hs,now(),C.rk0||0,C.wa!==false,olCols(C.code));
   hw({st:'play',n:hs.length,g:olPub(C.H)});
 }
 function again(){C.rk0=C.H.rk;C.H=null;hw({st:'wait',g:'',n:Math.max(1,Math.min(OL_MAX,Object.keys(C.PD).length))})}

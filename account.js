@@ -96,7 +96,7 @@ ${up?'<small>비밀번호는 잊으면 찾을 수 없어요. 구글 Firebase가 
 }
 document.addEventListener('click',async e=>{
   const t=e.target.closest('#acBtn,#acAdm,[data-ac]');if(!t)return;const a=t.dataset.ac;
-  if(t.id==='acAdm'){if(uid!==ADMIN)return;if(!window.lsAdmin){t.disabled=true;try{await new Promise((ok,no)=>{const x=document.createElement('script');x.src='admin.js?v=20261206a';x.onload=ok;x.onerror=no;document.head.appendChild(x)})}catch(x){}t.disabled=false}if(window.lsAdmin)window.lsAdmin();return}
+  if(t.id==='acAdm'){if(uid!==ADMIN)return;if(!window.lsAdmin){t.disabled=true;try{await new Promise((ok,no)=>{const x=document.createElement('script');x.src='admin.js?v=20261207d';x.onload=ok;x.onerror=no;document.head.appendChild(x)})}catch(x){}t.disabled=false}if(window.lsAdmin)window.lsAdmin();return}
   if(t.id==='acBtn'){if(fa)open(uid?'me':'in');return}
   if(a==='in'||a==='up'||a==='del')return open(a);
   t.disabled=true;
@@ -106,7 +106,7 @@ document.addEventListener('click',async e=>{
     for(const k of ACC_KEYS)put(k,null);accName();closeDlg();lobby();
   }else if(a==='del2'){
     const u=fa.currentUser,keep=uid;uid='';
-    try{await db.doc('saves/'+u.uid).delete();await u.delete();closeDlg()}
+    try{await db.doc('ranks/'+u.uid).delete().catch(()=>{});if(window.RANK)RANK.drop();await db.doc('saves/'+u.uid).delete();await u.delete();closeDlg()}
     catch(x){uid=keep;sent='';openDlg(`<h3>지금은 못 지웠어요</h3><p class="mu">${/recent-login/.test(x&&x.code)?'보안을 위해 로그아웃한 뒤 다시 로그인하고 지워 주세요.':'인터넷 연결을 확인하고 다시 해 주세요.'}</p><button class="btn" data-close>확인</button>`)}
   }
 });
@@ -118,7 +118,7 @@ document.addEventListener('submit',async e=>{
   const v=n=>(f.querySelector(`[name=${n}]`)||{}).value||'',b=f.querySelector('[type=submit]'),err=s=>{f.querySelector('.err').textContent=s};
   if(f.classList.contains('acn')){// 닉네임 바꾸기: 계정에 바로 올린다
     const nk=v('nick').trim(),x=nickErr(nk);if(x)return err(x);
-    put('lastseat_nick',nk);accName();push();closeDlg();lobby();ui();return;
+    put('lastseat_nick',nk);accName();push();if(window.RANK)RANK.flush();closeDlg();lobby();ui();return;
   }
   const id=v('username').trim().toLowerCase(),pw=v('password'),up=mode==='up';
   if(!ID_RE.test(id))return err('아이디는 영어 소문자·숫자 4~12자로 해 주세요');

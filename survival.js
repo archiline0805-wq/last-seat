@@ -182,12 +182,12 @@ function card(){
 <div class="d">아침엔 공동 금고, 낮엔 메인 게임, 저녁엔 투표, 밤엔 1:1 벼랑 끝. 떠난 사람은 빈 의자 표를 남기고, 마지막 둘은 배심원 앞에서 결승을 치릅니다.</div>
 ${r.p?`<div class="d">내 기록 ${r.p}판 · 우승 ${r.w}번${r.c?` · 공동 우승 ${r.c}번`:''} · 최고 ${r.b}위</div>`:''}
 ${old?'<div class="d sv-old">규칙이 바뀌어 예전에 저장된 판은 이어 할 수 없습니다. 새로 시작해 주십시오.</div>':''}</div>
-<div class="sv-btns">${s?`<button class="btn cta" data-sv="resume">이어 하기 · ${s.phase==='final'?'결승':s.day+'일째 아침'}</button><button class="btn ghost" data-sv="new">새로 시작</button>`:`<button class="btn cta" data-sv="new">${old?'새로 시작':'서바이벌 입장'}</button>`}</div></div>`;
+<div class="sv-btns">${s?`<button class="btn cta" data-sv="resume">이어 하기<small>${s.phase==='final'?'결승':s.day+'일째 아침'}</small></button><button class="btn ghost" data-sv="new">새로 시작</button>`:`<button class="btn cta" data-sv="new">${old?'새로 시작':'서바이벌 입장'}</button>`}</div></div>`;
 }
 
 // ── 화면(공용 .btn .box .stc .flash .mono .frame을 쓰고, 여기만의 모양은 sv-) ──
 // 12-06 UI 최적화: 11px 미만 글씨(.sv-air·.sv-st small 9.5px)를 11px로
-const CSS=`.sv-btns{display:flex;gap:8px}.sv-btns .btn{flex:1;font-size:15px;padding:13px 8px}.sv-old{color:#f3c9ce}
+const CSS=`.sv-btns{display:flex;gap:8px}.sv-btns .btn{flex:1;font-size:15px;padding:13px 8px}.sv-btns .btn small{display:block;margin-top:2px;font-size:12.5px;font-weight:700;opacity:.75}.sv-old{color:#f3c9ce}
 .sv-hud{display:flex;align-items:center;gap:8px;margin:-2px 0 8px;min-height:24px}
 .sv-air{display:flex;align-items:center;gap:6px;flex:none;font-size:11px;font-weight:800;letter-spacing:.26em;color:#f3c9ce;padding:3px 7px 3px 6px;border:1px solid rgba(210,43,63,.45);border-radius:3px;background:rgba(210,43,63,.08)}
 .sv-air i{width:6px;height:6px;border-radius:50%;background:var(--crim);box-shadow:0 0 8px var(--crim);animation:blink 1.6s infinite}
@@ -355,7 +355,7 @@ async function jackpot(){
   for(const p of shuffle(al.filter(p=>p.id!=='me'),Math.random).slice(0,3)){await wait(700);say(p.id,JP_LINE[svType(p.id)](plan[p.id]))}
   await wait(500);
   const mine=me.alive&&me.chips>=SV_JP?await ask(`<div class="kick">MORNING</div><h3>공동 금고에 넣을까요?</h3>
-<p class="mu">넣은 사람이 <b>${need}명 이상</b>이면 (넣은 칩 × 3)을 ${n}명이 똑같이 나눕니다. 안 넣은 사람도 받습니다. 모자라면 넣은 칩은 사라집니다.${n>=4?'<br>성공하면 넣은 사람 가운데 한 명이 <b>숨은 방패</b>를 몰래 받습니다.':''}<br>지금 칩 ${me.chips}개.</p>`,
+<p class="mu">넣은 사람이 <b>${need}명 이상</b>이면 넣은 칩의 3배를 ${n}명이 똑같이 나눕니다. 안 넣은 사람도 받습니다. 모자라면 넣은 칩은 사라집니다.${n>=4?'<br>성공하면 넣은 사람 가운데 한 명이 <b>숨은 방패</b>를 몰래 받습니다.':''}<br>지금 칩 ${me.chips}개.</p>`,
     [{t:`넣는다 (칩 ${SV_JP}개)`,v:1},{t:'안 넣는다',v:0,ghost:1}],Math.random()<.5?1:0):0;
   if(R.dead)return null;
   const puts=al.map(p=>p.id).filter(id=>id==='me'?mine:plan[id]),jp=svJackpot(st,puts),idol=svIdolDraw(st,puts,jp.ok,Math.random);render('am');
@@ -578,6 +578,7 @@ function result(co){
   clear();run.dead=true;LASTID='survival';
   const rk=svRanking(st),pos=rk.indexOf('me')+1,me=svP(st,'me'),r=rec(),pot=svPot(st),top=co?3:1,won=pos<=top;
   r.p++;if(won)co?r.c++:r.w++;const best=won?1:pos;if(!r.b||best<r.b)r.b=best;try{localStorage.setItem(RKEY,JSON.stringify(r))}catch(e){}
+  if(window.RANK)RANK.add('s',won); // 전체 순위(공동 우승도 우승)
   $('#rk').innerHTML=won&&!co?`<div class="cone"></div><div class="bc">${CHAIR}</div><div class="kick">WINNER</div><div class="w serif" style="margin-top:6px">LAST SEAT</div><div class="mu" style="margin-top:8px">${st.day>7?'여덟':'일곱'} 밤을 버틴 단 한 사람, 당신입니다. 우승 상금 칩 ${pot}개.</div>`:
     won?`<div class="cone"></div><div class="bc">${CHAIR}</div><div class="kick">SHARED SEAT</div><div class="w serif" style="margin-top:6px">공동 우승</div><div class="mu" style="margin-top:8px">셋이 상금을 나눠 앉았습니다. 각 칩 ${Math.floor(pot/3)}개.</div>`:
     `<div class="kick">SURVIVAL OVER</div><div class="r serif">${pos}위</div><div class="mu">${co?esc(rk.slice(0,3).map(nm).join(', '))+' 셋이 상금을 나눠 앉았습니다.':esc(jo(nm(rk[0]),'이','가'))+' 마지막 의자에 앉았습니다.'}</div>`;
@@ -625,7 +626,7 @@ const INTRO_SV=()=>({kick:'SURVIVAL',slides:[
 ]});
 function rules(){openDlg(`<h3>서바이벌 규칙</h3><ol>
 <li>모두 칩 ${SV_START}개로 시작합니다. 하루는 아침·낮·저녁·밤입니다.</li>
-<li><b>아침 공동 금고</b>: 칩 ${SV_JP}개를 넣을지 몰래 정합니다. 절반 이상이 넣으면 (넣은 칩×3)을 모두가 똑같이 나누고, 넣은 사람 중 한 명이 <b>숨은 방패</b>를 받습니다. 모자라면 넣은 칩은 사라집니다.</li>
+<li><b>아침 공동 금고</b>: 칩 ${SV_JP}개를 넣을지 몰래 정합니다. 절반 이상이 넣으면 넣은 칩의 3배를 모두가 똑같이 나누고, 넣은 사람 중 한 명이 <b>숨은 방패</b>를 받습니다. 모자라면 넣은 칩은 사라집니다.</li>
 <li><b>낮 메인 게임</b>: 1·2·3등은 칩 4·2·1개, 1등은 그날 밤 <b>방패</b>. 방패는 칩 ${SV_SHIELD}개부터 살 수 있고, 살 때마다 3개씩 비싸지며 이틀 연속은 안 됩니다.</li>
 <li><b>저녁 투표</b>(5명 이상): 방패 없는 사람에게 한 표씩. 빈 의자 표를 더해 1·2위가 후보입니다. 후보가 숨은 방패를 꺼내면 다음 순위가 올라옵니다. 이틀 연속 후보였던 사람은 하루 쉽니다.</li>
 <li><b>밤</b>: 꼴찌가 후보 중 한 명을 지목하고(4명 이하면 투표 없이), 지목당한 사람이 게임을 골라 1:1 벼랑 끝. 진 사람은 떠나며 <b>빈 의자 표</b>를 남기고, 칩은 우승 상금이 됩니다.</li>

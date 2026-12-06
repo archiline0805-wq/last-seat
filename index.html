@@ -36,7 +36,6 @@ main{max-width:560px;margin:0 auto;padding:14px 14px calc(24px + env(safe-area-i
 .btn{border:0;border-radius:10px;padding:12px 16px;font-weight:800;color:#1a140a;background:linear-gradient(180deg,#e6c47f,#b38a45);box-shadow:0 2px 0 #6e5428,0 6px 18px -6px rgba(201,164,92,.6)}
 .btn.ghost{background:transparent;color:var(--gold2);border:1px solid var(--line);box-shadow:none}
 .btn:disabled{opacity:.4;cursor:default}
-.btn:not(:disabled):active{transform:translateY(1px);filter:brightness(.92)}
 .ch:not(:disabled):active{transform:scale(.96)}
 .mu{color:var(--mu)}
 /* lobby */
@@ -63,7 +62,8 @@ main{max-width:560px;margin:0 auto;padding:14px 14px calc(24px + env(safe-area-i
 .lineup{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .who{display:flex;gap:8px;align-items:center;font-size:13px}
 .who small{display:block;color:var(--mu);font-size:11.5px;line-height:1.35}
-.rec{display:flex;justify-content:space-around;text-align:center}
+.rec{display:grid;gap:10px}.rr{display:grid;grid-template-columns:62px repeat(3,minmax(0,1fr));align-items:center;text-align:center}.rr+.rr{padding-top:10px;border-top:1px solid rgba(255,255,255,.06)}
+.rec .rl{text-align:left;font-size:12.5px;font-weight:800;color:var(--gold)}
 .rec b{display:block;font-size:22px;color:var(--gold2)}
 .rec span{font-size:12px;color:var(--mu)}
 .mono{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;border:1.5px solid var(--c);color:var(--c);background:#15151a}
@@ -266,11 +266,13 @@ main{position:relative;z-index:2}
 /* 팝업(.box)은 스크롤 상자라 꺾쇠가 1px 밖으로 나가면 늘 1px 스크롤이 생겨 스크롤바가 깜빡였다(대표 12-07) → 안쪽에 맞춤 */
 .box::before{inset:0}
 /* 단추: 샴페인 금속, 누르면 눌림 */
-.btn{border-radius:6px;min-height:46px;letter-spacing:.01em;color:#1b1407;background:linear-gradient(180deg,#f6e3b2 0%,#dcb974 42%,#b58c45 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(0,0,0,.18),0 1px 0 #4d391b,0 12px 26px -14px rgba(214,170,92,.75);transition:transform .08s,filter .12s,box-shadow .12s}
+.btn{border-radius:6px;min-height:46px;letter-spacing:.01em;color:#1b1407;background:linear-gradient(180deg,#f6e3b2 0%,#dcb974 42%,#b58c45 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(0,0,0,.18),0 1px 0 #4d391b,0 12px 26px -14px rgba(214,170,92,.75);transition:transform .15s ease-out,filter .15s ease-out,box-shadow .15s ease-out}
 .btn.ghost{background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,0));color:var(--gold2);border:1px solid rgba(203,165,94,.38);box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
 .btn:disabled{opacity:1;background:#1d1c1a;color:#6f695e;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
 .btn.ghost:disabled{background:transparent;color:#5d584f;border-color:rgba(255,255,255,.08)}
-.btn:not(:disabled):active{transform:translateY(1px) scale(.985);filter:brightness(.93)}
+/* 누르면 0.96으로 줄어듦(지침 값, 모든 누름 단추 같게). 마우스가 있는 기기에서만 올렸을 때 살짝 밝게 — 폰에선 탭 뒤 :hover가 남아 눌린 채로 보임 */
+.btn:not(:disabled):active{transform:scale(.96);filter:brightness(.93)}
+@media (hover:hover){.btn:not(:disabled):hover{filter:brightness(1.07)}.btn.ghost:not(:disabled):hover{border-color:rgba(203,165,94,.62)}.btn:not(:disabled):active{filter:brightness(.93)}}
 .btn.cta{position:relative;overflow:hidden;font-size:16.5px;min-height:54px}
 .btn.cta::after{content:"";position:absolute;top:0;bottom:0;left:-40%;width:30%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:skewX(-18deg);animation:sheen 3.6s 1.2s infinite}
 @keyframes sheen{0%{left:-40%}35%,100%{left:130%}}
@@ -280,6 +282,7 @@ main{position:relative;z-index:2}
 .pill{border-radius:4px;background:rgba(0,0,0,.35);font-variant-numeric:tabular-nums;letter-spacing:.02em}
 .mono{background:radial-gradient(circle at 50% 30%,#22222a,#0b0b0f 75%);box-shadow:0 0 0 2px rgba(0,0,0,.55),0 0 12px -5px var(--c)}
 .tabs{gap:5px}.tab{border-radius:5px;background:rgba(255,255,255,.015)}
+@media (max-width:359px){.tab .tw{display:none}}
 .tab[aria-pressed="true"]{background:linear-gradient(180deg,#f3dfaf,#d2ad66);border-color:transparent;box-shadow:0 8px 18px -12px rgba(214,170,92,.8)}
 .gm{border-top-color:rgba(255,255,255,.05)}
 .tag{background:var(--crim);color:#fff;border-radius:3px;letter-spacing:.06em}
@@ -394,7 +397,7 @@ body::before{z-index:-1;opacity:1;background:url("data:image/svg+xml,%3Csvg xmln
     <div id="cat"></div>
   </div>
   <div class="sec">
-    <h2>마지막 의자 기록</h2>
+    <h2>내 기록</h2>
     <div class="rec" id="rec"></div>
   </div>
   <!-- 참가자 소개는 참고용이라 맨 아래(대표 12-07 '굳이 위에 있어야 하나') -->
@@ -469,19 +472,20 @@ body::before{z-index:-1;opacity:1;background:url("data:image/svg+xml,%3Csvg xmln
   <div class="tip">화면을 누르면 넘어갑니다</div>
 </div>
 
-<script src="survival.js?v=20261207c"></script>
+<script src="survival.js?v=20261207d"></script>
 <script>
 // CORE START — 화면과 상관없는 게임 규칙(봇 시험 sim/balance.js가 이 구간을 읽어 돌린다)
 const ROUNDS=3;
 const MYST=[-3,-1,0,3,6,9],MYST_EV=14/6;
+// 캐릭터 색(12-07 대표 '비슷한 색이 헷갈림'): 나(금색)와 흰 돌까지 넣어 OKLab 거리·색약(적색맹·녹색맹) 시뮬레이션으로 고름 — 가장 가까운 쌍 6.7→14.3, 색약 5.7→8.4
 const BOTS=[
-  {id:'gold',name:'맥스',c:'#e3b84a',type:'greedy',hint:'욕심이 많아요. 늘 큰 것을 노려요'},
-  {id:'salt',name:'노아',c:'#7fbcd0',type:'safe',hint:'작아도 확실한 쪽을 골라요'},
-  {id:'calc',name:'레오',c:'#a291f2',type:'calc',hint:'늘 확률을 따져요. 말이 적어요'},
-  {id:'puff',name:'조커',c:'#ee8c5a',type:'bluff',hint:'말이 많아요. 다 믿진 마세요'},
-  {id:'loyal',name:'케이',c:'#64c98f',type:'loyal',hint:'한 말은 꼭 지켜요'},
-  {id:'fox',name:'루나',c:'#e0566f',type:'fox',hint:'말을 자주 바꾸고 남의 길을 막아요'},
-  {id:'rabbit',name:'코코',c:'#cfc8b8',type:'coward',hint:'겁이 많아요. 사람 몰리는 곳은 피해요'},
+  {id:'gold',name:'맥스',c:'#d257a3',type:'greedy',hint:'욕심이 많아요. 늘 큰 것을 노려요'},
+  {id:'salt',name:'노아',c:'#5587dc',type:'safe',hint:'작아도 확실한 쪽을 골라요'},
+  {id:'calc',name:'레오',c:'#b59bf6',type:'calc',hint:'늘 확률을 따져요. 말이 적어요'},
+  {id:'puff',name:'조커',c:'#f29011',type:'bluff',hint:'말이 많아요. 다 믿진 마세요'},
+  {id:'loyal',name:'케이',c:'#52bf79',type:'loyal',hint:'한 말은 꼭 지켜요'},
+  {id:'fox',name:'루나',c:'#e44e35',type:'fox',hint:'말을 자주 바꾸고 남의 길을 막아요'},
+  {id:'rabbit',name:'코코',c:'#56f0ff',type:'coward',hint:'겁이 많아요. 사람 몰리는 곳은 피해요'},
 ];
 // 성격별 기울기: 1보다 크면 큰 의자 쪽, 작으면 작은 의자 쪽으로 더 간다
 const STY={greedy:1.35,safe:.6,calc:1,bluff:1.2,loyal:1,fox:1,coward:.35};
@@ -662,8 +666,11 @@ function saveRec(r){try{localStorage.setItem('lastseat_rec',JSON.stringify(r))}c
 function lobby(){
   $('#lineup').innerHTML=CAST.map((b,i)=>`<div class="who"><span class="num">${String(i+1).padStart(2,'0')}</span>${mono(b)}<div>${esc(b.name)}<small>${esc(b.hint)}</small></div></div>`).join('');
   $('#gcount').textContent=PLAN.filter(x=>x.f||x.id==='chair').length;
-  const r=loadRec();
-  $('#rec').innerHTML=`<div><b>${r.plays}</b><span>판</span></div><div><b>${r.wins}</b><span>우승</span></div><div><b>${r.best?r.best+'위':'-'}</b><span>최고 순위</span></div>`;
+  // 내 기록: 서바이벌(주 게임) + 연습장 전체(마지막 의자 포함). 저장값은 늘 검사해서 읽는다
+  const r=loadRec(),g=Object.values(recG()),ok=v=>Number.isInteger(v)&&v>=0&&v<1e6;let s={};try{s=JSON.parse(localStorage.getItem('lastseat_surv_rec')||'{}')||{}}catch(e){}
+  const sp=ok(s.p)?s.p:0,sw=(ok(s.w)?s.w:0)+(ok(s.c)?s.c:0),sb=ok(s.b)&&s.b?s.b+'위':'-',gp=r.plays+g.reduce((a,x)=>a+x.p,0),gw=r.wins+g.reduce((a,x)=>a+x.w,0);
+  const cell=(v,l)=>`<div><b>${v}</b><span>${l}</span></div>`;
+  $('#rec').innerHTML=`<div class="rr"><span class="rl">서바이벌</span>${cell(sp,'판')}${cell(sw,'우승')}${cell(sb,'최고 순위')}</div><div class="rr"><span class="rl">연습장</span>${cell(gp,'판')}${cell(gw,'1등')}${cell(gp?Math.round(gw/gp*100)+'%':'-','1등 비율')}</div>`;
   if(CUR)CUR.dead=true;spectOff();
   hideCard();renderCat();SURV.card();show('lobby');
 }
@@ -851,7 +858,7 @@ function elimDlg(r,btn){
 function result(){
   clearTimers();phase='idle';LASTID='chair';
   const rk=ranking(S),me=byId(S,'me'),pos=rk.indexOf('me')+1,rec=loadRec();
-  rec.plays++;if(pos===1)rec.wins++;if(!rec.best||pos<rec.best)rec.best=pos;saveRec(rec);
+  rec.plays++;if(pos===1)rec.wins++;if(!rec.best||pos<rec.best)rec.best=pos;saveRec(rec);if(window.RANK)RANK.add('g',pos===1);
   $('#rk').innerHTML=pos===1?`<div class="cone"></div><div class="bc">${CHAIR}</div><div class="kick">WINNER</div><div class="w serif" style="margin-top:6px">LAST SEAT</div><div class="mu" style="margin-top:8px">마지막 의자의 주인은, 당신입니다.</div>`:
     `<div class="kick">GAME OVER</div><div class="r serif">${pos}위</div><div class="mu">${esc(jo(byId(S,rk[0]).name,'이','가'))} 마지막 의자에 앉았습니다.</div>`;
   $('#final').innerHTML=rk.map((id,i)=>{const p=byId(S,id);return`<div class="row">${i+1}. ${mono(p)}<span class="n">${esc(p.name)}</span>${i===0?'<b style="color:var(--gold2)">우승</b>':''}</div>`}).join('');
@@ -935,7 +942,7 @@ const SLOW=new URLSearchParams(location.search).has('slow'); // 화면 시험에
 // 게임 진행 빠르기: 봇 생각·결과 보여 주는 틈을 모두 이 배율만큼 늘린다(대표 12-06 '봇 플레이가 너무 빨라 순식간에 넘어감' → 1.5배)
 const PACE=1.5;
 const DEV=new URLSearchParams(location.search).get('dev'); // 만드는 중인 게임 파일을 시험으로 불러오기(?dev=<id>)
-const GVER='20261207c';
+const GVER='20261207d';
 // f:1 = 파일이 있음(없는 건 '곧 열려요'로만 보인다)
 // 12-06 대표 결정으로 목록에서 뺀 게임(파일은 games/에 남김): memory 짝 맞추기·blackjack 블랙잭·spot 틀린 그림 찾기·recall 순간 기억·omok 오목
 const PLAN=[
@@ -976,7 +983,7 @@ const PLAN=[
   {id:'bid4',cat:'final',t:'경매 사목',d:'칸마다 몰래 칩을 걸어 더 건 쪽이 돌을 놓아요. 넷을 한 줄로.',f:1},
   {id:'seize',cat:'final',t:'의자 쟁탈',d:'둘이 동시에 몰래 움직여 의자를 차지해요.',f:1},
 ];
-const CATS=[['main','메인 게임','GAME'],['cliff','벼랑 끝','CLIFF'],['puzzle','재도전 퍼즐','PUZZLE'],['final','결승 보드','FINAL']];
+const CATS=[['main','메인 게임','GAME'],['cliff','벼랑 끝','CLIFF'],['puzzle','<span class="tw">재도전 </span>퍼즐','PUZZLE'],['final','결승 보드','FINAL']];
 PLAN.forEach(x=>{const c=CATS.find(c=>c[0]===x.cat),i=PLAN.filter(y=>y.cat===x.cat).indexOf(x)+1;x.no=`${c[2]} ${String(i).padStart(2,'0')}`});
 const GAMES={};
 let TAB='main',CUR=null,LASTID=null;
@@ -1005,7 +1012,7 @@ function renderCat(){
   $('#tabs').innerHTML=CATS.map(([k,t])=>{const l=PLAN.filter(x=>x.cat===k);return`<button class="tab" data-tab="${k}" role="tab" aria-pressed="${k===TAB}">${t}<small>${l.filter(ready).length}/${l.length}</small></button>`}).join('');
   const rg=recG();
   $('#cat').innerHTML=PLAN.filter(x=>x.cat===TAB).map(x=>{const g=GAMES[x.id],ok=ready(x),r=rg[x.id];
-    return`<div class="gm${ok?'':' lock'}"><div class="t"><span class="no">${esc(x.no)}</span><b>${esc(g?g.title:x.t)}</b><div class="d">${esc(g&&g.desc||x.d)}${ok?'':' 곧 열려요.'}</div>${r?`<div class="d">내 기록 ${r.p}판 · 1위 ${r.w}번</div>`:''}</div>${ok?`<button class="btn sm" data-play="${x.id}">시작</button>`:''}</div>`}).join('');
+    return`<div class="gm${ok?'':' lock'}"><div class="t"><span class="no">${esc(x.no)}</span><b>${esc(g?g.title:x.t)}</b><div class="d">${esc(g&&g.desc||x.d)}${ok?'':' 곧 열려요.'}</div>${r?`<div class="d">내 기록 ${r.p}판 · 1위 ${r.w}번</div>`:''}</div>${ok?`<button class="btn ghost sm" data-play="${x.id}">시작</button>`:''}</div>`}).join('');
 }
 function gameRules(id){const g=GAMES[id];if(!g)return;
   openDlg(`<h3>${esc(g.title)} 규칙</h3>${g.rules||''}<button class="btn" data-close>알겠어요</button>${g.intro?`<button class="btn ghost" data-intro="${id}" style="margin-top:8px">딜러 설명 다시 보기</button>`:''}`)}
@@ -1066,7 +1073,7 @@ function gameResult(g,P,res){
   const ids=P.map(p=>p.id),order=(Array.isArray(res.order)?res.order:[]).filter((id,i,a)=>ids.includes(id)&&a.indexOf(id)===i);
   for(const id of ids)if(!order.includes(id))order.push(id);
   const solo=P.length===1,pos=order.indexOf('me')+1,draw=!solo&&res.draw===true,win=solo?!!res.solved:!draw&&pos===1,sc=res.score||{},unit=esc(res.unit||'점');
-  saveG(g.id,solo?(win?1:2):pos);LASTID=g.id;
+  saveG(g.id,solo?(win?1:2):pos);LASTID=g.id;if(window.RANK)RANK.add('g',win);
   const top=P.find(p=>p.id===order[0]);
   $('#rk').innerHTML=win?`<div class="cone"></div><div class="bc">${CHAIR}</div><div class="kick">${solo?'CLEAR':'WINNER'}</div><div class="w serif" style="margin-top:6px">${esc(g.title)}</div><div class="mu" style="margin-top:8px">${solo?'재도전 성공입니다.':'1위입니다. 축하합니다.'}</div>`:
     draw?`<div class="kick">DRAW</div><div class="r serif">무승부</div><div class="mu">${esc(res.note||'승부가 나지 않았습니다.')}</div>`:
@@ -1106,7 +1113,7 @@ document.addEventListener('keydown',e=>{
 $('#stc').onclick=hideCard;
 lobby();opening();loadGames();
 </script>
-<script src="account.js?v=20261206e"></script>
-<script src="online.js?v=20261207c"></script>
+<script src="account.js?v=20261207d"></script>
+<script src="online.js?v=20261207d"></script>
 </body>
 </html>
