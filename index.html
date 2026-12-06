@@ -380,10 +380,6 @@ body::before{z-index:-1;opacity:1;background:url("data:image/svg+xml,%3Csvg xmln
     <div id="svcard"></div>
   </div>
   <div class="sec">
-    <h2>참가자 8인</h2>
-    <div class="lineup" id="lineup"></div>
-  </div>
-  <div class="sec">
     <h2>연습장 · 게임 <span id="gcount">34</span>종</h2>
     <div class="tabs" id="tabs" role="tablist"></div>
     <div id="cat"></div>
@@ -391,6 +387,11 @@ body::before{z-index:-1;opacity:1;background:url("data:image/svg+xml,%3Csvg xmln
   <div class="sec">
     <h2>마지막 의자 기록</h2>
     <div class="rec" id="rec"></div>
+  </div>
+  <!-- 참가자 소개는 참고용이라 맨 아래(대표 12-07 '굳이 위에 있어야 하나') -->
+  <div class="sec">
+    <h2>참가자 8인</h2>
+    <div class="lineup" id="lineup"></div>
   </div>
   <div style="margin-top:14px"><button class="btn ghost" style="width:100%" data-sv="rules">서바이벌 규칙 보기</button></div>
   <footer>© 2026 LAST SEAT</footer>
@@ -898,7 +899,7 @@ function slide(){
   const sl=IX.g.slides,s=sl[IX.i],lastS=IX.i===sl.length-1;
   $('#iStage').innerHTML=s.art;$('#iMemo').textContent='';
   $('#iDots').innerHTML=sl.map((x,j)=>`<i class="${j===IX.i?'on':''}"></i>`).join('');
-  $('#iNext').textContent=lastS?(IX.mode==='start'?'게임 시작':'돌아가기'):'다음';$('#iPrev').disabled=IX.i===0;
+  $('#iNext').textContent=lastS?(IX.mode==='start'?'게임 시작':IX.mode==='ready'?'준비 완료':'돌아가기'):'다음';$('#iPrev').disabled=IX.i===0;
   typeLine(s.line,()=>{$('#iMemo').textContent=s.memo||''});
 }
 // 타자 치듯 자막: 아직 안 나온 글자는 투명하게 둬서 줄바꿈이 흔들리지 않게 한다
@@ -914,7 +915,8 @@ function introNext(){if(!IX)return;if(typ){typ.finish();return}if(IX.i<IX.g.slid
 function closeIntro(go){
   if(typ){clearInterval(typ.h);typ=null}
   const m=IX&&IX.mode,id=IX&&IX.id,th=IX&&IX.then;IX=null;$('#intro').hidden=true;
-  if(go&&m==='start')th?th():id==='chair'?start():startGame(id);
+  // ready = 온라인 대기실: 끝까지 보든 건너뛰든 닫으면 '준비 완료'(online.js)
+  if(m==='ready'){if(th)th()}else if(go&&m==='start')th?th():id==='chair'?start():startGame(id);
 }
 // ── 게임 목록·공용 판: 게임마다 games/<id>.js 파일 하나(만드는 법은 games/README.md) ──
 const AUTO=new URLSearchParams(location.search).get('auto'); // 화면 시험용: ?auto=<id> 이면 내 차례도 자동
@@ -1078,6 +1080,6 @@ $('#stc').onclick=hideCard;
 lobby();opening();loadGames();
 </script>
 <script src="account.js?v=20261206e"></script>
-<script src="online.js?v=20261206c"></script>
+<script src="online.js?v=20261207a"></script>
 </body>
 </html>

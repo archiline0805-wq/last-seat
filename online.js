@@ -138,6 +138,9 @@ const now=()=>Date.now()+(C&&C.skew||0);// 서버 시각 어림(기기 시계 �
 const SV=()=>firebase.firestore.FieldValue.serverTimestamp(),ms=t=>t&&t.toMillis?t.toMillis():NaN;
 const rref=code=>db.doc('rooms/'+code),sub=(c,id)=>rref(C.code).collection(c).doc(id||U);
 const warn=e=>console.warn('online',e&&e.code||e);
+// 대기실 준비: 방장이 아니면 규칙 소개를 닫아야 준비(p.d=true, 라운드 번호 0 — 판의 라운드는 1부터라 안 섞임)
+const rdy=id=>id===C.hostId||!!(C.PD[id]&&C.PD[id].d&&C.PD[id].r===0);
+const ready=()=>{if(C&&!C.host&&!C.V)my({d:true})};
 
 document.head.insertAdjacentHTML('beforeend',`<style>
 .olp{margin:0;font-size:13px;color:var(--mu);line-height:1.5}
@@ -250,6 +253,8 @@ async function join(code){
   if(d.st!=='wait'&&!inGame)return msg('이미 게임 중인 방이에요');
   if(d.st==='wait'&&d.host!==U&&d.n>=OL_MAX)return msg('방이 꽉 찼어요');
   enter(code,d.host===U);if(!inGame)my({});// 하던 판에 다시 들어오면 내 문서는 그대로
+  // 규칙을 아는 사람은 건너뛰고, 모르는 사람은 읽는 동안 방장이 기다린다(대표 12-06)
+  if(!inGame&&d.st==='wait'&&d.host!==U&&!AUTO)openIntro('ready','chair',ready);
 }
 async function auto(){
   msg('빈 방을 찾는 중…');await conn();
@@ -290,6 +295,7 @@ function bye(c){
 }
 function leave(t){
   if(!C)return;const c=C;C=null;clearInterval(c.iv);(c.un||[]).forEach(f=>f());bye(c);
+  if(IX)closeIntro(false);
   clearTimers();phase='idle';const a=$('#again');a.textContent='다시 하기';a.disabled=false;
   try{history.replaceState(null,'',location.pathname+(FAKE?'?olfake':FB?'?fb':''))}catch(e){}
   closeDlg();lobby();msg('');
@@ -326,22 +332,25 @@ function tick(){
 }
 
 // ── 대기실 ──
-function toRoom(){closeDlg();hideCard();clearTimers();phase='idle';C.V=null;C.key=null;C.rk=0;roomView();show('room')}
+function toRoom(){closeDlg();hideCard();clearTimers();phase='idle';C.V=null;C.key=null;C.rk=0;ready();roomView();show('room')}
 function roomView(){
   const L=olOrder(C.PD,C.hostId).slice(0,OL_MAX),g=$('#olGo');
   $('#olCode').textContent=C.code;$('#olPill').textContent=`${L.length}/${OL_MAX}명`;
   $('#olSeats').innerHTML=Array.from({length:OL_MAX},(x,i)=>{const p=L[i];
     if(!p)return`<div class="ols e"><span class="mono" style="--c:#5d584f">?</span><div><b>빈 자리</b><small>시작하면 봇</small></div></div>`;
-    const tag=[p.id===C.hostId?'방장':'',p.id===U?'나':''].filter(Boolean).join(' · ');
+    const tag=[p.id===C.hostId?'방장':rdy(p.id)?'준비 완료':'규칙 보는 중…',p.id===U?'나':''].filter(Boolean).join(' · ');
     return`<div class="ols"><span class="mono" style="--c:${OL_C[i]}">${esc(p.nm[0])}</span><div><b>${esc(p.nm)}</b><small>${tag||'참가'}</small></div></div>`}).join('');
-  g.disabled=!C.host;g.textContent=C.host?'시작':'방장이 시작하면 바로 시작해요';
+  const nr=L.filter(p=>!rdy(p.id)).length;
+  g.disabled=!C.host;g.textContent=C.host?(nr?`시작 · ${nr}명 규칙 보는 중`:'시작'):rdy(U)?'방장이 시작하면 바로 시작해요':'규칙을 다 보면 준비 완료돼요';
   const pb=$('#olPub'),pub=!!(C.room&&C.room.pub);pb.hidden=!C.host;pb.setAttribute('aria-pressed',pub);pb.textContent=pub?'방 목록에 보여요 · 숨기기':'방 목록에 안 보여요 · 보이기';
-  $('#olNote').textContent=C.host?(L.length>1?'모두 모이면 시작하세요. 빈 자리는 봇이 앉아요.':'링크를 보내 친구를 부르세요. 혼자여도 시작할 수 있어요.'):'게임은 「마지막 의자」예요. 규칙은 판에서 ? 를 누르면 보여요.';
+  $('#olNote').textContent=C.host?(nr?'규칙을 보는 사람이 있어요. 다 보면 「준비 완료」로 바뀌어요.':L.length>1?'모두 모이면 시작하세요. 빈 자리는 봇이 앉아요.':'링크를 보내 친구를 부르세요. 혼자여도 시작할 수 있어요.'):'게임은 「마지막 의자」예요. 규칙은 판에서 ? 를 누르면 보여요.';
 }
 function go(){
   if(!C||!C.host||C.H&&C.H.ph!=='end')return;
   const hs=olOrder(C.PD,U).slice(0,OL_MAX).map(x=>({id:x.id,name:x.nm}));
   if(!hs.some(h=>h.id===U))return;// 내 참가자 문서가 아직 안 올라감
+  const nr=hs.filter(h=>!rdy(h.id)).length;
+  if(nr&&!confirm(`아직 ${nr}명이 규칙을 보고 있어요. 그래도 시작할까요?`))return;
   C.H=olStart(Math.random,hs,now(),C.rk0||0);
   hw({st:'play',n:hs.length,g:olPub(C.H)});
 }
