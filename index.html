@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@600;900&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#090a0e;--line:rgba(201,164,92,.26);--gold:#c9a45c;--gold2:#ecd29a;--tx:#ece6d8;--mu:#8e8a80;--red:#e0574d;--grn:#5bbf8a;--card:rgba(255,255,255,.035)}
+:root{--bg:#090a0e;--line:rgba(201,164,92,.26);--gold:#c9a45c;--gold2:#ecd29a;--tx:#ece6d8;--mu:#8e8a80;--red:#e0574d;--grn:#5bbf8a;--crim:#d23a48;--card:rgba(255,255,255,.035)}
 *{box-sizing:border-box;touch-action:manipulation}
 [hidden]{display:none!important}
 html{background:var(--bg)}
@@ -76,7 +76,7 @@ footer{text-align:center;font-size:11px;color:#55534d;margin-top:22px}
 .seat.out{opacity:0;transform:translate(-50%,-50%) scale(.3)}
 .fl{position:absolute;left:50%;top:-4px;transform:translateX(-50%);font-weight:900;font-size:16px;animation:up 1.3s forwards;pointer-events:none;text-shadow:0 1px 4px #000}
 .fl.p{color:var(--grn)}.fl.n{color:var(--red)}
-.talk{border:1px solid var(--line);border-radius:12px;padding:7px 10px;background:rgba(0,0,0,.28);font-size:13px;line-height:1.45;height:84px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
+.talk{border:1px solid var(--line);border-radius:12px;padding:7px 10px;background:rgba(0,0,0,.28);font-size:13px;line-height:1.45;height:94px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
 .ln{display:flex;gap:6px;align-items:flex-start;animation:fin .3s}
 .ln b{flex:none;font-size:12px}
 .ln.sys{color:var(--gold2)}
@@ -118,6 +118,103 @@ footer{text-align:center;font-size:11px;color:#55534d;margin-top:22px}
 .stats b{display:block;font-size:20px}
 .stats span{font-size:12px;color:var(--mu)}
 .two{display:flex;gap:8px;margin-top:16px}.two .btn{flex:1}
+/* 방송 느낌: 조명·자막·타이틀 카드·탈락 연출 */
+.kick{font-size:11px;letter-spacing:.42em;padding-left:.42em;color:var(--gold);font-weight:800}
+.cone{position:absolute;left:50%;top:0;width:min(150vw,900px);height:100%;transform:translateX(-50%);clip-path:polygon(44% 0,56% 0,86% 100%,14% 100%);background:linear-gradient(rgba(255,236,190,.2),rgba(255,236,190,.015) 88%);pointer-events:none}
+.ov{position:fixed;inset:0;z-index:60;background:#050507;overflow:hidden}
+.op{z-index:70;display:grid;place-items:center;text-align:center;cursor:pointer;animation:fout .6s 5s forwards}
+.op .cone{opacity:0;animation:show 1.2s .1s forwards}
+.op .in{position:relative;padding:0 20px}
+.op svg{width:96px;height:96px;opacity:0;animation:show .8s .7s forwards;filter:drop-shadow(0 0 22px rgba(224,193,128,.6))}
+.op .kick{opacity:0;animation:show .8s 1.1s forwards;margin-top:12px}
+.op-t{margin:10px 0 0;font-size:clamp(28px,9vw,44px);font-weight:900;color:var(--gold2);letter-spacing:.3em;padding-left:.3em;opacity:0;animation:spread 1.4s 1.3s cubic-bezier(.2,.7,.2,1) forwards}
+.op .cap{margin-top:26px;min-height:3.1em}
+.op .tip{position:absolute;bottom:calc(18px + env(safe-area-inset-bottom));left:0;right:0;font-size:11.5px;color:#5c5a54}
+.cap{font-size:17px;line-height:1.55;font-weight:700;color:#fff;text-shadow:0 0 2px #000,0 2px 8px #000;margin:0}
+.cap .rest{opacity:0}
+.fi{display:inline-block;animation:fin .5s}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.intro{display:flex;flex-direction:column;padding:calc(14px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom))}
+.intro>*{position:relative;width:100%;max-width:560px;margin-left:auto;margin-right:auto}
+.intro>.cone{position:absolute;max-width:none;width:min(150vw,900px);opacity:.55}
+.itop{display:flex;align-items:center;justify-content:space-between}
+.skipb{background:none;border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:6px 12px;font-size:12.5px;color:var(--mu)}
+.istage{flex:1;display:grid;place-items:center;min-height:0;padding:10px 0}
+.isub{text-align:center}
+.dealer{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;letter-spacing:.2em;color:var(--gold);font-weight:800;margin-bottom:6px}
+.dm{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:#000;border:1px solid var(--gold);font-size:9px;color:var(--gold2);letter-spacing:0}
+.isub .cap{min-height:3.1em}
+.memo{font-size:12.5px;color:var(--mu);margin-top:6px;min-height:2.9em;line-height:1.45}
+.ibot{display:flex;align-items:center;gap:12px;margin-top:8px}
+.dots{flex:1;display:flex;gap:6px;align-items:center}
+.dots i{width:6px;height:6px;border-radius:3px;background:rgba(255,255,255,.16);transition:width .3s}
+.dots i.on{background:var(--gold2);width:18px}
+.ibot .btn{min-width:130px;padding:13px 18px}
+.tcard{text-align:center;animation:fin .6s}
+.tcard .tt{font-size:42px;font-weight:900;color:var(--gold2);margin:14px 0 10px;letter-spacing:.06em}
+.tcard .ts{font-size:12px;letter-spacing:.3em;color:var(--mu)}
+.tcard .ln2{width:120px;height:1px;margin:16px auto 0;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+.mcs{display:grid;grid-template-columns:repeat(4,minmax(0,64px));gap:10px;justify-content:center}
+.mc{border:1px solid var(--line);border-radius:12px;background:linear-gradient(180deg,#18181e,#0f0f13);padding:8px 2px 6px;text-align:center;animation:fin .4s backwards}
+.mc svg{width:22px;height:22px;display:block;margin:0 auto}
+.mc b{display:block;font-size:20px;color:var(--gold2);font-weight:900;line-height:1.25}
+.mc.q b{color:#b9a0f5}
+.mc .tk{display:flex;justify-content:center;gap:3px;min-height:18px;margin-top:4px}
+.mc i{display:block;font-style:normal;font-size:12px;font-weight:800;margin-top:4px}
+.mc.win{border-color:var(--grn)}.mc.win i{color:var(--grn)}
+.mc.clash{border-color:var(--crim)}.mc.clash i{color:var(--crim)}
+.big2{display:flex;gap:18px;justify-content:center}.big2 .mc{width:112px;padding:12px 4px 10px}
+.annv{display:grid;gap:16px;justify-items:center}
+.bub{display:flex;gap:7px;align-items:center;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:14px;padding:10px 14px;font-size:14.5px;animation:fin .4s}
+.bub b{font-size:13px}
+.bdgs{display:flex;gap:18px;text-align:center}
+.bdgs small{display:block;font-size:11.5px;color:var(--mu);margin-top:5px}
+.bdg{display:inline-block;font-size:12.5px;font-weight:800;border-radius:6px;padding:1px 7px;color:#1a140a;line-height:19px}
+.bdg.hi{background:var(--grn)}.bdg.lo{background:var(--red);color:#fff}
+.tlw{display:grid;gap:10px;justify-items:center;text-align:center}
+.tl{display:flex;align-items:center;gap:6px;color:var(--mu)}
+.tl span{border:1px solid var(--line);border-radius:8px;padding:6px 11px;font-weight:800;color:var(--gold2)}
+.tlb{font-size:13px;color:var(--gold2);font-weight:700}
+.mis{display:flex;gap:4px}
+.mi{width:30px;height:34px;border:1px solid var(--line);border-radius:7px;display:grid;place-items:center;animation:fin .4s backwards}
+.mi svg{width:16px;height:16px}
+.mi.gone{border-color:var(--crim);border-style:dashed;opacity:.6;position:relative}.mi.gone svg{opacity:.25}
+.mi.gone::after{content:"✕";position:absolute;color:var(--crim);font-weight:900;font-size:15px}
+.win1{position:relative;width:100%;height:100%;min-height:190px;display:grid;place-items:center;align-content:center;gap:12px}
+.win1 .cone{opacity:.9}
+.bc{position:relative}
+.bc svg{width:84px;height:84px;display:block;filter:drop-shadow(0 0 22px rgba(224,193,128,.6))}
+.castrow{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:300px}
+.castrow .mono{width:40px;height:40px;font-size:16px;animation:fin .4s backwards}
+.stc{position:fixed;inset:0;z-index:40;display:grid;place-items:center;text-align:center;background:rgba(5,5,7,.95);cursor:pointer;overflow:hidden}
+.stc>div{position:relative;animation:fin .4s}.stc>.cone{position:absolute}
+.stc .bigt{font-size:40px;font-weight:900;color:var(--gold2);margin:10px 0 8px}
+.stc .sm{font-size:13px;color:var(--mu)}
+.stc.fin .kick{color:var(--crim)}
+.dlg.el{background:radial-gradient(circle at 50% 42%,rgba(130,14,26,.38),rgba(0,0,0,.88) 70%)}
+.box.el{border-color:rgba(210,58,72,.5);box-shadow:0 0 0 1px rgba(210,58,72,.18),0 20px 60px -10px #000,0 0 70px -24px var(--crim);text-align:center}
+.box.el .kick{color:var(--crim);letter-spacing:.5em;padding-left:.5em}
+.elav{width:66px;height:66px;margin:14px auto 8px;border-radius:50%;display:grid;place-items:center;font-size:26px;font-weight:900;border:2.5px solid var(--crim);color:var(--c);background:#130c0e;box-shadow:0 0 26px -4px var(--crim);animation:thud .5s}
+.box.el h3{font-size:22px;color:#fff;margin:0}
+.box.el .sub{font-size:12px;color:var(--mu);margin-top:3px}
+.box.el .rows{text-align:left;margin-top:14px}
+.ln.sys{color:#f3ead6}
+.dl{flex:none;font-size:10px;font-weight:900;letter-spacing:.1em;color:#1a140a;background:var(--gold);border-radius:4px;padding:0 5px;line-height:17px;margin-top:1px}
+#stg::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--crim);margin-right:6px;vertical-align:1px;animation:blink 1.6s infinite}
+.hero{position:relative;overflow:hidden}
+.hero>*{position:relative}
+.hero>.cone{position:absolute;width:100%;background:linear-gradient(rgba(255,236,190,.18),transparent 92%)}
+.gm .no{display:block;font-size:10.5px;letter-spacing:.3em;color:var(--gold);font-weight:800;margin-bottom:2px}
+.who .num{flex:none;width:17px;font-size:11px;font-weight:800;color:var(--gold)}
+.rank{position:relative;overflow:hidden}
+.rank>*{position:relative}
+.rank>.cone{position:absolute;top:0}
+.rank .bc svg{margin:0 auto 6px}
+@keyframes show{to{opacity:1}}
+@keyframes spread{from{opacity:0;letter-spacing:.9em;padding-left:.9em;filter:blur(6px)}to{opacity:1;letter-spacing:.3em;padding-left:.3em;filter:none}}
+@keyframes fout{to{opacity:0;visibility:hidden}}
+@keyframes thud{0%{transform:scale(1.6);opacity:0}60%{transform:scale(.94)}100%{transform:none;opacity:1}}
+@keyframes blink{50%{opacity:.25}}
 @keyframes pulse{50%{box-shadow:0 0 4px -2px var(--red)}}
 @keyframes up{0%{opacity:0;transform:translate(-50%,6px)}20%{opacity:1}100%{opacity:0;transform:translate(-50%,-26px)}}
 @keyframes fin{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
@@ -130,27 +227,29 @@ footer{text-align:center;font-size:11px;color:#55534d;margin-top:22px}
 <main>
 <section id="lobby" class="screen">
   <div class="hero">
+    <div class="cone"></div>
+    <div class="kick" style="margin-bottom:12px">SEASON 1</div>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h10v8H7zM5.5 11.5h13v2.5h-13zM7 14v6.5M17 14v6.5M9.5 14v3.5M14.5 14v3.5" fill="none" stroke="#e0c180" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/></svg>
     <h1 class="serif">LAST SEAT</h1>
     <div class="ko">라스트 시트</div>
     <p>여덟 개의 의자. 마지막에 앉는 단 한 사람.</p>
   </div>
   <div class="sec">
-    <h2>빠른 대전</h2>
+    <h2>오늘의 게임</h2>
     <div class="gm">
-      <div class="t"><b>마지막 의자</b><span class="tag">NEW</span><div class="d">혼자 고른 의자에만 앉을 수 있어요. 한 바퀴마다 의자가 하나씩 사라지는 눈치 싸움.</div></div>
+      <div class="t"><span class="no">GAME 01</span><b>마지막 의자</b><span class="tag">NEW</span><div class="d">혼자 고른 의자에만 앉을 수 있어요. 한 바퀴마다 의자가 하나씩 사라지는 눈치 싸움.</div></div>
       <button class="btn" id="go">시작</button>
     </div>
-    <div class="gm lock"><div class="t"><b>눈치 경매</b><div class="d">1등이 가져가고, 1등이 낸 칩은 2등에게. 곧 열려요.</div></div></div>
-    <div class="gm lock"><div class="t"><b>허세 카드</b><div class="d">엎은 카드로 큰소리치고, 의심하고. 곧 열려요.</div></div></div>
-    <div class="gm lock"><div class="t"><b>호랑이와 염소</b><div class="d">전통 놀이 1:1 결승 보드. 곧 열려요.</div></div></div>
+    <div class="gm lock"><div class="t"><span class="no">GAME 02</span><b>눈치 경매</b><div class="d">1등이 가져가고, 1등이 낸 칩은 2등에게. 곧 열려요.</div></div></div>
+    <div class="gm lock"><div class="t"><span class="no">GAME 03</span><b>허세 카드</b><div class="d">엎은 카드로 큰소리치고, 의심하고. 곧 열려요.</div></div></div>
+    <div class="gm lock"><div class="t"><span class="no">FINAL</span><b>호랑이와 염소</b><div class="d">전통 놀이 1:1 결승 보드. 곧 열려요.</div></div></div>
   </div>
   <div class="sec">
     <h2>서바이벌</h2>
     <div class="gm lock" style="padding:0"><div class="t"><b>여섯 밤의 서바이벌</b><div class="d">라운지와 벼랑 끝, 숨은 금고, 1:1 결승까지. 다음 업데이트에 열려요.</div></div></div>
   </div>
   <div class="sec">
-    <h2>오늘의 참가자</h2>
+    <h2>참가자 8인</h2>
     <div class="lineup" id="lineup"></div>
   </div>
   <div class="sec">
@@ -188,6 +287,26 @@ footer{text-align:center;font-size:11px;color:#55534d;margin-top:22px}
 </main>
 
 <div class="dlg" id="dlg" hidden role="dialog" aria-modal="true"><div class="box" id="box"></div></div>
+<div class="stc" id="stc" hidden></div>
+
+<div class="ov intro" id="intro" hidden role="dialog" aria-modal="true" aria-label="게임 규칙 소개">
+  <div class="cone"></div>
+  <div class="itop"><span class="kick" id="iKick"></span><button class="skipb" id="iSkip">건너뛰기</button></div>
+  <div class="istage" id="iStage"></div>
+  <div class="isub"><div class="dealer"><span class="dm">◆</span>딜러</div><p class="cap" id="iCap" aria-hidden="true"></p><div class="memo" id="iMemo"></div><span class="sr" id="iSr" aria-live="polite"></span></div>
+  <div class="ibot"><div class="dots" id="iDots"></div><button class="btn" id="iNext">다음</button></div>
+</div>
+
+<div class="ov op" id="op" hidden aria-hidden="true">
+  <div class="cone"></div>
+  <div class="in">
+    <svg viewBox="0 0 24 24"><path d="M7 3.5h10v8H7zM5.5 11.5h13v2.5h-13zM7 14v6.5M17 14v6.5M9.5 14v3.5M14.5 14v3.5" fill="none" stroke="#e0c180" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"/></svg>
+    <div class="kick">SEASON 1</div>
+    <div class="op-t serif">LAST SEAT</div>
+    <p class="cap" id="opCap"></p>
+  </div>
+  <div class="tip">화면을 누르면 넘어갑니다</div>
+</div>
 
 <script>
 // CORE START — 화면과 상관없는 게임 규칙(봇 시험 sim/balance.js가 이 구간을 읽어 돌린다)
@@ -340,10 +459,10 @@ function loadRec(){try{const r=JSON.parse(localStorage.getItem('lastseat_rec')||
   return{plays:ok(r.plays)?r.plays:0,wins:ok(r.wins)?r.wins:0,best:ok(r.best)&&r.best<=8?r.best:0}}catch(e){return{plays:0,wins:0,best:0}}}
 function saveRec(r){try{localStorage.setItem('lastseat_rec',JSON.stringify(r))}catch(e){}}
 function lobby(){
-  $('#lineup').innerHTML=BOTS.map(b=>`<div class="who">${mono(b)}<div>${esc(b.name)}<small>${esc(b.hint)}</small></div></div>`).join('');
+  $('#lineup').innerHTML=CAST.map((b,i)=>`<div class="who"><span class="num">${String(i+1).padStart(2,'0')}</span>${mono(b)}<div>${esc(b.name)}<small>${esc(b.hint)}</small></div></div>`).join('');
   const r=loadRec();
   $('#rec').innerHTML=`<div><b>${r.plays}</b><span>판</span></div><div><b>${r.wins}</b><span>우승</span></div><div><b>${r.best?r.best+'위':'-'}</b><span>최고 순위</span></div>`;
-  show('lobby');
+  hideCard();show('lobby');
 }
 function rules(){
   openDlg(`<h3>마지막 의자 규칙</h3><ol>
@@ -353,9 +472,9 @@ function rules(){
 <li>3라운드가 한 바퀴예요. 바퀴가 끝나면 그 바퀴 칩이 <b>가장 적은 사람이 탈락</b>하고 의자가 하나 치워져요. 동점이면 전체 누적 칩이 적은 사람이 떠나요.</li>
 <li>앉기 전에 <b>📢 선언</b>으로 "나는 ○번"이라고 말할 수 있어요. 거짓말도 돼요. 봇도 말해요. 얼굴 옆 <b>📢2/3</b>은 '선언 3번 중 2번 말한 대로 앉음'이에요(초록=믿을 만함, 빨강=거짓말쟁이).</li>
 <li>마지막 의자에 앉은 한 사람이 우승, <b>LAST SEAT</b>.</li></ol>
-<button class="btn" data-close>알겠어요</button>`);
+<button class="btn" data-close>알겠어요</button><button class="btn ghost" data-intro style="margin-top:8px">딜러 설명 다시 보기</button>`);
 }
-function openDlg(html){$('#box').innerHTML=html;$('#dlg').hidden=false;const b=$('#box .btn');if(b)b.focus({preventScroll:true})}
+function openDlg(html,cls){$('#box').innerHTML=html;$('#box').className='box'+(cls?' '+cls:'');$('#dlg').className='dlg'+(cls?' '+cls:'');$('#dlg').hidden=false;const b=$('#box .btn');if(b)b.focus({preventScroll:true})}
 function closeDlg(){$('#dlg').hidden=true}
 
 function start(){
@@ -388,7 +507,7 @@ function renderTop(){
 function say(id,text){
   const p=id&&byId(S,id),d=document.createElement('div');
   d.className='ln'+(p?'':' sys');
-  d.innerHTML=p?`${mono(p,1)}<b style="color:${p.c}">${esc(p.name)}</b><span>${esc(text)}</span>`:`<span>${esc(text)}</span>`;
+  d.innerHTML=p?`${mono(p,1)}<b style="color:${p.c}">${esc(p.name)}</b><span>${esc(text)}</span>`:`<span class="dl">딜러</span><span>${esc(text)}</span>`;
   const t=$('#talk');t.appendChild(d);while(t.children.length>4)t.firstChild.remove();
   if(p&&S.ann[id]!=null&&phase==='talk'){shown.add(id);renderChairs()}
 }
@@ -419,7 +538,8 @@ function round(){
   clearTimers();sel=null;myAnn=false;last=null;shown=new Set();phase='talk';
   const lines=startRound(S);
   renderTop();renderSeats();renderChairs();setBar('pick');
-  say(null,`${alive(S).length===2?'결승':S.stageNo+'바퀴'} ${S.round}라운드 — 의자 ${S.chairs.length}개.`);
+  say(null,`${alive(S).length===2?'결승':S.stageNo+'바퀴'} ${S.round}라운드. 의자는 ${S.chairs.length}개입니다.`);
+  if(S.round===1)stageCard();
   lines.forEach((l,i)=>later(()=>say(l.id,l.text),450*(i+1)));
 }
 function pick(k){if(phase!=='talk')return;sel=k;renderChairs();setBar('pick')}
@@ -431,16 +551,16 @@ function announce(){
 }
 function sit(){
   if(phase!=='talk'||sel==null)return;
-  clearTimers();phase='reveal';
+  clearTimers();hideCard();phase='reveal';
   for(const id of Object.keys(S.ann))shown.add(id);
   last=playRound(S,sel);
   renderChairs();renderSeats();renderTop();setBar('next');
   last.forEach(r=>{if(r.got==null)return;const e=$('#s-'+r.ids[0]),f=document.createElement('span');
     f.className='fl '+(r.got>=0?'p':'n');f.textContent=fmt(r.got)+'칩';e.appendChild(f);setTimeout(()=>f.remove(),1400)});
   const mine=last[sel],c=S.chairs[sel];
-  if(mine.got!=null)say(null,`${sel+1}번 의자에 혼자 앉았어요! ${fmt(mine.got)}칩`+(c.myst?' (? 의자)':''));
-  else say(null,`${sel+1}번에서 겹쳤어요… `+jo(mine.ids.filter(id=>id!=='me').map(id=>byId(S,id).name).join(', '),'과','와')+' 함께 0칩');
-  if(S.ann.me!=null&&S.ann.me!==sel)say(null,'선언과 다른 의자에 앉았어요. 다들 기억할 거예요.');
+  if(mine.got!=null)say(null,`${sel+1}번 의자, 단독입니다. ${fmt(mine.got)}칩`+(c.myst?' (? 의자)':''));
+  else say(null,`${sel+1}번에서 겹쳤습니다. `+jo(mine.ids.filter(id=>id!=='me').map(id=>byId(S,id).name).join(', '),'과','와')+' 함께 0칩입니다.');
+  if(S.ann.me!=null&&S.ann.me!==sel)say(null,'선언과 다른 의자에 앉으셨군요. 모두 기억할 겁니다.');
 }
 function onNext(){
   if(phase!=='reveal')return;
@@ -450,10 +570,12 @@ function onNext(){
   const meOut=r.out.me,end=r.type==='end';
   const rows=r.snap.slice().reverse().map(x=>{const p=byId(S,x.id);
     return`<div class="row${x.id===r.out.id?' out':''}">${mono(p)}<span class="n">${esc(p.name)}</span><b>${x.stage}칩</b></div>`}).join('');
-  openDlg(`<h3>${S.stageNo-1}바퀴 끝 — 의자 하나가 치워져요</h3><div class="rows">${rows}</div>`+
+  openDlg(`<div class="kick">ELIMINATED</div><div class="elav" style="--c:${r.out.c}">${esc(r.out.name[0])}</div>`+
+    `<h3 class="serif">${meOut?'당신의 의자가 치워졌습니다':esc(r.out.name)+' 탈락'}</h3><div class="sub">${S.stageNo-1}바퀴 칩이 가장 적었습니다 · 의자 하나가 치워집니다</div>`+
+    (meOut?'':`<p class="say">“${esc(BYE[r.out.id])}”</p>`)+
+    `<div class="rows">${rows}</div>`+
     (r.tie?`<div class="mu" style="font-size:12.5px">동점이라 전체 누적 칩이 적은 사람이 떠나요.</div>`:'')+
-    `<p class="say">${meOut?'당신의 의자가 치워졌어요.':esc(r.out.name)+': “'+esc(BYE[r.out.id])+'”'}</p>`+
-    `<button class="btn" id="elimOk">${meOut||end?'결과 보기':alive(S).length===2?'결승으로':'다음 바퀴'}</button>`);
+    `<button class="btn" id="elimOk">${meOut||end?'결과 보기':alive(S).length===2?'결승으로':'다음 바퀴'}</button>`,'el');
   $('#s-'+r.out.id).classList.add('out');
   later(layout,650);
   $('#elimOk').onclick=()=>{closeDlg();if(meOut){finishRest(S);result()}else if(end)result();else round()};
@@ -462,26 +584,101 @@ function result(){
   clearTimers();phase='idle';
   const rk=ranking(S),me=byId(S,'me'),pos=rk.indexOf('me')+1,rec=loadRec();
   rec.plays++;if(pos===1)rec.wins++;if(!rec.best||pos<rec.best)rec.best=pos;saveRec(rec);
-  $('#rk').innerHTML=pos===1?`<div class="w serif">LAST SEAT</div><div class="mu" style="margin-top:8px">마지막 의자에 앉았어요. 우승!</div>`:
-    `<div class="r serif">${pos}위</div><div class="mu">${esc(jo(byId(S,rk[0]).name,'이','가'))} 마지막 의자에 앉았어요.</div>`;
+  $('#rk').innerHTML=pos===1?`<div class="cone"></div><div class="bc">${CHAIR}</div><div class="kick">WINNER</div><div class="w serif" style="margin-top:6px">LAST SEAT</div><div class="mu" style="margin-top:8px">마지막 의자의 주인은, 당신입니다.</div>`:
+    `<div class="kick">GAME OVER</div><div class="r serif">${pos}위</div><div class="mu">${esc(jo(byId(S,rk[0]).name,'이','가'))} 마지막 의자에 앉았습니다.</div>`;
   $('#final').innerHTML=rk.map((id,i)=>{const p=byId(S,id);return`<div class="row">${i+1}. ${mono(p)}<span class="n">${esc(p.name)}</span>${i===0?'<b style="color:var(--gold2)">우승</b>':''}</div>`}).join('');
   $('#mystats').innerHTML=`<div><b>${me.sits}</b><span>앉은 횟수</span></div><div><b>${me.hits}</b><span>겹친 횟수</span></div><div><b>${me.total}</b><span>모은 칩</span></div><div><b>${me.made?me.kept+'/'+me.made:'-'}</b><span>말한 대로</span></div>`;
   show('result');
+}
+// ── 방송 연출 ──
+const CAST=[{id:'me',name:'나',c:'#ecd29a',hint:'당신. 여덟 번째 의자의 주인 후보'},...BOTS];
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+// 바퀴가 시작될 때 잠깐 뜨는 타이틀 카드(누르면 바로 닫힘)
+let cardT=0;
+function stageCard(){
+  const n=alive(S).length,fin=n===2,c=$('#stc');
+  c.className='stc'+(fin?' fin':'');
+  c.innerHTML=`<div class="cone"></div><div>`+(fin?`<div class="kick">FINAL</div><div class="bigt serif">결승</div><div class="sm">의자 2개 · 둘 중 한 명만 남습니다</div>`:
+    `<div class="kick">STAGE ${S.stageNo}</div><div class="bigt serif">${S.stageNo}바퀴</div><div class="sm">참가자 ${n}명 · 의자 ${n}개 · 세 라운드 뒤 한 명 탈락</div>`)+`</div>`;
+  c.hidden=false;clearTimeout(cardT);cardT=setTimeout(hideCard,1800);
+}
+function hideCard(){clearTimeout(cardT);$('#stc').hidden=true}
+// 첫 화면 오프닝: 탭마다 한 번, '움직임 줄이기'를 켠 기기는 건너뜀
+function opening(){
+  let seen=null;try{seen=sessionStorage.getItem('ls_op');sessionStorage.setItem('ls_op','1')}catch(e){}
+  if(seen||RM)return;
+  const o=$('#op'),cap=t=>$('#opCap').innerHTML=`<span class="fi">${t}</span>`;
+  const ts=[setTimeout(()=>cap('여덟 명의 참가자, 여덟 개의 의자.'),2200),setTimeout(()=>cap('마지막에 앉는 사람은 단 한 명입니다.'),3600),setTimeout(end,5600)];
+  function end(){ts.forEach(clearTimeout);o.hidden=true}
+  o.onclick=end;o.hidden=false;
+}
+// 게임마다 딜러가 규칙을 소개하는 장면(자막 + 작은 그림)
+const B=id=>BOTS.find(b=>b.id===id);
+const MC=(v,o={})=>`<div class="mc${o.q?' q':''}${o.cls?' '+o.cls:''}" style="animation-delay:${o.d||0}ms">${CHAIR}<b>${v}</b>${o.tk!=null?`<span class="tk">${o.tk}</span>`:''}${o.res?`<i>${o.res}</i>`:''}</div>`;
+const INTRO={chair:{kick:'GAME 01',slides:[
+  {art:`<div class="tcard"><div class="kick">GAME 01</div><div class="tt serif">마지막 의자</div><div class="ts">MAIN MATCH · 참가자 8인</div><div class="ln2"></div></div>`,
+   line:'참가자 여러분, 첫 번째 게임을 소개하겠습니다.'},
+  {art:`<div class="mcs">${['+6','+4','+3','?','+2','+2','+1','+1'].map((v,i)=>MC(v,{q:v==='?',d:i*70})).join('')}</div>`,
+   line:'테이블에는 의자가 여덟 개. 의자마다 칩이 걸려 있습니다.',memo:'? 의자는 앉아 봐야 압니다. −3에서 +9까지.'},
+  {art:`<div class="big2">${MC('+4',{cls:'win',tk:mono(B('salt'),1),res:'혼자 → +4'})}${MC('+6',{cls:'clash',tk:mono(B('gold'),1)+mono(B('fox'),1),res:'겹침 → 0',d:250})}</div>`,
+   line:'모두 몰래 의자 하나를 고릅니다. 혼자 고른 사람만 칩을 가져갑니다.',memo:'두 명 이상 겹치면 아무도 받지 못합니다.'},
+  {art:`<div class="annv"><div class="bub">${mono(B('puff'),1)}<b style="color:${B('puff').c}">허풍선</b><span>3번! 무조건 3번이야.</span></div>
+     <div class="bdgs"><div><span class="bdg hi">📢2/3</span><small>세 번 중 두 번 지킴</small></div><div><span class="bdg lo">📢0/2</span><small>말만 하고 딴 데 앉음</small></div></div></div>`,
+   line:'앉기 전에 갈 의자를 선언할 수 있습니다. 거짓말도 허용됩니다.',memo:'다만 말한 대로 앉았는지는 모두가 봅니다.'},
+  {art:`<div class="tlw"><div class="tl"><span>1R</span>›<span>2R</span>›<span>3R</span></div><div class="tlb">= 1바퀴</div>
+     <div class="mis">${Array.from({length:8},(x,i)=>`<div class="mi${i===7?' gone':''}" style="animation-delay:${i*60}ms">${CHAIR}</div>`).join('')}</div><div class="tlb">탈락 1명 · 의자 8 → 7</div></div>`,
+   line:'세 라운드가 한 바퀴. 한 바퀴 동안 칩이 가장 적은 사람이 탈락합니다.',memo:'탈락자가 나올 때마다 의자도 하나 치워집니다. 동점이면 전체 칩이 적은 쪽이 떠납니다.'},
+  {art:`<div class="win1"><div class="cone"></div><div class="bc">${CHAIR}</div><div class="kick">LAST SEAT</div></div>`,
+   line:'마지막 의자에 앉는 단 한 사람. 그 사람이 우승자입니다.'},
+  {art:`<div class="tlw"><div class="castrow">${CAST.map((p,i)=>mono(p).replace('">',`;animation-delay:${i*80}ms">`)).join('')}</div><div class="kick">PLAYERS 8</div></div>`,
+   line:'그럼, 게임을 시작하겠습니다.'},
+]}};
+let IX=null,typ=null;
+function openIntro(mode){
+  IX={g:INTRO.chair,i:0,mode};$('#iKick').textContent=IX.g.kick;$('#intro').hidden=false;slide();$('#iNext').focus({preventScroll:true});
+}
+function slide(){
+  const sl=IX.g.slides,s=sl[IX.i],lastS=IX.i===sl.length-1;
+  $('#iStage').innerHTML=s.art;$('#iMemo').textContent='';
+  $('#iDots').innerHTML=sl.map((x,j)=>`<i class="${j===IX.i?'on':''}"></i>`).join('');
+  $('#iNext').textContent=lastS?(IX.mode==='start'?'게임 시작':'돌아가기'):'다음';
+  typeLine(s.line,()=>{$('#iMemo').textContent=s.memo||''});
+}
+// 타자 치듯 자막: 아직 안 나온 글자는 투명하게 둬서 줄바꿈이 흔들리지 않게 한다
+function typeLine(text,done){
+  const el=$('#iCap');$('#iSr').textContent=text;
+  let n=0,h=0;const paint=()=>el.innerHTML=`${esc(text.slice(0,n))}<span class="rest">${esc(text.slice(n))}</span>`;
+  const finish=()=>{clearInterval(h);typ=null;n=text.length;paint();done()};
+  if(RM){finish();return}
+  paint();h=setInterval(()=>{n++;n>=text.length?finish():paint()},34);typ={finish,h};
+}
+function introNext(){if(!IX)return;if(typ){typ.finish();return}if(IX.i<IX.g.slides.length-1){IX.i++;slide()}else closeIntro(true)}
+function closeIntro(go){
+  if(typ){clearInterval(typ.h);typ=null}
+  const m=IX&&IX.mode;IX=null;$('#intro').hidden=true;
+  if(go&&m==='start')start();
 }
 document.addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
   if(t.dataset.k!=null)pick(+t.dataset.k);
   else if(t.hasAttribute('data-rules'))rules();
   else if(t.hasAttribute('data-close'))closeDlg();
-  else if(t.id==='go'||t.id==='again')start();
+  else if(t.hasAttribute('data-intro')){closeDlg();openIntro('review')}
+  else if(t.id==='go')openIntro('start');
+  else if(t.id==='again')start();
+  else if(t.id==='iNext')introNext();
+  else if(t.id==='iSkip')closeIntro(true);
   else if(t.id==='ann')announce();
   else if(t.id==='sit')sit();
   else if(t.id==='nxt')onNext();
   else if(t.id==='home')lobby();
   else if(t.id==='quit'){if(confirm('이번 판을 그만두고 로비로 갈까요?')){clearTimers();lobby()}}
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#dlg').hidden&&$('#box [data-close]'))closeDlg()});
-lobby();
+document.addEventListener('keydown',e=>{
+  if(IX){if(e.key==='Escape')closeIntro(true);else if(e.key==='ArrowRight')introNext();return}
+  if(e.key==='Escape'&&!$('#dlg').hidden&&$('#box [data-close]'))closeDlg()});
+$('#stc').onclick=hideCard;
+lobby();opening();
 </script>
 </body>
 </html>
