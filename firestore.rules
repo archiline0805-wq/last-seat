@@ -32,6 +32,35 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // 전체 순위(rank.js): 가입한 사람(아이디·비밀번호 로그인)만 자기 칸에 쓴다. 읽기는 누구나(닉네임·판·우승 수만 있음)
+    // nm 닉네임 · sp/sw 서바이벌 판/우승 · gp/gw 연습장 판/1등 · t 쓴 시각. 한 번에 판 +1·우승 +1(그 판만큼), 30초에 한 번(rank.js rkStep과 같게 고친다)
+    function okRank(d) {
+      return d.keys().hasOnly(['nm', 'sp', 'sw', 'gp', 'gw', 't'])
+        && d.keys().hasAll(['nm', 'sp', 'sw', 'gp', 'gw', 't'])
+        && d.nm is string && d.nm.matches('^[가-힣A-Za-z0-9]{1,6}$')
+        && d.sp is int && d.sw is int && d.gp is int && d.gw is int
+        && d.sw >= 0 && d.gw >= 0 && d.sw <= d.sp && d.gw <= d.gp && d.sp <= 100000 && d.gp <= 100000
+        && d.t == request.time;
+    }
+    function rankStep(o, n) {
+      return n.sp - o.sp >= 0 && n.sp - o.sp <= 1 && n.gp - o.gp >= 0 && n.gp - o.gp <= 1
+        && n.sw - o.sw >= 0 && n.sw - o.sw <= n.sp - o.sp
+        && n.gw - o.gw >= 0 && n.gw - o.gw <= n.gp - o.gp;
+    }
+    function rankUser(uid) {
+      return request.auth != null && request.auth.uid == uid
+        && request.auth.token.firebase.sign_in_provider == 'password' && !banned();
+    }
+    match /ranks/{uid} {
+      allow read: if true;
+      allow create: if rankUser(uid) && okRank(request.resource.data)
+        && rankStep({'sp': 0, 'sw': 0, 'gp': 0, 'gw': 0}, request.resource.data);
+      allow update: if rankUser(uid) && okRank(request.resource.data)
+        && rankStep(resource.data, request.resource.data)
+        && request.time > resource.data.t + duration.value(30, 's');
+      allow delete: if (request.auth != null && request.auth.uid == uid) || isAdmin();
+    }
+
     // 친구와 온라인(online.js): 방 문서는 방장만 쓰고, 참가자는 p/{내 uid}·k/{내 uid}에만 쓴다. 읽기는 로그인(손님 포함)한 사람(k만 본인·방장)
     // 방 문서: st 상태, host 방장 uid, ts 만든 시각, hb 하트비트(늘 서버 시각), n 사람 수, pub 빈 방 입장에 보임, g 공개 게임 상태(2만 자 이하)
     function okRoom(d) {
