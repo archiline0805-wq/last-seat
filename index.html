@@ -21,6 +21,9 @@
 :root{--bg:#090a0e;--line:rgba(201,164,92,.26);--gold:#c9a45c;--gold2:#ecd29a;--tx:#ece6d8;--mu:#8e8a80;--red:#e0574d;--grn:#5bbf8a;--crim:#d23a48;--card:rgba(255,255,255,.035)}
 *{box-sizing:border-box;touch-action:manipulation}
 [hidden]{display:none!important}
+.spb{display:flex;align-items:center;gap:8px;margin:0 0 8px;padding:5px 6px 5px 12px;border:1px solid rgba(203,165,94,.32);border-radius:6px;background:rgba(214,170,92,.07);font-size:12.5px;font-weight:800;color:var(--gold2)}
+.spb span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.spb .btn{flex:none;min-height:40px;padding:6px 12px;font-size:12.5px}
+body.spect #bar{display:none}body.spect #chairs{pointer-events:none}
 html{background:var(--bg)}
 body{margin:0;color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR","Malgun Gothic",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;word-break:keep-all;min-height:100vh;background:radial-gradient(130% 60% at 50% -5%,#221c13 0%,#0d0d11 55%,var(--bg) 100%) no-repeat}
 button{font:inherit;color:inherit;cursor:pointer}
@@ -92,8 +95,11 @@ footer{text-align:center;font-size:11px;color:#55534d;margin-top:22px}
 .seat.out{opacity:0;transform:translate(-50%,-50%) scale(.3)}
 .fl{position:absolute;left:50%;top:-4px;transform:translateX(-50%);font-weight:900;font-size:16px;animation:up 1.3s forwards;pointer-events:none;text-shadow:0 1px 4px #000}
 .fl.p{color:var(--grn)}.fl.n{color:var(--red)}
-.talk{border:1px solid var(--line);border-radius:12px;padding:7px 10px;background:rgba(0,0,0,.28);font-size:13px;line-height:1.45;height:94px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
-.ln{display:flex;gap:6px;align-items:flex-start;animation:fin .3s}
+.talk{border:1px solid var(--line);border-radius:12px;padding:7px 10px;background:rgba(0,0,0,.28);font-size:13px;line-height:1.45;height:94px;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column-reverse;scrollbar-width:thin;scrollbar-color:rgba(203,165,94,.4) transparent}
+.tk{display:flex;flex-direction:column}
+.talk.new{box-shadow:inset 0 -2px 0 var(--gold)}
+@keyframes lnin{from{opacity:0}}
+.ln{display:flex;gap:6px;align-items:flex-start;animation:lnin .3s}
 .ln b{flex:none;font-size:12px}
 .ln.sys{color:var(--gold2)}
 .chairs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
@@ -257,6 +263,8 @@ main{position:relative;z-index:2}
   linear-gradient(var(--gold),var(--gold)) top right/16px 1.5px no-repeat,linear-gradient(var(--gold),var(--gold)) top right/1.5px 16px no-repeat,
   linear-gradient(var(--gold),var(--gold)) bottom left/16px 1.5px no-repeat,linear-gradient(var(--gold),var(--gold)) bottom left/1.5px 16px no-repeat,
   linear-gradient(var(--gold),var(--gold)) bottom right/16px 1.5px no-repeat,linear-gradient(var(--gold),var(--gold)) bottom right/1.5px 16px no-repeat}
+/* 팝업(.box)은 스크롤 상자라 꺾쇠가 1px 밖으로 나가면 늘 1px 스크롤이 생겨 스크롤바가 깜빡였다(대표 12-07) → 안쪽에 맞춤 */
+.box::before{inset:0}
 /* 단추: 샴페인 금속, 누르면 눌림 */
 .btn{border-radius:6px;min-height:46px;letter-spacing:.01em;color:#1b1407;background:linear-gradient(180deg,#f6e3b2 0%,#dcb974 42%,#b58c45 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(0,0,0,.18),0 1px 0 #4d391b,0 12px 26px -14px rgba(214,170,92,.75);transition:transform .08s,filter .12s,box-shadow .12s}
 .btn.ghost{background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,0));color:var(--gold2);border:1px solid rgba(203,165,94,.38);box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
@@ -277,6 +285,7 @@ main{position:relative;z-index:2}
 .tag{background:var(--crim);color:#fff;border-radius:3px;letter-spacing:.06em}
 /* 대화창 = 방송 자막 */
 .talk{border:0;border-top:1px solid rgba(203,165,94,.25);border-radius:4px;background:linear-gradient(180deg,rgba(0,0,0,.18),rgba(0,0,0,.5));box-shadow:inset 0 10px 18px -14px #000}
+.talk.new{box-shadow:inset 0 10px 18px -14px #000,inset 0 -2px 0 var(--gold)}
 .dl{background:linear-gradient(180deg,#f1d9a0,#c9a15a);border-radius:2px;letter-spacing:.14em}
 .ln.sys span:last-child{font-weight:600}
 .hint{letter-spacing:.01em}
@@ -373,14 +382,14 @@ body::before{z-index:-1;opacity:1;background:url("data:image/svg+xml,%3Csvg xmln
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h10v8H7zM5.5 11.5h13v2.5h-13zM7 14v6.5M17 14v6.5M9.5 14v3.5M14.5 14v3.5" fill="none" stroke="#e0c180" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/></svg>
     <h1 class="logo">LAST SEAT</h1>
     <div class="ko">라스트 시트</div>
-    <p>여덟 명의 참가자, 여섯 번의 밤.<br>마지막 의자에 앉는 사람은 단 한 명입니다.</p>
+    <p>여덟 명의 참가자, 일곱 번의 밤.<br>마지막 의자에 앉는 사람은 단 한 명입니다.</p>
   </div>
   <div class="sec main-sv">
     <h2>메인 서바이벌</h2>
     <div id="svcard"></div>
   </div>
   <div class="sec">
-    <h2>연습장 · 게임 <span id="gcount">34</span>종</h2>
+    <h2>연습장 · 게임 <span id="gcount">36</span>종</h2>
     <div class="tabs" id="tabs" role="tablist"></div>
     <div id="cat"></div>
   </div>
@@ -438,6 +447,7 @@ body::before{z-index:-1;opacity:1;background:url("data:image/svg+xml,%3Csvg xmln
 
 <div class="dlg" id="dlg" hidden role="dialog" aria-modal="true"><div class="box" id="box"></div></div>
 <div class="stc" id="stc" hidden></div>
+<div class="spb" id="spb" hidden><span id="spbt"></span><button class="btn ghost" id="spskip">결과로 건너뛰기</button></div>
 
 <div class="ov intro" id="intro" hidden role="dialog" aria-modal="true" aria-label="게임 규칙 소개">
   <div class="cone"></div>
@@ -459,7 +469,7 @@ body::before{z-index:-1;opacity:1;background:url("data:image/svg+xml,%3Csvg xmln
   <div class="tip">화면을 누르면 넘어갑니다</div>
 </div>
 
-<script src="survival.js?v=20261206e"></script>
+<script src="survival.js?v=20261207c"></script>
 <script>
 // CORE START — 화면과 상관없는 게임 규칙(봇 시험 sim/balance.js가 이 구간을 읽어 돌린다)
 const ROUNDS=3;
@@ -654,7 +664,7 @@ function lobby(){
   $('#gcount').textContent=PLAN.filter(x=>x.f||x.id==='chair').length;
   const r=loadRec();
   $('#rec').innerHTML=`<div><b>${r.plays}</b><span>판</span></div><div><b>${r.wins}</b><span>우승</span></div><div><b>${r.best?r.best+'위':'-'}</b><span>최고 순위</span></div>`;
-  if(CUR)CUR.dead=true;
+  if(CUR)CUR.dead=true;spectOff();
   hideCard();renderCat();SURV.card();show('lobby');
 }
 function rules(){
@@ -673,7 +683,7 @@ function closeDlg(){$('#dlg').hidden=true}
 // o.ids·o.then: 서바이벌 낮 게임으로 한 바퀴만 하고 순위를 넘김
 let SVCB=null;
 function start(o={}){
-  clearTimers();closeDlg();S=newGame(Math.random,null,o.ids);S.P.forEach(p=>{if(p.me)p.name=CAST[0].name});SVCB=o.then||null;$('#talk').innerHTML='';
+  clearTimers();closeDlg();S=newGame(Math.random,null,o.ids);S.P.forEach(p=>{if(p.me)Object.assign(p,o.spect||{name:CAST[0].name})});SVCB=o.then||null;$('#talk').innerHTML='';
   makeSeats();
   show('game');layout();round();
 }
@@ -708,17 +718,18 @@ function renderTop(){
 function sayTo(t,P,id,text){
   const p=id&&P.find(x=>x.id===id),d=document.createElement('div');d.className='ln'+(p?'':' sys');
   d.innerHTML=p?`${mono(p,1)}<b style="color:${p.c}">${esc(p.name)}</b><span>${esc(text)}</span>`:`<span class="dl">딜러</span><span>${esc(text)}</span>`;
-  t.appendChild(d);trimTalk(t);
+  addTalk(t,d);
 }
-// 대화창: 줄 수와 높이 둘 다 보고, 위로 잘려 반쯤 보이는 오래된 줄은 지운다
-function trimTalk(t){while(t.children.length>(innerHeight<=740?3:4))t.firstChild.remove();
-  const top=t.getBoundingClientRect().top+parseFloat(getComputedStyle(t).paddingTop||0)-1;
-  while(t.children.length>1&&t.firstChild.getBoundingClientRect().top<top)t.firstChild.remove()}
+// 대화창: 기록을 남겨 위로 올려 볼 수 있게(최근 150줄, 대표 12-07 '추리나 계산이 가능하게'). 바깥 .talk는 거꾸로 쌓기라 기본 위치가 늘 맨 아래(최신)
+// — 게임이 화면을 다시 그리며 대화창을 옮겨 붙여도 최신 줄이 보인다. 위를 보는 중에 새 말이 오면 아래에 금색 줄(.new)
+function addTalk(t,d){let w=t.firstElementChild;if(!w||!w.classList.contains('tk')){w=document.createElement('div');w.className='tk';t.prepend(w)}
+  w.appendChild(d);while(w.children.length>150)w.firstChild.remove();if(Math.abs(t.scrollTop)>8)t.classList.add('new')}
+document.addEventListener('scroll',e=>{const t=e.target;if(t.classList&&t.classList.contains('new')&&Math.abs(t.scrollTop)<=8)t.classList.remove('new')},true);
 function say(id,text){
   const p=id&&byId(S,id),d=document.createElement('div');
   d.className='ln'+(p?'':' sys');
   d.innerHTML=p?`${mono(p,1)}<b style="color:${p.c}">${esc(p.name)}</b><span>${esc(text)}</span>`:`<span class="dl">딜러</span><span>${esc(text)}</span>`;
-  const t=$('#talk');t.appendChild(d);trimTalk(t);
+  addTalk($('#talk'),d);
   if(p&&S.ann[id]!=null&&phase==='talk'){shown.add(id);renderChairs()}
 }
 function renderChairs(){
@@ -769,7 +780,7 @@ function round(){
   // 말 안 하는 봇도 가끔 생각하는 척(누가 선언할지 미리 티 나지 않게)
   for(const p of alive(S))if(!p.me&&!lines.some(l=>l.id===p.id)&&Math.random()<.5){const t=1500+Math.random()*9000;later(()=>think(p.id,true),t);later(()=>think(p.id,false),t+1100)}
   later(tick,1000);
-  if(AUTO&&SVCB)later(()=>{sel=choose(S,byId(S,'me'));revealCb=onNext;sit()},SLOW?700:60);
+  if((AUTO||SPECT)&&SVCB)later(()=>{sel=choose(S,byId(S,'me'));revealCb=onNext;sit()},AUTO?(SLOW?700:60):8000+Math.random()*6000);
 }
 function pick(k){if(phase!=='talk')return;sel=k;renderChairs();setBar('pick')}
 function announce(){
@@ -793,7 +804,7 @@ function sit(){
 function reveal(){
   if(phase!=='wait')return;
   last=playRound(S,sel);showReveal();
-  if(revealCb){const f=revealCb;revealCb=null;later(f,SLOW?700:60)}
+  if(revealCb){const f=revealCb;revealCb=null;later(f,AUTO?(SLOW?700:60):5000)} // 관전이면 결과를 5초 보여 주고 다음으로
 }
 // 공개 장면(온라인도 씀): last로 의자·좌석·칩을 그리고, 내 자리(sel) 결과를 딜러가 말한다. sel이 없으면(구경) 말은 건너뜀
 function showReveal(){
@@ -924,7 +935,7 @@ const SLOW=new URLSearchParams(location.search).has('slow'); // 화면 시험에
 // 게임 진행 빠르기: 봇 생각·결과 보여 주는 틈을 모두 이 배율만큼 늘린다(대표 12-06 '봇 플레이가 너무 빨라 순식간에 넘어감' → 1.5배)
 const PACE=1.5;
 const DEV=new URLSearchParams(location.search).get('dev'); // 만드는 중인 게임 파일을 시험으로 불러오기(?dev=<id>)
-const GVER='20261206g';
+const GVER='20261207c';
 // f:1 = 파일이 있음(없는 건 '곧 열려요'로만 보인다)
 // 12-06 대표 결정으로 목록에서 뺀 게임(파일은 games/에 남김): memory 짝 맞추기·blackjack 블랙잭·spot 틀린 그림 찾기·recall 순간 기억·omok 오목
 const PLAN=[
@@ -941,6 +952,8 @@ const PLAN=[
   {id:'masque',cat:'main',t:'가면 무도회',d:'숨은 도둑과 탐정. 방문과 고발로 정체를 밝혀요.',f:1},
   {id:'market',cat:'main',t:'마감 장터',d:'싼 상자부터 손님 수만큼 팔리는 가격 눈치.',f:1},
   {id:'race',cat:'main',t:'몰래 응원 경주',d:'응원할 말을 숨기고 밀어 주고 끌어내리기.',f:1},
+  {id:'pact',cat:'main',t:'약속의 잔',d:'서로 고른 둘이 짝. 잔을 나눌지 혼자 마실지 몰래 골라요.',f:1},
+  {id:'tablefit',cat:'main',t:'합석',d:'정원이 딱 차는 테이블에만 칩. 모자라도 넘쳐도 꽝.',f:1},
   {id:'chicken',cat:'cliff',t:'정면 승부',d:'마주 달리다 피할지 버틸지. 둘 다 버티면 둘 다 손해.',f:1},
   {id:'duel9',cat:'cliff',t:'숫자 결투',d:'1~9 카드를 몰래 내 상금 카드를 따는 1:1 수읽기.',f:1},
   {id:'holdem',cat:'cliff',t:'홀덤 한 판',d:'간단한 텍사스 홀덤.',f:1},
@@ -997,6 +1010,18 @@ function renderCat(){
 function gameRules(id){const g=GAMES[id];if(!g)return;
   openDlg(`<h3>${esc(g.title)} 규칙</h3>${g.rules||''}<button class="btn" data-close>알겠어요</button>${g.intro?`<button class="btn ghost" data-intro="${id}" style="margin-top:8px">딜러 설명 다시 보기</button>`:''}`)}
 // o.players: 정해진 참가자(서바이벌), o.then(res): 끝나면 결과 화면 대신 부름
+// 관전(서바이벌에서 탈락한 뒤·봇끼리 1:1): 내 자리에 봇 하나를 앉혀 자동으로 두게 하고 그 봇 시점으로 보여 준다.
+// 게임 파일은 그대로 두고, 화면에 나오는 '당신'만 그 봇 이름으로 바꾼다. o={name, skip(), quit()?}
+let SPECT=null;
+const SP_JO={이:['이','가'],은:['은','는'],을:['을','를'],과:['과','와']};
+function spFix(n){if(!SPECT)return;
+  if(n.nodeType===3){if(n.data.includes('당신'))n.data=n.data.replace(/당신(이|은|을|과)?/g,(m,j)=>j?jo(SPECT.name,...SP_JO[j]):SPECT.name)}
+  else if(n.nodeType===1&&n.id!=='spb'&&n.textContent.includes('당신')){const w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT);for(let t;(t=w.nextNode());)spFix(t)}}
+new MutationObserver(ms=>{if(SPECT)for(const m of ms)m.type==='characterData'?spFix(m.target):m.addedNodes.forEach(spFix)}).observe(document.documentElement,{subtree:true,childList:true,characterData:true});
+function spectOn(o,scr){SPECT=o;$('#spbt').textContent=`관전 중 · ${o.name} 시점`;$('#'+scr).prepend($('#spb'));$('#spb').hidden=false;document.body.classList.add('spect')}
+function spectOff(){SPECT=null;$('#spb').hidden=true;document.body.classList.remove('spect')}
+// 돌고 있는 판(마지막 의자·다른 게임)을 조용히 멈춤
+function stopGame(){clearTimers();closeDlg();hideCard();SVCB=null;phase='idle';if(CUR)CUR.dead=true}
 function startGame(id,o={}){
   const g=GAMES[id];if(!g)return;
   clearTimers();closeDlg();hideCard();if(CUR)CUR.dead=true;
@@ -1010,9 +1035,9 @@ function startGame(id,o={}){
   const myLab=()=>{const h=hintTx.split(/[.!?]\s/)[0].replace(/[.!?]$/,'');return'당신 차례'+(h&&h.length<=22?' · '+h:'')};
   $('#pcast').innerHTML=P.length>1?P.map(p=>`<span class="mono" data-tid="${esc(p.id)}" style="--c:${p.c}">${esc(p.name[0])}</span>`).join(''):'';
   const setTurn=(tid,label)=>{if(run.dead)return;$('#pcast').querySelectorAll('.mono').forEach(e=>e.classList.toggle('on',e.dataset.tid===tid));
-    $('#pturn').className='turn'+(tid==='me'?' me':tid?' op':'');$('#plab').textContent=label||''};
+    $('#pturn').className='turn'+(tid==='me'&&!o.spect?' me':tid?' op':'');$('#plab').textContent=label||''};
   setTurn(null,P.length>1?`참가자 ${P.length}명`:'혼자 푸는 방');
-  const ctx={id,players:P,seed,R,auto:!!AUTO,body:$('#pbody'),bar:$('#pbar'),talk,
+  const ctx={id,players:P,seed,R,auto:!!AUTO||!!o.spect,body:$('#pbody'),bar:$('#pbar'),talk,
     // 말한 봇은 얼굴에만 불(차례 글은 그대로)
     say(pid,text){if(run.dead)return;sayTo(talk,P,pid,text);if(pid&&pid!=='me'&&!myTurn){const e=$('#pcast').querySelector(`[data-tid="${CSS.escape(pid)}"]`);$('#pcast').querySelectorAll('.mono').forEach(x=>x.classList.toggle('on',x===e))}},
     pill(t){if(!run.dead)$('#ppill').textContent=t},
@@ -1057,6 +1082,8 @@ document.addEventListener('click',e=>{
   if(t.dataset.k!=null&&t.closest('#chairs'))pick(+t.dataset.k);
   else if(t.dataset.play)openIntro('start',t.dataset.play);
   else if(t.dataset.tab){TAB=t.dataset.tab;renderCat()}
+  else if((t.id==='pquit'||t.id==='quit')&&SPECT&&SPECT.quit){if(confirm('관전을 그만두고 최종 결과를 볼까요?'))SPECT.quit()}
+  else if(t.id==='spskip'){if(SPECT)SPECT.skip()}
   else if(t.id==='pquit'){if(confirm(CUR&&CUR.sv?'서바이벌을 멈추고 로비로 갈까요? 오늘 아침부터 이어 할 수 있어요.':'이번 판을 그만두고 로비로 갈까요?')){if(CUR)CUR.dead=true;lobby()}}
   else if(t.id==='prules'){if(CUR)gameRules(CUR.g.id)}
   else if(t.hasAttribute('data-rules'))rules();
@@ -1080,6 +1107,6 @@ $('#stc').onclick=hideCard;
 lobby();opening();loadGames();
 </script>
 <script src="account.js?v=20261206e"></script>
-<script src="online.js?v=20261207a"></script>
+<script src="online.js?v=20261207c"></script>
 </body>
 </html>

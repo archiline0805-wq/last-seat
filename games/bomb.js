@@ -210,7 +210,7 @@ LS.register({
       await line(null,iHide?`${k}세트. 이번엔 당신이 폭탄을 숨깁니다.`:`${k}세트. ${jo(oi.name,'이','가')} 폭탄을 숨깁니다.`);
       // 1) 숨기기
       let h;
-      if(iHide&&ctx.auto){await ctx.wait(150);h=bxBotHide(S,M,{...me,type:'calc'})}
+      if(iHide&&ctx.auto){await ctx.wait(150);h=bxBotHide(S,M,{...me,type:me.type||'calc'})}
       else if(iHide){
         h=await ctx.input(res=>{
           ctx.hint('폭탄 자리와 힌트 줄을 고르십시오.');
@@ -231,7 +231,7 @@ LS.register({
       // 2) 열기
       while(!M.res){
         let i;
-        if(!iHide&&ctx.auto){await ctx.wait(120);i=bxBotOpen(S,M,{...me,type:'calc'})}
+        if(!iHide&&ctx.auto){await ctx.wait(120);i=bxBotOpen(S,M,{...me,type:me.type||'calc'})}
         else if(!iHide){
           i=await ctx.input(res=>{
             ctx.hint('열 상자를 누르거나 멈추십시오.');

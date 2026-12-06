@@ -154,7 +154,7 @@ LS.register({
       // 봇 입찰은 내 입찰을 보기 전에 정한다(지난 입찰 기록만 씀)
       const bids={};for(const p of S.P)if(!p.me)bids[p.id]=auBotBid(S,p);
       let mine;
-      if(ctx.auto){await ctx.wait(100);mine=auBotBid(S,{...me,type:'calc'})}
+      if(ctx.auto){await ctx.wait(100);mine=auBotBid(S,{...me,type:me.type||'calc'})}
       else mine=await ctx.input(res=>{
         let b=Math.min(me.chips,Math.round(V*.5));
         bidBox.innerHTML=`<div class="auction-bid"><button class="auction-pm" data-d="-1" aria-label="1칩 빼기">−</button><div><b class="auction-v"></b><small>입찰 칩 · 가진 칩 ${me.chips}</small></div><button class="auction-pm" data-d="1" aria-label="1칩 더하기">+</button></div><div class="auction-q"><button data-q="0">0칩</button><button data-q="h">절반</button><button data-q="a">전부</button></div><div class="auction-tip">1등은 상자를, 2등은 1등이 낸 칩을 받아요</div>`;

@@ -45,7 +45,7 @@ function coPropose(S,c){
   const R=S.R,t=c.type,lead=coLead(S),need=coNeed(S)-1,prop={};
   const others=shuffle(S.P.filter(p=>p!==c),R);
   if(t==='coward'){const e=Math.floor(CO_POT/S.n);for(const p of others)prop[p.id]=e;return coFix(S,c,prop)}
-  const est=(p,k)=>Math.max(0,Math.ceil(coAsk(S,p.me?{...p,type:'calc'}:p,c,k)-1e-9),p.me?p.rej+1:0);
+  const est=(p,k)=>Math.max(0,Math.ceil(coAsk(S,p.me?{...p,type:p.type||'calc'}:p,c,k)-1e-9),p.me?p.rej+1:0);
   for(let k=CO_POT;k>=0;k--){
     let pool=others.map(p=>({p,e:est(p,k)}));
     if(t==='fox'&&pool.length>need)pool=pool.filter(x=>x.p!==lead);

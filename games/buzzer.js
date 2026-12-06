@@ -128,7 +128,7 @@ LS.register({
     await ctx.wait(1900);
     while(S.round<BZ_ROUNDS){
       const k=S.round+1,cur=bzStart(S);ok=null;sel=[];
-      const plan={};for(const p of S.P)plan[p.id]=bzPlan(S,p.me?{...p,type:'calc'}:p);
+      const plan={};for(const p of S.P)plan[p.id]=bzPlan(S,p.me?{...p,type:p.type||'calc'}:p);
       ctx.pill(`${k}/${BZ_ROUNDS}문제`);tg.textContent=cur.t;drawG();drawPs();
       ctx.say(null,`${k}번째 문제. 목표는 ${cur.t}입니다.`);
       let t=0,myBuzz=null,fl=false;left=BZ_LIMIT;bar.style.width='100%';tmDraw();race();

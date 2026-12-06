@@ -109,7 +109,7 @@ LS.register({
       const talkers=shuffle(S.P.filter(p=>!p.me),S.R).slice(0,1);
       for(const t of talkers){const l=LINES[t.type]||['…'];await line(t.id,l[Math.floor(S.R()*l.length)])}
       const th={};for(const p of S.P)if(!p.me)th[p.id]=duBotPrice(S,p);
-      const myTh=ctx.auto?duBotPrice(S,{...me,type:'calc'}):0;
+      const myTh=ctx.auto?duBotPrice(S,{...me,type:me.type||'calc'}):0;
       let pressed=false,price=b.start,winner=null;
       if(!ctx.auto){ctx.hint('원하는 값에서 산다를 누르세요. 값은 1칩씩 내려갑니다.');
         ctx.bar.innerHTML='<button class="btn">산다</button>';

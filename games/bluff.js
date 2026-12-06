@@ -170,7 +170,7 @@ LS.register({
           ctx.bar.innerHTML='<button class="btn">엎어서 내기 (참가비 1칩)</button>';ctx.bar.firstChild.onclick=()=>res({card,N});
         });
         mineEl.onclick=null;ctx.bar.innerHTML='';ctx.hint('');
-      }else{if(c.me)await ctx.wait(150);else await ctx.think(c.id);cl=c.me?blBotClaim(S,{...c,type:'calc'}):blBotClaim(S,c)}
+      }else{if(c.me)await ctx.wait(150);else await ctx.think(c.id);cl=c.me?blBotClaim(S,{...c,type:c.type||'calc'}):blBotClaim(S,c)}
       drawMine();drawClaim(c.id,q.id,cl.N);
       await line(c.id,`${cl.N} 이상!`+(!c.me&&S.R()<.35?' '+(LINES[c.type]||['…'])[Math.floor(S.R()*2)]:''));
       // 판정
@@ -181,7 +181,7 @@ LS.register({
           ctx.bar.innerHTML=`<button class="btn ghost">믿는다 (−${r}칩)</button><button class="btn">의심한다!</button>`;
           const [a,b]=ctx.bar.children;a.onclick=()=>res(false);b.onclick=()=>res(true)});
         ctx.bar.innerHTML='';ctx.hint('');
-      }else{if(q.me)await ctx.wait(150);else await ctx.think(q.id);doubt=q.me?blBotDoubt(S,{...q,type:'calc'},c,cl.N):blBotDoubt(S,q,c,cl.N)}
+      }else{if(q.me)await ctx.wait(150);else await ctx.think(q.id);doubt=q.me?blBotDoubt(S,{...q,type:q.type||'calc'},c,cl.N):blBotDoubt(S,q,c,cl.N)}
       if(!q.me)await line(q.id,doubt?(S.R()<.5?'의심!':'뒤집어 봐.'):(S.R()<.5?'믿을게.':'그래, 믿어 주지.'));
       const r=blPlay(S,cl.card,cl.N,doubt);
       drawPs(ci,qi);drawClaim(c.id,q.id,cl.N,cl.card,r);

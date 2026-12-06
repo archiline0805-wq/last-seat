@@ -178,7 +178,7 @@ LS.register({
             draw();ctx.hint(b?`올릴지 의심할지 고르세요. 지금 선언은 ${BIDTXT(b)}.`:'첫 선언을 고르세요. 모두의 주사위를 두고 말합니다.');
           });
           pick.innerHTML='';ctx.bar.innerHTML='';ctx.hint('');
-        }else{if(p.me)await ctx.wait(150);else await think(p.id);act=p.me?diBot(S,{...p,type:'calc'}):diBot(S,p)}
+        }else{if(p.me)await ctx.wait(150);else await think(p.id);act=p.me?diBot(S,{...p,type:p.type||'calc'}):diBot(S,p)}
         r=diAct(S,act);
         if(r.type==='bid'){lastBy[r.id]=`${DIE(r.f)}×${r.q}`;if(p.me)st.bids++;
           const fl=!p.me&&S.R()<.25?' '+(LINES[p.type]||['…'])[Math.floor(S.R()*2)]:'';

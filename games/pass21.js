@@ -222,7 +222,7 @@ LS.register({
       while(!H.res){
         if(H.turn===mi){
           let a;
-          if(ctx.auto){await ctx.wait(150);a=p21Bot(S,{...me,type:'calc'})}
+          if(ctx.auto){await ctx.wait(150);a=p21Bot(S,{...me,type:me.type||'calc'})}
           else a=await ctx.input(res=>{
             msg=H.h[oi].stop?'상대는 멈췄습니다. <b>카드 뽑기</b> 또는 <b>멈추기</b>.':'<b>카드 뽑기</b>: 몰래 보고 갖거나 떠넘깁니다. <b>멈추기</b>: 더 받지 않습니다.';draw();
             ctx.hint('카드를 뽑거나 멈추십시오. 멈추면 더는 떠넘겨 받지 않습니다.');
@@ -233,7 +233,7 @@ LS.register({
           if(a==='stop'){p21Act(S,'stop');msg='';draw();await line(null,'멈추셨습니다. 이제 카드를 받지 않습니다.');continue}
           const c=p21Act(S,'draw'),can=p21Can(S).pass;
           let b;
-          if(ctx.auto){msg=`뽑은 카드 <b>${c}</b>`;draw();await ctx.wait(150);b=p21Bot(S,{...me,type:'calc'})}
+          if(ctx.auto){msg=`뽑은 카드 <b>${c}</b>`;draw();await ctx.wait(150);b=p21Bot(S,{...me,type:me.type||'calc'})}
           else b=await ctx.input(res=>{
             msg=can?`뽑은 카드는 <b>${c}</b>. 내가 가질까요, 떠넘길까요?`:`뽑은 카드는 <b>${c}</b>. 떠넘길 수 없어 가져야 합니다.`;draw();
             ctx.hint(can?'갖거나 떠넘기십시오. 상대는 떠넘긴 숫자를 모릅니다.':'떠넘길 수 없습니다. 카드를 가지십시오.');

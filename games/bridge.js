@@ -143,7 +143,7 @@ LS.register({
       // 봇 추는 내 추를 보기 전에 정한다(공개된 지난 추만 씀)
       const ws={};for(const p of S.P)if(!p.me)ws[p.id]=brBot(S,p);
       let mine;
-      if(ctx.auto){await ctx.wait(100);mine=brBot(S,{...me,type:'calc'})}
+      if(ctx.auto){await ctx.wait(100);mine=brBot(S,{...me,type:me.type||'calc'})}
       else mine=await ctx.input(res=>{
         let sel=me.left.includes(3)?3:me.left[Math.floor(me.left.length/2)];
         const draw=()=>{pick.innerHTML=BR_W.map(v=>`<button data-w="${v}" aria-pressed="${v===sel}" ${me.left.includes(v)?'':'disabled'} aria-label="추 ${v}">${WT(v)}</button>`).join('')};

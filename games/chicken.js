@@ -174,7 +174,7 @@ LS.register({
             const[x,y]=ctx.bar.children;x.onclick=()=>done(false);y.onclick=()=>done(true);
           });
           ctx.bar.innerHTML='';ctx.hint('');
-        }else{await(a.me?ctx.wait(150):think(a.id));ha=ckBot(S,M,a.me?{...a,type:'calc'}:a)}
+        }else{await(a.me?ctx.wait(150):think(a.id));ha=ckBot(S,M,a.me?{...a,type:a.type||'calc'}:a)}
         pick(a.id,1);
         await think(b.id);const hb=ckBot(S,M,b);pick(b.id,2); // 상대도 몰래 고른 뒤 함께 공개
         res=ckStep(S,M,ha,hb);

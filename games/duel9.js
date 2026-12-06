@@ -167,7 +167,7 @@ LS.register({
       // 말 사이엔 읽을 시간(0.9초+글자당 0.04초)
       if(ctx.R()<.4){await ctx.wait(900+40*dl.length);const L=LINES[op.type]||LINES.calc;ctx.say(op.id,L[Math.floor(ctx.R()*L.length)])}
       let mine;
-      if(ctx.auto){await ctx.wait(150);mine=d9Bot(S,{...me,type:'calc'})}
+      if(ctx.auto){await ctx.wait(150);mine=d9Bot(S,{...me,type:me.type||'calc'})}
       else{
         sel=null;
         mine=await ctx.input(res=>{

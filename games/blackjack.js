@@ -212,7 +212,7 @@ LS.register({
       // 봇 걸기는 내 걸기를 보기 전에 정한다
       const bets={};for(const p of others)bets[p.id]=bjBotBet(S,p);
       if(me.chips<BJ_BETS[0]){await line(null,'칩이 2개보다 적어 남은 판은 쉽니다. 빠르게 진행합니다.');fast=true}
-      else if(ctx.auto){await ctx.wait(100);bets.me=bjBotBet(S,{...me,type:'calc'})}
+      else if(ctx.auto){await ctx.wait(100);bets.me=bjBotBet(S,{...me,type:me.type||'calc'})}
       else{
         ctx.say(null,`${k}번째 판입니다. 칩을 거십시오.`);
         bets.me=await ctx.input(res=>{

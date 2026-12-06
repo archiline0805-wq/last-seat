@@ -158,13 +158,13 @@ LS.register({
       ctx.pill(`${k}판 · ${RP_GOAL}점 먼저`);ctx.picked(null);
       drawAr('① 말할 손을 고르십시오<small>거짓말도 됩니다</small>');
       ctx.say(null,k===1?'첫 판입니다. 낼 손을 먼저 말하십시오.':`${k}번째 판입니다. 말할 손을 고르십시오.`);
-      myD=ctx.auto?(await ctx.wait(150),rpBotDecl(S,{...me,type:'calc'})):await pickHand(0);
+      myD=ctx.auto?(await ctx.wait(150),rpBotDecl(S,{...me,type:me.type||'calc'})):await pickHand(0);
       drawAr();await waitOp();
       opD=rpBotDecl(S,op);rpDeclare(S,...two(myD,opD));ctx.bar.innerHTML='';
       drawAr('② 낼 손을 고르십시오<small>말한 대로 이기면 2점</small>');ctx.picked(null);
       const dl=`선언 공개. 당신은 ${RP_N[myD]}, ${jo(O.name,'은','는')} ${RP_N[opD]}입니다.`;ctx.say(null,dl);
       if(ctx.R()<.6){await ctx.wait(900+40*dl.length);const L=LINES[op.type]||LINES.calc;ctx.say(op.id,L[Math.floor(ctx.R()*L.length)])}
-      myP=ctx.auto?(await ctx.wait(150),rpBotPlay(S,{...me,type:'calc'})):await pickHand(1);
+      myP=ctx.auto?(await ctx.wait(150),rpBotPlay(S,{...me,type:me.type||'calc'})):await pickHand(1);
       drawAr();await waitOp();
       opP=rpBotPlay(S,op);res=rpPlay(S,...two(myP,opP));ctx.bar.innerHTML='';
       drawAr(S.over?'경기 끝':'공개');drawSc();drawHs();
