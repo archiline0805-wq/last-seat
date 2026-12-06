@@ -1,0 +1,163 @@
+(()=>{
+// CORE START — 출렁다리 규칙(화면과 상관없음, sim/bridge.test.js가 이 구간을 읽는다)
+// 모두 추 1~5를 하나씩 가지고 4라운드. 매 라운드 추 하나를 몰래 올린다(한 번 쓴 추는 끝). 추 하나는 남는다.
+const BR_ROUNDS=4,BR_PEN=5,BR_W=[1,2,3,4,5],BR_K=2.45;
+function brNew(R,players){
+  return{R,n:players.length,round:0,limit:0,hist:[],P:players.map(p=>({id:p.id,type:p.type||'calc',me:!!p.me,pts:0,fell:0,got:0,left:BR_W.slice()}))};
+}
+// 한계: 인원 × 2.6 근처에서 라운드마다 ±2 흔들림(라운드 전에 공개)
+function brStart(S){S.limit=Math.round(S.n*BR_K)+Math.floor(S.R()*5)-2;return S.limit}
+// 남의 다음 추: 남은 추 중 하나(성격은 모름 → 고르게)
+const brModel=p=>{const m=[0,0,0,0,0,0];for(const w of p.left)m[w]+=1/p.left.length;return m};
+// 추 w를 올렸을 때: 안 무너질 확률, 무너지고 내가 가장 무거울 확률(남들 분포를 하나씩 더해 정확히 계산)
+function brOdds(S,id,w){
+  const ms=S.P.filter(p=>p.id!==id).map(brModel);
+  const conv=cap=>{let d=[1];for(const m of ms){const e=new Array(d.length+5).fill(0);d.forEach((x,s)=>{if(x)for(let k=1;k<=cap;k++)e[s+k]+=x*m[k]});d=e}return d};
+  const room=S.limit-w,all=conv(5),low=conv(w),sum=(d,f)=>d.reduce((a,x,s)=>a+(f(s)?x:0),0);
+  return{ok:sum(all,s=>s<=room),heavy:sum(low,s=>s>room)};
+}
+const brEV=(S,id,w)=>{const o=brOdds(S,id,w);return{ev:w*o.ok-BR_PEN*o.heavy,...o}};
+// 봇: 남은 추마다 기대 점수를 보고 성격대로 고른다
+function brBot(S,p){
+  const R=S.R,L=p.left,fair=S.limit/S.n;
+  if(p.type==='loyal')return L.slice().sort((a,b)=>Math.abs(a-fair)-Math.abs(b-fair)||a-b)[0];
+  if(p.type==='bluff'&&R()<.4)return L[Math.floor(R()*L.length)];
+  let b=L[0],bv=-1e9;
+  for(const w of L){const o=brEV(S,p.id,w);let u=o.ev;
+    if(p.type==='greedy')u+=.8*w;
+    else if(p.type==='safe')u-=BR_PEN*o.heavy+(w===5?1.5:0);
+    else if(p.type==='coward')u=o.heavy<.06?w*o.ok:-10-w;
+    else if(p.type==='fox')u+=o.heavy<.15?.5*w:0;
+    u+=(R()-.5)*(p.type==='bluff'?3:p.type==='calc'?.5:1.2);
+    if(u>bv){bv=u;b=w}}
+  return b;
+}
+// 남은 추가 아니면 가장 작은 남은 추로
+const brFix=(p,w)=>p.left.includes(+w)?+w:p.left[0];
+function brPlay(S,ws){
+  const w={};for(const p of S.P){w[p.id]=brFix(p,ws[p.id]);p.left.splice(p.left.indexOf(w[p.id]),1)}
+  const vals=Object.values(w),total=vals.reduce((a,b)=>a+b,0),over=total>S.limit,max=Math.max(...vals);
+  const heavy=over?S.P.filter(p=>w[p.id]===max).map(p=>p.id):[];
+  for(const p of S.P){if(!over){p.pts+=w[p.id];p.got+=w[p.id]}else if(heavy.includes(p.id)){p.pts-=BR_PEN;p.fell++}}
+  const res={L:S.limit,total,over,w,heavy};S.hist.push(res);S.round++;return res;
+}
+function brRank(S){return shuffle(S.P.slice(),S.R).sort((a,b)=>b.pts-a.pts||a.fell-b.fell).map(p=>p.id)}
+const EXPORT={BR_ROUNDS,BR_PEN,BR_W,brNew,brStart,brBot,brPlay,brRank,brEV};
+// CORE END
+
+const LINES={greedy:['큰 추부터 간다. 버티면 내 거야.','이번엔 무겁게.'],safe:['저는 가볍게 올릴게요.','무너지면 다 손해예요.'],calc:['남은 추를 보면 답이 나옵니다.','합계 기대값은 한계 근처.'],
+  bluff:['5 올린다! …진짜로.','난 깃털만 올렸어.'],loyal:['딱 내 몫만 올릴게요.','다 같이 건너가요.'],fox:['누가 제일 무거울까?','난 두 번째면 충분해.'],coward:['흔들려요… 1만 올릴래요.','무, 무너지면 어떡해요.']};
+const WT=(v,cls='')=>`<span class="bridge-wt${cls}"><i></i><b>${v}</b></span>`;
+// 다리 그림: 합/한계 막대(한계 = 80% 지점)
+const DECK=(L,total,over,sub)=>{const sc=L*1.25,pct=total==null?0:Math.min(100,total/sc*100);
+  return`<div class="bridge-deck${over?' bridge-fall':''}"><div class="bridge-lbl"><span>${total==null?'합 ?':'합 <b>'+total+'</b>'}</span><span>${esc(sub||'')}</span><span>한계 <b>${L}</b></span></div>
+  <div class="bridge-plank"><div class="bridge-fill" style="width:${pct}%"></div><div class="bridge-mark"></div></div></div>`};
+
+LS.register({
+  id:'bridge',title:'출렁다리',cat:'main',players:8,range:[3,8],
+  sim(R,players){const S=brNew(R,players);while(S.round<BR_ROUNDS){brStart(S);const w={};for(const p of S.P)w[p.id]=brBot(S,p);brPlay(S,w)}
+    const score={};for(const p of S.P)score[p.id]=p.pts;return{order:brRank(S),score}},
+  desc:'몰래 올린 추의 합이 한계를 넘으면 가장 무거운 사람이 벌점.',
+  rules:`<ol><li>모두 추 <b>1·2·3·4·5</b>를 하나씩 받고 4라운드를 해요. 한 번 쓴 추는 끝, 하나는 남아요.</li>
+<li>라운드마다 다리 <b>한계</b>가 먼저 공개돼요(인원에 맞춰 정해지고 조금씩 달라요).</li>
+<li>모두 <b>몰래</b> 추 하나를 올리고 한꺼번에 공개해요.</li>
+<li>합이 한계 <b>이하</b>면 다리가 버텨요. 모두 올린 무게만큼 점수.</li>
+<li>합이 한계를 <b>넘으면</b> 무너져요. 아무도 점수가 없고, 가장 무거운 추를 올린 사람(동점이면 모두)은 <b>−${BR_PEN}점</b>.</li>
+<li>남이 쓴 추는 모두 보여요. 끝나면 점수가 가장 많은 사람이 1위.</li></ol>`,
+  intro:{kick:'GAME 05',slides:[
+    {art:`<div class="tcard"><div class="kick">GAME 05</div><div class="tt serif">출렁다리</div><div class="ts">MAIN MATCH · 참가자 8인</div><div class="ln2"></div></div>`,line:'다섯 번째 게임을 소개하겠습니다.'},
+    {art:`<div class="bridge-row big">${BR_W.map((v,i)=>WT(v).replace('<span','<span style="animation-delay:'+i*90+'ms"')).join('')}</div>`,
+     line:'모두 무게 추 1부터 5까지, 다섯 개를 받습니다. 네 라운드 동안 하나씩 다리에 올립니다.',memo:'한 번 쓴 추는 다시 쓸 수 없습니다. 하나는 끝까지 남습니다.'},
+    {art:`<div class="bridge-ill">${DECK(20,17,false,'버팀')}<div class="bridge-row">${[['gold',4],['salt',1],['loyal',3]].map(([id,v])=>`<div>${mono(BOTS.find(b=>b.id===id))}<span class="bridge-get">+${v}</span></div>`).join('')}</div></div>`,
+     line:'모두 몰래 올린 뒤 한꺼번에 공개합니다. 합이 한계 이하면 다리가 버팁니다.',memo:'버티면 모두 올린 무게만큼 점수를 받습니다.'},
+    {art:`<div class="bridge-ill">${DECK(20,23,true,'무너짐')}<div class="bridge-row">${[['gold',5,'−5'],['fox',4,'0'],['rabbit',1,'0']].map(([id,v,g])=>`<div>${mono(BOTS.find(b=>b.id===id))}<span class="bridge-get${v===5?' bridge-neg':''}">${v} → ${g}</span></div>`).join('')}</div></div>`,
+     line:'합이 한계를 넘으면 다리가 무너집니다. 아무도 점수를 받지 못하고, 가장 무거운 추를 올린 사람은 5점을 잃습니다.',memo:'가장 무거운 추가 여럿이면 모두 잃습니다.'},
+    {art:`<div class="tlw"><div class="tl"><span>한계 19</span>›<span>21</span>›<span>18</span>›<span>20</span></div><div class="tlb">라운드마다 달라지는 한계</div></div>`,
+     line:'한계는 라운드마다 조금씩 다르고, 올리기 전에 알려 드립니다.',memo:'남이 쓴 추도 모두 보입니다. 누가 큰 추를 아껴 두었는지 살피십시오.'},
+    {art:`<div class="tlw"><div class="castrow">${CAST.map(p=>mono(p)).join('')}</div><div class="kick">PLAYERS 8</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
+  ]},
+  css:`
+.bridge-deck{border:1px solid var(--line);border-radius:12px;padding:8px 10px 10px;background:linear-gradient(180deg,#16161c,#0e0e12);margin-bottom:8px}
+.bridge-lbl{display:flex;justify-content:space-between;align-items:baseline;font-size:12.5px;color:var(--mu);margin-bottom:6px}
+.bridge-lbl b{font-size:18px;color:var(--gold2);font-weight:900}
+.bridge-lbl span:nth-child(2){font-weight:800;color:var(--gold2)}
+.bridge-plank{position:relative;height:16px;border-radius:4px;background:repeating-linear-gradient(90deg,#2a2218 0 14px,#1f1a12 14px 16px);border:1px solid rgba(224,193,128,.35)}
+.bridge-plank::before,.bridge-plank::after{content:"";position:absolute;top:-9px;width:2px;height:9px;background:rgba(224,193,128,.5)}
+.bridge-plank::before{left:6px}.bridge-plank::after{right:6px}
+.bridge-fill{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:linear-gradient(90deg,#b38a45,#e6c47f);transition:width .6s ease}
+.bridge-mark{position:absolute;left:80%;top:-5px;bottom:-5px;width:2px;background:var(--crim);box-shadow:0 0 6px var(--crim)}
+.bridge-fall .bridge-plank{animation:shake .45s;border-color:var(--crim)}
+.bridge-fall .bridge-fill{background:linear-gradient(90deg,#8c2a33,var(--crim))}
+.bridge-fall .bridge-lbl span:nth-child(2){color:var(--crim)}
+.bridge-ps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px}
+.bridge-p{border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:5px 3px 4px;text-align:center;background:rgba(255,255,255,.02);position:relative}
+.bridge-p .mono{margin:0 auto 1px}
+.bridge-p .nm{font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bridge-p .st{font-size:11px;color:var(--mu)}.bridge-p .st b{color:var(--gold2)}
+.bridge-left{display:flex;justify-content:center;gap:2px;margin-top:2px}
+.bridge-left i{font-style:normal;font-size:9.5px;font-weight:800;width:11px;line-height:12px;border-radius:2px;background:rgba(236,210,154,.18);color:var(--gold2)}
+.bridge-left i.bridge-used{background:none;color:#4a473f;text-decoration:line-through}
+.bridge-bd{position:absolute;top:-7px;right:3px;font-size:11px;font-weight:900;background:var(--gold2);color:#1a140a;border-radius:6px;padding:0 5px;line-height:16px}
+.bridge-p.bridge-hv{border-color:var(--crim)}.bridge-p.bridge-hv .bridge-bd{background:var(--crim);color:#fff}
+.bridge-p.bridge-me{border-color:rgba(236,210,154,.35)}
+.bridge-row{display:flex;gap:10px;justify-content:center}
+.bridge-row.big{gap:12px}
+.bridge-row>div{display:grid;justify-items:center;gap:6px}
+.bridge-wt{display:inline-grid;justify-items:center;animation:fin .4s backwards}
+.bridge-wt i{width:12px;height:7px;border:2px solid var(--gold);border-bottom:0;border-radius:7px 7px 0 0}
+.bridge-wt b{display:grid;place-items:center;width:40px;height:34px;border-radius:8px 8px 11px 11px;background:linear-gradient(180deg,#3a3326,#1d1913);border:1px solid var(--gold);color:var(--gold2);font-size:18px;font-weight:900}
+.bridge-ill{display:grid;gap:12px;width:min(300px,100%)}
+.bridge-get{font-size:13px;font-weight:800;color:var(--grn)}.bridge-get.bridge-neg{color:var(--crim)}
+.bridge-pick{display:flex;gap:6px;justify-content:center;margin-top:8px}
+.bridge-pick button{flex:1;max-width:58px;min-height:54px;border:1px solid var(--line);border-radius:10px;background:#15151a;padding:4px 0 2px;display:grid;justify-items:center}
+.bridge-pick button .bridge-wt b{width:34px;height:28px;font-size:16px}
+.bridge-pick button[aria-pressed="true"]{border-color:var(--gold2);box-shadow:0 0 0 2px rgba(236,210,154,.3),0 0 16px rgba(201,164,92,.3)}
+.bridge-pick button:disabled{opacity:.25}
+@media (max-height:740px){.bridge-deck{padding:6px 10px 8px;margin-bottom:6px}.bridge-ps{gap:5px;margin-bottom:6px}.bridge-pick{margin-top:6px}}`,
+  async play(ctx){
+    const S=brNew(ctx.R,ctx.players),me=S.P.find(p=>p.me),info=id=>ctx.players.find(p=>p.id===id);
+    ctx.body.innerHTML=`<div class="bridge-top"></div><div class="bridge-ps"></div>`;
+    ctx.body.appendChild(ctx.talk);
+    const pick=document.createElement('div');pick.className='bridge-pick';ctx.body.appendChild(pick);
+    const top=ctx.body.querySelector('.bridge-top'),ps=ctx.body.querySelector('.bridge-ps');
+    const drawPs=r=>{ps.innerHTML=S.P.map(p=>{const q=info(p.id);let cls='bridge-p'+(p.me?' bridge-me':''),bd='';
+      if(r){bd=`<span class="bridge-bd">${r.w[p.id]}</span>`;if(r.heavy.includes(p.id))cls+=' bridge-hv'}
+      return`<div class="${cls}">${bd}${mono(q,1)}<div class="nm">${esc(q.name)}</div><div class="st">점수 <b>${p.pts}</b></div><div class="bridge-left">${BR_W.map(v=>`<i class="${p.left.includes(v)?'':'bridge-used'}">${v}</i>`).join('')}</div></div>`}).join('')};
+    drawPs();top.innerHTML=DECK(20,null,false,'');
+    ctx.card({kick:'GAME 05',big:'출렁다리',sm:`추 1~5 · ${BR_ROUNDS}라운드 · 무너지면 가장 무거운 사람 −${BR_PEN}`});
+    await ctx.wait(1900);
+    while(S.round<BR_ROUNDS){
+      const L=brStart(S),k=S.round+1;
+      ctx.pill(`${k}/${BR_ROUNDS} 라운드`);drawPs();top.innerHTML=DECK(L,null,false,`${k}라운드`);
+      ctx.say(null,`${k}라운드, 다리 한계는 ${L}입니다.`);
+      const talkers=shuffle(S.P.filter(p=>!p.me),S.R).slice(0,S.R()<.5?1:2);
+      for(const t of talkers){await ctx.wait(450);const l=LINES[t.type]||['…'];ctx.say(t.id,l[Math.floor(S.R()*l.length)])}
+      let mine;
+      if(ctx.auto){await ctx.wait(100);mine=brBot(S,{...me,type:'calc'})}
+      else mine=await ctx.input(res=>{
+        let sel=me.left.includes(3)?3:me.left[Math.floor(me.left.length/2)];
+        const draw=()=>{pick.innerHTML=BR_W.map(v=>`<button data-w="${v}" aria-pressed="${v===sel}" ${me.left.includes(v)?'':'disabled'} aria-label="추 ${v}">${WT(v)}</button>`).join('')};
+        pick.onclick=e=>{const t=e.target.closest('button');if(!t||t.disabled)return;const v=+t.dataset.w;if(me.left.includes(v)){sel=v;draw()}};
+        draw();ctx.hint(`추 하나를 골라 올리세요. 합이 ${L}보다 크면 무너집니다.`);
+        ctx.bar.innerHTML='<button class="btn">올리기</button>';ctx.bar.firstChild.onclick=()=>res(sel);
+      });
+      pick.innerHTML='';ctx.hint('');ctx.bar.innerHTML='';
+      const ws={me:mine};for(const p of S.P)if(!p.me)ws[p.id]=brBot(S,p);
+      ctx.say(null,'모두 올렸습니다. 공개하겠습니다.');
+      await ctx.wait(600);
+      const r=brPlay(S,ws);
+      drawPs(r);top.innerHTML=DECK(L,r.total,r.over,r.over?'무너짐!':'버팀');
+      await ctx.wait(500);
+      if(!r.over)ctx.say(null,`합 ${r.total}, 한계 ${L} 이하입니다. 모두 올린 만큼 점수를 받습니다.`);
+      else{const hv=r.heavy.map(id=>info(id).name).join(', ');
+        ctx.say(null,`합 ${r.total}, 다리가 무너졌습니다. 가장 무거운 추(${r.w[r.heavy[0]]})를 올린 ${hv} −${BR_PEN}점.`);
+        const v=r.heavy.find(id=>id!=='me');if(v){await ctx.wait(400);ctx.say(v,S.R()<.5?'내 탓이라고? …맞네.':'이렇게 무너질 줄이야.')}}
+      if(ctx.auto)await ctx.wait(150);
+      else await ctx.input(res=>{ctx.bar.innerHTML=`<button class="btn">${S.round<BR_ROUNDS?'다음 라운드':'결과 보기'}</button>`;ctx.bar.firstChild.onclick=()=>res()});
+      ctx.bar.innerHTML='';
+    }
+    const order=brRank(S),score={};for(const p of S.P)score[p.id]=p.pts;
+    ctx.done({order,score,unit:'점',mine:[['점수',me.pts],['얻은 무게',me.got],['벌점',me.fell+'번'],['남은 추',me.left.join(',')||'-']]});
+  }
+});
+})();

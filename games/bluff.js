@@ -1,0 +1,194 @@
+(()=>{
+// CORE START — 허세 카드 규칙(화면과 상관없음, sim/bluff.test.js가 이 구간을 읽는다)
+// 카드 1~9 네 벌(36장). 모두 칩 12개, 카드 4장. 3바퀴 동안 차례마다 참가비 1칩을 판돈에 내고
+// 카드 한 장을 엎어 "N 이상"(3~9)이라고 말한다. 왼쪽 사람이 믿으면 값(N)만큼 칩을 주고, 의심하면 뒤집는다.
+const BL_ROUNDS=3,BL_START=12,BL_HAND=4,BL_PAY=[0,0,0,1,1,2,2,3,3,4];
+function blNew(R,players){
+  const deck=shuffle(Array.from({length:36},(_,i)=>1+i%9),R);
+  return{R,round:0,k:0,first:0,pot:0,shown:[],log:[],P:players.map(p=>({id:p.id,type:p.type||'calc',me:!!p.me,chips:BL_START,hand:deck.splice(0,BL_HAND).sort((a,b)=>a-b),lies:0,truths:0,won:0,lost:0}))};
+}
+const blN=S=>S.P.length;
+const blWho=S=>(S.first+S.k)%blN(S);                    // 지금 말하는 사람(자리 번호)
+const blResp=S=>(blWho(S)+1)%blN(S);                     // 왼쪽 사람이 믿을지 의심할지
+const blOver=S=>S.round>=BL_ROUNDS;
+// q가 보기에 상대가 N 이상 카드를 가지고 있을 확률(남은 카드 수로 계산) × 지금까지 거짓말 기록
+function blTrue(S,q,c,N){
+  const cnt=Array(10).fill(4);for(const x of q.hand)cnt[x]--;for(const x of S.shown)cnt[x]--;
+  let pool=0,lo=0;for(let v=1;v<=9;v++){const m=Math.max(0,cnt[v]);pool+=m;if(v<N)lo+=m}
+  const h=c.hand.length;let none=1;for(let i=0;i<h;i++)none*=Math.max(0,lo-i)/Math.max(1,pool-i);
+  return(1-none)*(1-.5*(c.lies+.3)/(c.lies+c.truths+1.5));
+}
+// 봇이 받는 쪽일 때: 의심했을 때 기대 칩 − 믿었을 때 기대 칩 > 성격 기준 이면 의심
+const BL_DB={calc:0,safe:1.5,loyal:1.5,coward:3,greedy:-.5,bluff:-.5,fox:-1};
+function blBotDoubt(S,q,c,N){
+  const P=blTrue(S,q,c,N),r=BL_PAY[N],pot=S.pot+1,d=P*(-2*r-pot)+(1-P)*(2*r+pot);
+  return d-(-r)>(BL_DB[q.type]??0)+(S.R()-.5)*1.2;
+}
+// 봇이 말하는 쪽일 때: 카드와 말할 숫자
+const BL_SOFT=['coward','loyal','safe'];
+function blBotClaim(S,p){
+  const R=S.R,h=p.hand,best=h[h.length-1],low=h[0],q=S.P[blResp(S)],soft=BL_SOFT.includes(q.type),last=S.round===BL_ROUNDS-1;
+  const T=c=>({card:c,N:Math.max(3,Math.min(9,c))});
+  if(p.type==='loyal'||p.type==='safe')return T(best);
+  if(p.type==='coward')return{card:best,N:Math.max(3,best-1)};
+  if(p.type==='greedy')return best<=6&&R()<.6?{card:best,N:best+2}:T(best);      // 낮으면 2 부풀림
+  if(p.type==='bluff'&&R()<(soft?.55:.2))return{card:low,N:7+Math.floor(R()*3)};
+  if(p.type==='fox'&&soft)return last?{card:best,N:Math.min(9,best+1)}:{card:low,N:Math.max(7,best)};
+  if(p.type==='calc'&&soft&&!last&&low<=4&&R()<.6)return{card:low,N:Math.max(6,best)};
+  return T(best);
+}
+// 한 차례: 말한 사람이 참가비를 내고, 받는 사람이 믿거나(doubt=false) 의심한다
+function blPlay(S,card,N,doubt){
+  const c=S.P[blWho(S)],q=S.P[blResp(S)];
+  if(!c.hand.includes(card))card=c.hand[0];
+  N=Math.max(3,Math.min(9,Math.floor(+N)||3));
+  c.hand.splice(c.hand.indexOf(card),1);
+  const fee=Math.min(1,c.chips);c.chips-=fee;S.pot+=fee;
+  const r=BL_PAY[N],res={c:c.id,q:q.id,card,N,doubt:!!doubt,fee,truth:card>=N,pay:0,pot:0,win:null};
+  if(!doubt){res.pay=Math.min(r,q.chips);q.chips-=res.pay;c.chips+=res.pay;res.win=c.id}
+  else{S.shown.push(card);
+    const [w,l]=res.truth?[c,q]:[q,c];
+    res.pay=Math.min(2*r,l.chips);l.chips-=res.pay;w.chips+=res.pay+S.pot;res.pot=S.pot;S.pot=0;res.win=w.id;
+    if(res.truth)c.truths++;else c.lies++;w.won++;l.lost++}
+  S.log.push(res);
+  if(++S.k>=blN(S)){S.k=0;S.round++;S.first=(S.first+1)%blN(S)}
+  return res;
+}
+function blRank(S){return shuffle(S.P.slice(),S.R).sort((a,b)=>b.chips-a.chips||a.lies-b.lies).map(p=>p.id)}
+const EXPORT={BL_ROUNDS,BL_START,BL_HAND,BL_PAY,blNew,blWho,blResp,blOver,blTrue,blBotDoubt,blBotClaim,blPlay,blRank};
+// CORE END
+
+const LINES={greedy:['이번엔 크게 부른다.','내 카드는 늘 높지.'],safe:['있는 그대로 말할게요.','정직이 제일 싸요.'],calc:['숫자는 거짓말을 안 하죠.','남은 카드를 세 봤습니다.'],
+  bluff:['진짜야, 이번엔 진짜!','표정 보면 알잖아?'],loyal:['저는 거짓말 안 해요.','믿어 주세요.'],fox:['믿을지 말지는 네 몫이지.','후후, 뒤집어 볼래?'],coward:['저, 정말이에요…','의심하지 마세요…']};
+const CARD=(v,cls='')=>`<span class="bluff-card${v?'':' bluff-back'}${cls}">${v?`<b>${v}</b>`:''}</span>`;
+const PAYTXT='3·4는 1칩, 5·6은 2칩, 7·8은 3칩, 9는 4칩';
+
+LS.register({
+  id:'bluff',title:'허세 카드',cat:'main',players:8,range:[3,8],
+  sim(R,players){const S=blNew(R,players);while(!blOver(S)){const c=S.P[blWho(S)],q=S.P[blResp(S)],cl=blBotClaim(S,c);blPlay(S,cl.card,cl.N,blBotDoubt(S,q,c,cl.N))}
+    const score={};for(const p of S.P)score[p.id]=p.chips;return{order:blRank(S),score}},
+  desc:'엎은 카드로 큰소리치고, 믿을지 의심할지.',
+  rules:`<ol><li>카드는 1~9가 네 장씩 36장. 모두 <b>칩 ${BL_START}개</b>와 카드 ${BL_HAND}장을 받고 ${BL_ROUNDS}바퀴 돌아요.</li>
+<li>내 차례: <b>참가비 1칩</b>을 판돈에 내고, 카드 한 장을 엎어 내며 "<b>N 이상</b>"(3~9)이라고 말해요. 거짓말도 돼요.</li>
+<li>왼쪽 사람이 <b>믿으면</b> 카드는 끝까지 비밀이고, 그 사람이 나에게 칩을 줘요(${PAYTXT}).</li>
+<li><b>의심하면</b> 카드를 뒤집어요. 말이 맞으면 의심한 사람이 <b>2배</b>를 주고 판돈도 내 것. 거짓이면 내가 2배를 주고 판돈은 의심한 사람 것.</li>
+<li>${BL_ROUNDS}바퀴가 끝나면 칩이 가장 많은 사람이 1위. 남은 카드 한 장은 쓰지 않아요.</li></ol>`,
+  intro:{kick:'GAME 03',slides:[
+    {art:`<div class="tcard"><div class="kick">GAME 03</div><div class="tt serif">허세 카드</div><div class="ts">MAIN MATCH · 참가자 8인</div><div class="ln2"></div></div>`,line:'세 번째 게임을 소개하겠습니다.'},
+    {art:`<div class="tlw"><div class="bluff-hand">${[2,5,7,9].map(v=>CARD(v)).join('')}</div><div class="tlb">칩 ${BL_START}개 · 카드 ${BL_HAND}장</div></div>`,
+     line:`모두 칩 ${BL_START}개와, 1부터 9까지 중 카드 ${BL_HAND}장을 받습니다.`,memo:`${BL_ROUNDS}바퀴 동안 차례마다 한 장씩 냅니다.`},
+    {art:`<div class="bub">${mono(BOTS.find(b=>b.id==='puff'),1)}<b style="color:${BOTS.find(b=>b.id==='puff').c}">허풍선</b>${CARD(0,' bluff-sm')}<span>7 이상!</span></div>`,
+     line:'차례가 오면 참가비 1칩을 판돈에 넣고, 카드를 엎어 내며 몇 이상인지 말합니다.',memo:'거짓말도 됩니다.'},
+    {art:`<div class="tlw"><div class="tl"><span>3·4 → 1칩</span><span>5·6 → 2칩</span></div><div class="tl"><span>7·8 → 3칩</span><span>9 → 4칩</span></div><div class="tlb">믿으면 카드는 끝까지 비밀</div></div>`,
+     line:'왼쪽 사람이 믿으면 카드는 공개하지 않습니다. 믿은 사람이 말한 숫자만큼 칩을 줍니다.'},
+    {art:`<div class="bluff-ill"><div>${CARD(8,' bluff-ok')}<span class="bluff-get">"7 이상" 참<br>의심한 쪽이 2배</span></div><div>${CARD(3,' bluff-no')}<span class="bluff-get bluff-neg">"7 이상" 거짓<br>말한 쪽이 2배</span></div></div>`,
+     line:'의심하면 카드를 뒤집습니다. 틀린 쪽이 두 배를 물고, 맞힌 쪽이 판돈까지 가져갑니다.',memo:'끝나면 칩이 가장 많은 사람이 1위입니다.'},
+    {art:`<div class="tlw"><div class="castrow">${CAST.map(p=>mono(p)).join('')}</div><div class="kick">PLAYERS 8</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
+  ]},
+  css:`
+.bluff-card{display:inline-grid;place-items:center;width:44px;height:60px;border-radius:7px;background:linear-gradient(180deg,#f6ecd4,#e2d2ac);border:1px solid #b9a273;box-shadow:0 3px 8px -3px #000;flex:none;animation:fin .35s backwards}
+.bluff-card b{font-family:"Noto Serif KR","AppleMyungjo",serif;font-size:24px;font-weight:900;color:#2a1d0c}
+.bluff-card.bluff-back{background:repeating-linear-gradient(45deg,#2b2440 0 4px,#221c33 4px 8px);border-color:#6b5aa8}
+.bluff-card.bluff-sm{width:24px;height:33px;border-radius:4px}
+.bluff-card.bluff-ok{border-color:var(--grn);box-shadow:0 0 0 2px rgba(91,191,138,.5)}
+.bluff-card.bluff-no{border-color:var(--crim);box-shadow:0 0 0 2px rgba(210,58,72,.55)}
+.bluff-hand{display:flex;gap:8px;justify-content:center}
+.bluff-ill{display:flex;gap:26px;justify-content:center;text-align:center}.bluff-ill>div{display:grid;gap:8px;justify-items:center}
+.bluff-get{font-size:12.5px;font-weight:800;color:var(--grn);line-height:1.4}.bluff-get.bluff-neg{color:var(--crim)}
+.bluff-stage{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:6px 8px;background:linear-gradient(180deg,#16161c,#0e0e12);margin-bottom:8px;min-height:62px}
+.bluff-pot{flex:none;text-align:center;font-size:10.5px;color:var(--mu);border-right:1px solid rgba(255,255,255,.08);padding-right:8px;min-width:46px}
+.bluff-pot b{display:block;font-size:22px;font-weight:900;color:var(--gold2);line-height:1.1}
+.bluff-claim{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;min-width:0}
+.bluff-claim .bluff-card{width:32px;height:44px}.bluff-claim .bluff-card b{font-size:19px}
+.bluff-claim .bluff-say{font-size:15px;font-weight:900;color:var(--gold2);white-space:nowrap}
+.bluff-claim .bluff-arr{color:var(--mu);font-size:13px}
+.bluff-claim .bluff-res{font-size:11.5px;font-weight:800;white-space:nowrap}
+.bluff-claim .bluff-res.bluff-good{color:var(--grn)}.bluff-claim .bluff-res.bluff-bad{color:var(--red)}
+.bluff-claim .mu{font-size:12px}
+.bluff-ps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px}
+.bluff-p{border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:5px 3px 4px;text-align:center;background:rgba(255,255,255,.02);position:relative}
+.bluff-p .mono{margin:0 auto 1px}
+.bluff-p .nm{font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bluff-p .st{font-size:11px;color:var(--mu)}.bluff-p .st b{color:var(--gold2)}
+.bluff-p .bluff-rec{font-size:10px;color:var(--mu);white-space:nowrap}
+.bluff-p.bluff-c{border-color:var(--gold2);box-shadow:0 0 0 2px rgba(236,210,154,.22)}
+.bluff-p.bluff-q{border-color:#9d86e0}
+.bluff-p.bluff-me{border-color:rgba(236,210,154,.35)}
+.bluff-p .bluff-tag{position:absolute;top:-7px;right:3px;font-size:10px;font-weight:900;border-radius:6px;padding:0 4px;line-height:15px;color:#1a140a;background:var(--gold2)}
+.bluff-p.bluff-q .bluff-tag{background:#9d86e0}
+.bluff-mine{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:8px}
+.bluff-mine>small{font-size:11px;color:var(--mu);width:24px;line-height:1.3;text-align:center}
+.bluff-mine button{border:0;padding:0;background:none;border-radius:8px;transition:transform .15s}
+.bluff-mine button[aria-pressed="true"] .bluff-card{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold2),0 0 16px rgba(201,164,92,.5)}
+.bluff-mine button[aria-pressed="true"]{transform:translateY(-4px)}
+.bluff-n{display:flex;gap:4px;justify-content:center;margin-top:8px}
+.bluff-n button{flex:1;max-width:40px;min-height:44px;border:1px solid var(--line);border-radius:9px;background:#15151a;color:var(--gold2);font-weight:900;font-size:16px;line-height:1.1;padding:2px 0}
+.bluff-n button small{display:block;font-size:10px;font-weight:700;color:var(--mu)}
+.bluff-n button[aria-pressed="true"]{background:var(--gold2);color:#1a140a;border-color:var(--gold2)}.bluff-n button[aria-pressed="true"] small{color:#4a3a1a}
+.bluff-n button.bluff-lie{border-style:dashed}
+.bluff-tip{font-size:11.5px;color:var(--mu);text-align:center;margin-top:5px;min-height:15px}
+@media (max-height:740px){.bluff-stage{margin-bottom:6px;min-height:56px}.bluff-ps{gap:5px;margin-bottom:6px}.bluff-mine{margin-top:6px}.bluff-mine .bluff-card{width:38px;height:50px}.bluff-mine .bluff-card b{font-size:21px}.bluff-n{margin-top:6px}.bluff-n button{min-height:40px}.bluff-tip{margin-top:3px}}`,
+  async play(ctx){
+    const S=blNew(ctx.R,ctx.players),me=S.P.find(p=>p.me),info=id=>ctx.players.find(p=>p.id===id);
+    const W=(id,a,b)=>jo(id==='me'?'참가자님':info(id).name,a,b),NM=id=>id==='me'?'참가자님':info(id).name;
+    ctx.body.innerHTML=`<div class="bluff-stage"><div class="bluff-pot">판돈<b>0</b>칩</div><div class="bluff-claim"></div></div><div class="bluff-ps"></div>`;
+    ctx.body.appendChild(ctx.talk);
+    const mineEl=document.createElement('div');ctx.body.appendChild(mineEl);
+    const $b=s=>ctx.body.querySelector(s),pot=$b('.bluff-pot b'),claim=$b('.bluff-claim'),ps=$b('.bluff-ps');
+    const drawPs=(ci,qi)=>{ps.innerHTML=S.P.map((p,i)=>{const q=info(p.id);
+      const cls='bluff-p'+(p.me?' bluff-me':'')+(i===ci?' bluff-c':'')+(i===qi?' bluff-q':''),tag=i===ci?'말함':i===qi?'판정':'';
+      return`<div class="${cls}">${tag?`<span class="bluff-tag">${tag}</span>`:''}${mono(q,1)}<div class="nm">${esc(q.name)}</div><div class="st">칩 <b>${p.chips}</b></div><div class="bluff-rec">카드 ${p.hand.length} · 들킴 ${p.lies}</div></div>`}).join('');pot.textContent=S.pot};
+    const drawMine=(sel)=>{mineEl.innerHTML=`<div class="bluff-mine"><small>내 카드</small>${me.hand.map(v=>sel!==undefined?`<button data-c="${v}" aria-pressed="${v===sel}" aria-label="카드 ${v}">${CARD(v)}</button>`:CARD(v)).join('')}</div>`};
+    const drawClaim=(c,q,N,card,res)=>{claim.innerHTML=c==null?'<span class="mu">카드를 기다리는 중</span>':
+      `${mono(info(c),1)}${CARD(res&&res.doubt?card:0,res&&res.doubt?(res.truth?' bluff-ok':' bluff-no'):'')}<span class="bluff-say">${N} 이상</span><span class="bluff-arr">→</span>${mono(info(q),1)}`+
+      (res?`<span class="bluff-res ${res.win===c?'bluff-good':'bluff-bad'}">${res.doubt?(res.truth?'참':'거짓'):'믿음'}</span>`:'')};
+    drawPs();drawMine();drawClaim();
+    ctx.card({kick:'GAME 03',big:'허세 카드',sm:`칩 ${BL_START}개 · 카드 ${BL_HAND}장 · ${BL_ROUNDS}바퀴`});
+    await ctx.wait(1900);
+    let lastRound=-1;
+    while(!blOver(S)){
+      const ci=blWho(S),qi=blResp(S),c=S.P[ci],q=S.P[qi];
+      if(S.round!==lastRound){lastRound=S.round;ctx.pill(`${S.round+1}/${BL_ROUNDS} 바퀴`);ctx.say(null,`${S.round+1}바퀴째입니다. 판돈은 ${S.pot}칩.`)}
+      drawPs(ci,qi);drawClaim();
+      // 말하기
+      let cl;
+      if(c.me&&!ctx.auto){
+        cl=await ctx.input(res=>{
+          let card=me.hand[me.hand.length-1],N=Math.max(3,card);
+          const draw=()=>{drawMine(card);
+            mineEl.insertAdjacentHTML('beforeend',`<div class="bluff-n">${[3,4,5,6,7,8,9].map(n=>`<button data-n="${n}" aria-pressed="${n===N}" class="${n>card?'bluff-lie':''}" aria-label="${n} 이상">${n}<small>+${BL_PAY[n]}</small></button>`).join('')}</div>
+              <div class="bluff-tip">${N>card?`거짓말! 들키면 ${2*BL_PAY[N]}칩을 물고 판돈도 넘어갑니다`:`참말. 믿으면 +${BL_PAY[N]}칩, 의심받으면 +${2*BL_PAY[N]}칩과 판돈`}</div>`)};
+          mineEl.onclick=e=>{const t=e.target.closest('button');if(!t)return;if(t.dataset.c)card=+t.dataset.c;else if(t.dataset.n)N=+t.dataset.n;draw()};
+          draw();ctx.hint('카드 한 장과 말할 숫자를 고르세요. 숫자가 카드보다 크면 거짓말입니다.');
+          ctx.bar.innerHTML='<button class="btn">엎어서 내기 (참가비 1칩)</button>';ctx.bar.firstChild.onclick=()=>res({card,N});
+        });
+        mineEl.onclick=null;ctx.bar.innerHTML='';ctx.hint('');
+      }else{await ctx.wait(c.me?150:650);cl=c.me?blBotClaim(S,{...c,type:'calc'}):blBotClaim(S,c)}
+      drawMine();drawClaim(c.id,q.id,cl.N);
+      ctx.say(c.id,`${cl.N} 이상!`+(!c.me&&S.R()<.35?' '+(LINES[c.type]||['…'])[Math.floor(S.R()*2)]:''));
+      // 판정
+      let doubt;
+      if(q.me&&!ctx.auto){
+        doubt=await ctx.input(res=>{const r=BL_PAY[cl.N];
+          ctx.hint(`${NM(c.id)}의 "${cl.N} 이상"을 믿을까요? 판돈 ${S.pot+1}칩`);
+          ctx.bar.innerHTML=`<button class="btn ghost">믿는다 (−${r}칩)</button><button class="btn">의심한다!</button>`;
+          const [a,b]=ctx.bar.children;a.onclick=()=>res(false);b.onclick=()=>res(true)});
+        ctx.bar.innerHTML='';ctx.hint('');
+      }else{await ctx.wait(q.me?150:800);doubt=q.me?blBotDoubt(S,{...q,type:'calc'},c,cl.N):blBotDoubt(S,q,c,cl.N)}
+      if(!q.me)ctx.say(q.id,doubt?(S.R()<.5?'의심!':'뒤집어 봐.'):(S.R()<.5?'믿을게.':'그래, 믿어 주지.'));
+      const r=blPlay(S,cl.card,cl.N,doubt);
+      await ctx.wait(400);
+      drawPs(ci,qi);drawClaim(c.id,q.id,cl.N,cl.card,r);
+      if(!doubt)ctx.say(null,`${W(q.id,'이','가')} 믿었습니다. 카드는 비밀입니다. ${NM(c.id)}에게 ${r.pay}칩.`);
+      else if(r.truth)ctx.say(null,`카드는 ${r.card}. 말이 맞았습니다! ${W(q.id,'이','가')} ${r.pay}칩을 내고, 판돈 ${r.pot}칩도 ${NM(c.id)}에게 갑니다.`);
+      else ctx.say(null,`카드는 ${r.card}. 거짓말이었습니다! ${W(c.id,'이','가')} ${r.pay}칩을 내고, 판돈 ${r.pot}칩은 ${NM(q.id)}에게 갑니다.`);
+      if(ctx.auto)await ctx.wait(150);
+      else if(c.me||q.me)await ctx.input(res=>{ctx.bar.innerHTML=`<button class="btn">${blOver(S)?'결과 보기':'계속'}</button>`;ctx.bar.firstChild.onclick=()=>res()});
+      else await ctx.wait(1300);
+      ctx.bar.innerHTML='';
+    }
+    const order=blRank(S),score={};for(const p of S.P)score[p.id]=p.chips;
+    ctx.done({order,score,unit:'칩',mine:[['남은 칩',me.chips],['의심 승부 이김',me.won+'번'],['의심 승부 짐',me.lost+'번'],['거짓 들킴',me.lies+'번']]});
+  }
+});
+})();

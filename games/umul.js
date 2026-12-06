@@ -1,0 +1,176 @@
+(()=>{
+// CORE START — 우물고누 규칙. sim/umul.test.js가 이 구간을 읽는다
+const UM_LIMIT=24,UM_GAMES=3,UM_NEED=2; // 한 판 24수(양쪽 합)면 무승부, 3판 2선승
+// 점 5개: 0 왼쪽 위, 1 오른쪽 위, 2 가운데, 3 왼쪽 아래, 4 오른쪽 아래. 3과 4 사이는 우물이라 길이 없다
+const UM_ADJ=[[1,3,2],[0,4,2],[0,1,3,4],[0,2],[1,2]];
+const UM_WELL=[3,4]; // 우물 옆 점
+// 판 b: 0 빈 점, 1 왼쪽 사람(0·3에서 시작), 2 오른쪽 사람(1·4에서 시작). first=이 판을 먼저 두는 쪽
+function umNew(first=1){return{b:[1,2,0,1,2],turn:first,first,ply:0}}
+// 수 {f,t}: 내 말 하나를 하나뿐인 빈 점으로. 판의 첫 수는 우물 옆 말을 못 옮긴다(바로 가두는 수 금지)
+function umMoves(S){const t=S.b.indexOf(0),ms=[];
+  for(const f of UM_ADJ[t])if(S.b[f]===S.turn&&!(S.ply===0&&UM_WELL.includes(f)))ms.push({f,t});
+  return ms}
+function umNext(S,m){const b=S.b.slice();b[m.t]=b[m.f];b[m.f]=0;return{b,turn:3-S.turn,first:S.first,ply:S.ply+1}}
+// 끝: 1/2 이긴 쪽(상대를 가둠), 'D' 수 제한 무승부, null 계속
+function umOver(S,ms=umMoves(S)){if(!ms.length)return 3-S.turn;if(S.ply>=UM_LIMIT)return'D';return null}
+// 봇 실력: s 끝까지 읽음 / m 몇 수 앞 / w 얕게 + 실수
+const UM_LV={s:{d:24,err:0,trap:1},m:{d:2,err:.1},w:{d:1,err:.3}};
+const umLevel=t=>({calc:'s',fox:'s',safe:'w',coward:'w'})[t]||'m';
+function umThink(S,lv,R){
+  const L=UM_LV[lv]||UM_LV.m,root=umMoves(S);
+  if(root.length<2)return root[0];
+  if(R()<L.err)return root[Math.floor(R()*root.length)];
+  const nm=(S,d,h)=>{const ms=umMoves(S),o=umOver(S,ms);
+    if(o)return o==='D'?0:h-100; // 끝난 판은 늘 '방금 둔 쪽'이 이겼다
+    if(!d)return 0;
+    let v=-1e9;for(const m of ms)v=Math.max(v,-nm(umNext(S,m),d-1,h+1));return v};
+  // 강한 봇은 값이 같으면 상대가 실수하기 쉬운 수(상대 답 중 지는 수가 많은 쪽)를 고른다
+  const trap=m=>{if(!L.trap)return 0;const T=umNext(S,m),rs=umMoves(T);return rs.length?rs.filter(r=>nm(umNext(T,r),L.d-2,2)>50).length/rs.length:0};
+  let bv=-1e9,best=[];
+  for(const m of root){const v=-nm(umNext(S,m),L.d-1,1)+trap(m);if(v>bv){bv=v;best=[m]}else if(v===bv)best.push(m)}
+  return best[Math.floor(R()*best.length)]}
+// 봇끼리 한 판 / 판 묶음. side={1:{type},2:{type}}
+function umGame(R,side,first){let S=umNew(first),o=null;while(!(o=umOver(S)))S=umNext(S,umThink(S,umLevel(side[S.turn].type),R));return{S,o}}
+// 3판 2선승: 먼저 두는 쪽은 판마다 번갈아. 승수가 같으면 1판에서 나중에 둔 쪽이 앞선다
+function umWinner(M){return M.wins[1]>M.wins[2]?1:M.wins[2]>M.wins[1]?2:3-M.first1}
+function umMatch(R,side){const M={wins:[0,0,0],draws:0,games:0,first1:R()<.5?1:2};
+  while(M.games<UM_GAMES&&Math.max(M.wins[1],M.wins[2])<UM_NEED){
+    const{o}=umGame(R,side,M.games%2?3-M.first1:M.first1);M.games++;if(o==='D')M.draws++;else M.wins[o]++}
+  return M}
+const EXPORT={UM_LIMIT,UM_GAMES,UM_NEED,UM_ADJ,UM_LV,umNew,umMoves,umNext,umOver,umLevel,umThink,umGame,umMatch,umWinner};
+// CORE END
+
+const UM_TALK={
+  greedy:['세 판 다 가져가 주지.','하나 챙겼다!','이건 계산 밖이었어.'],
+  safe:['천천히, 확실하게 두겠습니다.','좋아요, 한 판 땄네요.','아이고, 갇혔네요.'],
+  calc:['이 판은 끝까지 다 보입니다.','예상대로입니다.','흥미로운 수군요.'],
+  bluff:['난 눈 감고도 이겨.','봤지? 이게 실력이야!','…일부러 내준 거야.'],
+  loyal:['정정당당하게 두겠습니다.','한 판 얻었습니다.','좋은 수네요. 인정합니다.'],
+  fox:['어디로 갈지 다 보여.','걸려들었네.','흠, 이번만 봐준다.'],
+  coward:['저, 저 잘 못해요…','어? 됐다!','으앗, 안 돼…'],
+};
+// 판 그림: 3×3 칸 좌표. 우물은 아래 가운데 동그라미
+const UM_XY=[[.5,.5],[2.5,.5],[1.5,1.5],[.5,2.5],[2.5,2.5]];
+const umBoard=(inner='')=>`<svg viewBox="0 0 3 3" aria-hidden="true"><rect x=".04" y=".04" width="2.92" height="2.92" rx=".22" fill="#111015" stroke="rgba(201,164,92,.4)" stroke-width=".02"/><path d="M.5 2.5V.5H2.5V2.5M.5 .5L2.5 2.5M2.5 .5L.5 2.5" stroke="#c9a45c" stroke-opacity=".6" stroke-width=".035" fill="none" stroke-linejoin="round"/><circle cx="1.5" cy="2.5" r=".34" fill="#0b1620" stroke="#5f8fb0" stroke-width=".04"/><circle cx="1.5" cy="2.5" r=".2" fill="none" stroke="#5f8fb0" stroke-opacity=".5" stroke-width=".025"/>${UM_XY.map(([x,y])=>`<circle cx="${x}" cy="${y}" r=".07" fill="#c9a45c"/>`).join('')}${inner}</svg>`;
+const umS=(i,me)=>{const[x,y]=UM_XY[i];return`<circle cx="${x}" cy="${y}" r=".27" fill="${me?'#ddd5c2':'#26252c'}" stroke="${me?'#8f8572':'#c9a45c'}" stroke-width=".04"/><circle cx="${x-.08}" cy="${y-.08}" r=".08" fill="#fff" fill-opacity="${me?.7:.15}"/>`};
+const umArrow=(a,b,c='#ecd29a')=>{const[x1,y1]=UM_XY[a],[x2,y2]=UM_XY[b],dx=x2-x1,dy=y2-y1,l=Math.hypot(dx,dy),ux=dx/l,uy=dy/l,sx=x1+ux*.33,sy=y1+uy*.33,ex=x2-ux*.3,ey=y2-uy*.3;
+  return`<path d="M${sx} ${sy}L${ex} ${ey}" stroke="${c}" stroke-width=".06" stroke-dasharray=".1 .07"/><path d="M${ex+ux*.12} ${ey+uy*.12}l${-uy*.12-ux*.15} ${ux*.12-uy*.15}l${uy*.24} ${-ux*.24}z" fill="${c}"/>`};
+const umNo=(x,y)=>`<path d="M${x-.13} ${y-.13}l.26 .26M${x+.13} ${y-.13}l-.26 .26" stroke="#e0574d" stroke-width=".07" stroke-linecap="round"/>`;
+const umMini=(inner,d=0)=>`<div class="umul-mini" style="animation-delay:${d}ms">${umBoard(inner)}</div>`;
+const umStone=(me,c)=>`<span class="umul-st ${me?'umul-w':'umul-k'}"${me?'':` style="--c:${c}"`}></span>`;
+
+LS.register({
+  id:'umul',title:'우물고누',cat:'final',players:2,range:[2,2],
+  desc:'우리 전통 고누. 말 두 개씩, 상대를 꼼짝 못 하게 가두면 승. 3판 2선승.',
+  sim(R,players){players=players.map(p=>({...p,type:p.type||'calc'})); // 나는 type이 없으면 calc
+    const side={1:players[0],2:players[1]},M=umMatch(R,side),w=umWinner(M);
+    return{order:[side[w].id,side[3-w].id],score:{[side[1].id]:M.wins[1],[side[2].id]:M.wins[2]},draw:M.wins[1]===M.wins[2]}},
+  rules:`<ol><li>우리 전통 놀이 <b>우물고누</b>예요. 점 5개짜리 판에 각자 말 <b>2개</b>로 둬요.</li>
+<li>아래 동그라미는 <b>우물</b>이에요. 우물 양옆 두 점 사이에는 길이 없어요.</li>
+<li>빈 점은 늘 하나예요. 차례마다 내 말 하나를 선을 따라 <b>빈 점으로</b> 옮겨요.</li>
+<li>상대가 옮길 말이 하나도 없게 <b>가두면</b> 이겨요.</li>
+<li>판의 <b>첫 수</b>로는 우물 옆 말을 옮길 수 없어요(첫 수에 바로 가두는 걸 막는 전해지는 규칙).</li>
+<li><b>3판 2선승</b>. 먼저 두는 쪽은 판마다 바뀌어요. 한 판이 양쪽 합쳐 ${UM_LIMIT}수를 넘기면 그 판은 무승부예요.</li>
+<li>3판 뒤 승수가 같으면 무승부이고, 순위는 1판에서 나중에 둔 쪽이 앞서요.</li></ol>`,
+  intro:{kick:'FINAL 03',slides:[
+    {art:`<div class="tcard"><div class="kick">FINAL 03</div><div class="tt serif">우물고누</div><div class="ts">FINAL · 1:1 BOARD</div><div class="ln2"></div></div>`,line:'결승 보드, 세 번째 게임을 소개하겠습니다.'},
+    {art:umMini(umS(0,1)+umS(3,1)+umS(1,0)+umS(4,0)),
+     line:'우리 전통 놀이 우물고누입니다. 점 다섯 개짜리 판에 각자 말 두 개로 둡니다.',memo:'아래 동그라미가 우물입니다. 우물 양옆 사이로는 길이 없습니다.'},
+    {art:umMini(umS(2,1)+umS(3,1)+umS(1,0)+umS(4,0)+umArrow(1,0)),
+     line:'빈 점은 늘 하나. 차례마다 내 말 하나를 선을 따라 빈 점으로 옮깁니다.',memo:'뛰어넘기도, 잡기도 없습니다.'},
+    {art:umMini(umS(0,1)+umS(2,1)+umS(1,0)+umS(4,0)+umNo(2.5,.5)+umNo(2.5,2.5)),
+     line:'상대가 옮길 말이 하나도 없게 가두면 이깁니다.',memo:'빈 점 옆이 모두 내 말이면, 상대는 둘 곳이 없습니다.'},
+    {art:umMini(umS(0,1)+umS(3,1)+umS(1,0)+umS(4,0)+umArrow(3,2,'#e0574d')+umNo(1,2)+umArrow(0,2)),
+     line:'다만 판의 첫 수로는 우물 옆 말을 옮길 수 없습니다.',memo:'첫 수에 바로 가두는 것을 막는, 전해지는 규칙입니다.'},
+    {art:`<div class="umul-vs"><div>${umStone(1)}${umStone(1)}<span>나</span></div><b class="serif">3판 2선승</b><div>${umStone(0,'#c9a45c')}${umStone(0,'#c9a45c')}<span>상대</span></div></div>`,
+     line:'그럼, 게임을 시작하겠습니다.',memo:`세 판 중 두 판을 먼저 이기면 승리. 한 판이 ${UM_LIMIT}수를 넘기면 그 판은 무승부입니다.`},
+  ]},
+  css:`
+.umul-wrap{display:flex;flex-direction:column;gap:8px}
+.umul-info{display:flex;align-items:stretch;gap:6px}
+.umul-side{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:6px;border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:4px 7px;transition:border-color .2s,box-shadow .2s}
+.umul-side.umul-turn{border-color:var(--gold2);box-shadow:0 0 0 1px rgba(236,210,154,.25),0 0 14px -4px rgba(236,210,154,.5)}
+.umul-side .umul-st{width:22px;height:22px;flex:none}
+.umul-side div{min-width:0;line-height:1.2}
+.umul-side b{display:block;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.umul-side small{display:block;font-size:11px;color:var(--mu);white-space:nowrap}
+.umul-mid{flex:none;display:grid;place-items:center;text-align:center;min-width:56px;line-height:1.15}
+.umul-mid b{font-size:20px;color:var(--gold2);font-weight:900;letter-spacing:.04em}
+.umul-mid small{font-size:10.5px;color:var(--mu)}
+.umul-st{display:block;border-radius:50%;box-shadow:0 2px 4px rgba(0,0,0,.6)}
+.umul-w{background:radial-gradient(circle at 35% 30%,#fff,#ddd5c2 60%,#a89f8a);border:1.5px solid #8f8572}
+.umul-k{background:radial-gradient(circle at 35% 30%,#55525e,#26252c 60%,#121116);border:2px solid var(--c,var(--gold))}
+.umul-dots{display:flex;justify-content:center;gap:6px;margin-top:2px}
+.umul-dots i{width:9px;height:9px;border-radius:50%;border:1px solid var(--line)}
+.umul-dots i.umul-me{background:var(--gold2);border-color:var(--gold2)}.umul-dots i.umul-op{background:var(--red);border-color:var(--red)}.umul-dots i.umul-dr{background:var(--mu);border-color:var(--mu)}
+.umul-bd{position:relative;width:100%;max-width:min(300px,calc(100vh - 340px));max-width:min(300px,calc(100dvh - 340px));aspect-ratio:1;margin:4px auto 0}
+.umul-bd>svg{position:absolute;inset:0;width:100%;height:100%}
+.umul-pt{position:absolute;width:28%;height:28%;transform:translate(-50%,-50%);border:0;background:none;padding:0;display:grid;place-items:center;border-radius:50%;-webkit-tap-highlight-color:transparent}
+.umul-pt .umul-st{width:62%;height:62%;transition:transform .15s}
+.umul-pt.umul-mv .umul-st{box-shadow:0 0 0 3px rgba(236,210,154,.5),0 0 12px rgba(236,210,154,.5);animation:umul-bob 1.2s infinite}
+.umul-pt.umul-dst::after{content:"";width:22%;height:22%;border-radius:50%;background:var(--gold2);box-shadow:0 0 10px var(--gold2)}
+.umul-pt.umul-last .umul-st{animation:umul-pop .35s}
+.umul-pt.umul-last::before{content:"";position:absolute;inset:14%;border-radius:50%;border:2px solid rgba(236,210,154,.75)}
+.umul-pt.umul-stuck .umul-st{box-shadow:0 0 0 3px var(--red),0 0 12px var(--red)}
+@keyframes umul-pop{0%{transform:scale(.6)}70%{transform:scale(1.12)}100%{transform:scale(1)}}
+@keyframes umul-bob{50%{transform:scale(1.07)}}
+.umul-mini{width:min(240px,64vw);aspect-ratio:1;animation:fin .5s backwards}.umul-mini svg{width:100%;height:100%}
+.umul-vs{display:flex;align-items:center;gap:16px}.umul-vs div{display:grid;grid-template-columns:auto auto;gap:6px;justify-items:center;font-size:13px;color:var(--mu);font-weight:700}
+.umul-vs span:last-child{grid-column:1/3}.umul-vs .umul-st{width:40px;height:40px;animation:fin .5s backwards}.umul-vs b{font-size:16px;color:var(--gold);white-space:nowrap}`,
+  async play(ctx){
+    const me=ctx.players[0],op=ctx.players[1],lv=umLevel(op.type),line=k=>(UM_TALK[op.type]||UM_TALK.calc)[k];
+    // 나는 늘 왼쪽(1), 상대는 오른쪽(2)
+    const M={wins:[0,0,0],draws:0,games:0,first1:ctx.R()<.5?1:2},res=[];
+    let S=umNew(M.first1),last=null,mv=new Set(),can=-1,stuck=new Set(),o=null,myN=0;
+    ctx.body.innerHTML=`<div class="umul-wrap"><div class="umul-info"></div><div class="umul-bd">${umBoard()}<div class="umul-pts"></div></div></div>`;
+    const wrap=ctx.body.firstChild,info=wrap.querySelector('.umul-info'),pts=wrap.querySelector('.umul-pts');
+    wrap.appendChild(ctx.talk);
+    const side=p=>{const q=p===1?me:op;return`<div class="umul-side${S.turn===p&&!o?' umul-turn':''}">${umStone(p===1,op.c)}<div><b>${esc(q.name)}</b><small>${S.first===p?'이 판 먼저':'이 판 나중'}</small></div></div>`};
+    const draw=()=>{
+      info.innerHTML=side(1)+`<div class="umul-mid"><b>${M.wins[1]} : ${M.wins[2]}</b><div class="umul-dots">${Array.from({length:UM_GAMES},(x,i)=>`<i class="${res[i]===1?'umul-me':res[i]===2?'umul-op':res[i]==='D'?'umul-dr':''}"></i>`).join('')}</div></div>`+side(2);
+      pts.innerHTML=S.b.map((v,i)=>{let c='umul-pt';const[x,y]=UM_XY[i];
+        if(last&&last.t===i)c+=' umul-last';if(mv.has(i))c+=' umul-mv';else if(i===can)c+=' umul-dst';else if(stuck.has(i))c+=' umul-stuck';
+        return`<button class="${c}" data-p="${i}" style="left:${x/3*100}%;top:${y/3*100}%" aria-label="${['왼쪽 위','오른쪽 위','가운데','왼쪽 아래','오른쪽 아래'][i]} ${v?v===1?'내 말':'상대 말':'빈 점'}">${v?umStone(v===1,op.c):''}</button>`}).join('');
+      ctx.pill(`${Math.min(M.games+1,UM_GAMES)}/${UM_GAMES}판 · ${S.ply}/${UM_LIMIT}수`);
+    };
+    const myMove=()=>ctx.input(resolve=>{
+      const ms=umMoves(S);mv=new Set(ms.map(m=>m.f));can=S.b.indexOf(0);draw();
+      ctx.hint(S.ply===0?'옮길 말을 누르세요. 첫 수로는 우물 옆 말을 옮길 수 없습니다.':'옮길 말을 누르세요. 빈 점으로 갑니다.');
+      pts.onclick=e=>{const t=e.target.closest('[data-p]');if(!t)return;const p=+t.dataset.p;if(!(p>=0&&p<5))return;
+        const m=ms.find(m=>m.f===p||(m.t===p&&ms.length===1));
+        if(m){pts.onclick=null;mv=new Set();can=-1;resolve(m)}else if(p===can)ctx.hint('두 말 모두 갈 수 있습니다. 옮길 말을 누르세요.')};
+    });
+    draw();
+    ctx.card({kick:'FINAL 03',big:'우물고누',sm:`3판 2선승 · 1판은 ${M.first1===1?'당신이':jo(op.name,'이','가')} 먼저`});
+    await ctx.wait(1900);
+    ctx.say(null,`3판 2선승입니다. 1판은 ${M.first1===1?'당신이':jo(op.name,'이','가')} 먼저 둡니다.`);
+    await ctx.wait(500);ctx.say(op.id,line(0));
+    while(M.games<UM_GAMES&&Math.max(M.wins[1],M.wins[2])<UM_NEED){
+      const first=M.games%2?3-M.first1:M.first1;S=umNew(first);last=null;stuck=new Set();o=null;
+      if(M.games){draw();ctx.card({kick:'FINAL 03',big:`${M.games+1}판`,sm:`${M.wins[1]} : ${M.wins[2]} · ${first===1?'당신이':jo(op.name,'이','가')} 먼저`});await ctx.wait(1900)}
+      draw();
+      while(!(o=umOver(S))){
+        let m;
+        if(S.turn===1){if(ctx.auto){await ctx.wait(200);m=umThink(S,'m',ctx.R)}else m=await myMove();myN++}
+        else{ctx.hint(`${op.name} 생각 중…`);mv=new Set();can=-1;draw();await ctx.wait(600);m=umThink(S,lv,ctx.R)}
+        ctx.hint('');S=umNext(S,m);last=m;draw();await ctx.wait(250);
+      }
+      M.games++;res.push(o);if(o==='D')M.draws++;else M.wins[o]++;
+      if(o!=='D')stuck=new Set(S.b.map((v,i)=>v===3-o?i:-1).filter(i=>i>=0));
+      draw();
+      ctx.say(null,o==='D'?`${UM_LIMIT}수가 지났습니다. 이 판은 무승부입니다.`:`${o===1?op.name+'의':'당신의'} 말이 갇혔습니다. ${o===1?'당신이':jo(op.name,'이','가')} 이 판을 가져갑니다.`);
+      if(o!=='D'&&ctx.R()<.7)ctx.say(op.id,line(o===2?1:2));
+      const more=M.games<UM_GAMES&&Math.max(M.wins[1],M.wins[2])<UM_NEED;
+      if(ctx.auto)await ctx.wait(400);
+      else await ctx.input(r=>{ctx.bar.innerHTML=`<button class="btn">${more?'다음 판':'결과 보기'}</button>`;ctx.bar.firstChild.onclick=()=>r()});
+      ctx.bar.innerHTML='';
+    }
+    const w=umWinner(M),win=w===1,dr=M.wins[1]===M.wins[2];
+    ctx.say(null,dr?`승수가 같습니다. 무승부, 순위는 1판을 나중에 둔 ${win?'당신이':jo(op.name,'이','가')} 앞섭니다.`:`${M.wins[1]} 대 ${M.wins[2]}, ${win?'당신이':jo(op.name,'이','가')} 이겼습니다.`);
+    ctx.card({kick:'FINAL 03',big:dr?'무승부':win?'승리':'패배',sm:`${M.wins[1]} : ${M.wins[2]} (무승부 ${M.draws}판)`});
+    await ctx.wait(1900);
+    ctx.done({order:win?['me',op.id]:[op.id,'me'],score:{me:M.wins[1],[op.id]:M.wins[2]},unit:'승',draw:dr,
+      mine:[['이긴 판',M.wins[1]],['진 판',M.wins[2]],['무승부',M.draws],['내가 둔 수',myN+'수']]});
+  }
+});
+})();

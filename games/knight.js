@@ -1,0 +1,127 @@
+(()=>{
+// CORE START — 나이트 투어 규칙(화면과 상관없음, sim/knight.test.js가 이 구간을 읽는다)
+const KN_D=[[1,2],[2,1],[2,-1],[1,-2],[-1,-2],[-2,-1],[-2,1],[-1,2]],KN_CAP=30000,KN_BOT=.55;
+function knMoves(n,i){const r=Math.floor(i/n),c=i%n,o=[];for(const[a,b]of KN_D){const y=r+a,x=c+b;if(y>=0&&y<n&&x>=0&&x<n)o.push(y*n+x)}return o}
+// 지금 길을 이어 모든 칸을 밟는 길 하나(갈 곳 적은 칸부터 보는 깊이 우선 찾기). 못 찾거나 cap을 넘으면 null
+function knSolve(n,path,cap=KN_CAP){
+  const seen=new Array(n*n).fill(false);for(const i of path)seen[i]=true;
+  const p=path.slice();let nodes=0;
+  const deg=i=>knMoves(n,i).reduce((a,j)=>a+!seen[j],0);
+  const go=()=>{if(p.length===n*n)return true;if(++nodes>cap)return false;
+    const nx=knMoves(n,p[p.length-1]).filter(j=>!seen[j]).sort((a,b)=>deg(a)-deg(b)||a-b);
+    for(const j of nx){seen[j]=true;p.push(j);if(go())return true;p.pop();seen[j]=false;if(nodes>cap)return false}
+    return false};
+  return path.length&&go()?p:null;
+}
+// 판 크기(5×5 3분 / 6×6 4분)와 시작 칸을 시드로. 5×5는 모서리와 같은 색 칸에서만 길이 있다
+function knNew(R){
+  const n=R()<.5?5:6,cand=shuffle([...Array(n*n).keys()].filter(i=>n===6||(Math.floor(i/n)+i%n)%2===0),R);
+  return{n,path:[cand.find(s=>knSolve(n,[s]))],T:n===5?180:240};
+}
+const knLegal=S=>knMoves(S.n,S.path[S.path.length-1]).filter(j=>!S.path.includes(j));
+function knMove(S,j){if(!Number.isInteger(j)||!knLegal(S).includes(j))return false;S.path.push(j);return true}
+function knUndo(S){if(S.path.length<2)return false;S.path.pop();return true}
+const knDone=S=>S.path.length===S.n*S.n;
+const knStuck=S=>!knDone(S)&&!knLegal(S).length;
+function knHint(S){ // {next:칸} 이어 갈 칸, 또는 {back:k} k칸 되돌리면 끝까지 가는 길이 있음
+  const p=knSolve(S.n,S.path);if(p)return{next:p[S.path.length]};
+  for(let k=S.path.length-1;k>=1;k--)if(knSolve(S.n,S.path.slice(0,k)))return{back:S.path.length-k};
+  return{back:S.path.length-1};
+}
+const knSim=R=>({solved:R()<KN_BOT}); // 봇이 혼자 풀 확률
+const EXPORT={KN_BOT,knMoves,knSolve,knNew,knLegal,knMove,knUndo,knDone,knStuck,knHint,knSim};
+// CORE END
+
+const KN='♞︎',mmss=t=>`${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`;
+// 소개용 5×5 판: m={칸:내용}, dots=점 찍을 칸
+const kmini=(m,dots=[])=>`<div class="knight-mini">${Array.from({length:25},(_,i)=>{const v=m[i];
+  return`<i class="${(Math.floor(i/5)+i%5)%2?'knight-d':''}${v===KN?' knight-cur':v!=null?' knight-v':''}${dots.includes(i)?' knight-ok':''}" style="animation-delay:${i*25}ms">${v??''}</i>`}).join('')}</div>`;
+
+LS.register({
+  id:'knight',title:'나이트 투어',cat:'puzzle',players:1,range:[1,1],
+  sim:knSim,
+  desc:'체스 나이트 하나로 판의 모든 칸을 한 번씩.',
+  rules:`<ol><li>나이트는 <b>L자</b>로만 움직여요(두 칸 곧게 + 옆으로 한 칸).</li>
+<li>★ 시작 칸에서 출발해 <b>모든 칸을 한 번씩</b> 밟으면 성공이에요.</li>
+<li>갈 수 있는 칸에는 점이 보여요. 밟은 칸에는 다시 못 가요.</li>
+<li>막히면 <b>되돌리기</b>(한 칸씩)나 <b>처음부터</b>를 눌러요.</li>
+<li>5×5는 3분, 6×6은 4분. 힌트는 한 번이에요.</li>
+<li>요령: 갈 곳이 적은 구석·가장자리 칸부터 밟아요.</li></ol>`,
+  intro:{kick:'PUZZLE 03',slides:[
+    {art:`<div class="tcard"><div class="kick">PUZZLE 03</div><div class="tt serif">나이트 투어</div><div class="ts">RETRY ROOM · 혼자 풀기</div><div class="ln2"></div></div>`,line:'재도전 방의 세 번째 퍼즐을 소개하겠습니다.'},
+    {art:kmini({12:KN},[1,3,5,9,15,19,21,23]),line:'나이트는 L자로만 움직입니다. 두 칸 곧게 가고, 옆으로 한 칸.',memo:'갈 수 있는 칸은 판에 점으로 표시됩니다.'},
+    {art:kmini({0:1,7:2,14:3,23:4,16:5,5:KN},[2,12]),line:'시작 칸에서 출발해 모든 칸을 한 번씩만 밟으십시오.',memo:'한 번 밟은 칸에는 다시 갈 수 없습니다.'},
+    {art:`<div class="tlw"><div class="tl"><span>되돌리기</span><span>힌트 1</span><span>처음부터</span></div><div class="tlb">5×5는 3분 · 6×6은 4분</div></div>`,line:'막히면 한 칸씩 되돌리거나 처음부터 다시 하십시오.',memo:'요령이 있습니다. 갈 곳이 적은 구석 칸부터 밟으십시오.'},
+    {art:`<div class="tlw"><div class="knight-big">${KN}</div><div class="kick">25 / 36 SQUARES</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
+  ]},
+  css:`
+.knight-mini{display:grid;grid-template-columns:repeat(5,40px);gap:3px}
+.knight-mini i,.knight-c{aspect-ratio:1;border-radius:7px;background:#1c1b21;border:1px solid rgba(255,255,255,.05);display:grid;place-items:center;font-style:normal;font-size:13px;font-weight:800;color:#6f6a5e;position:relative;min-width:0;padding:0}
+.knight-mini i{animation:fin .4s backwards}
+.knight-mini .knight-d,.knight-c.knight-d{background:#121216}
+.knight-mini .knight-v,.knight-c.knight-v{background:#2a2316;color:#b89562}
+.knight-mini .knight-cur,.knight-c.knight-cur{background:linear-gradient(180deg,#e6c47f,#b38a45);color:#1a140a;font-size:28px;font-weight:400}
+.knight-mini .knight-ok::after,.knight-c.knight-ok::after{content:"";width:11px;height:11px;border-radius:50%;background:var(--gold2);box-shadow:0 0 10px var(--gold)}
+.knight-c.knight-ok{border-color:rgba(236,210,154,.45)}
+.knight-c.knight-hl{border:2px solid var(--grn);animation:knight-glow 1s infinite}
+.knight-c.knight-st::before{content:"★";position:absolute;top:0;left:3px;font-size:9px;color:var(--gold)}
+.knight-big{font-size:72px;line-height:1;color:var(--gold2);text-shadow:0 0 24px rgba(224,193,128,.5)}
+.knight-hd{display:flex;justify-content:space-between;align-items:baseline;margin:4px 2px 8px;font-size:12.5px;color:var(--mu);font-weight:700}
+.knight-hd b{font-size:20px;color:var(--gold2);margin-right:2px}
+.knight-bd{display:grid;gap:3px;justify-content:center}
+.knight-stuck .knight-cur{background:var(--red);color:#fff}
+.knight-clear .knight-c{border-color:var(--grn)}
+.knight-talk{margin-top:12px}.knight-talk .talk{height:auto;min-height:56px;justify-content:center}.knight-talk .ln:not(:last-child){display:none}
+@keyframes knight-glow{50%{box-shadow:0 0 0 3px var(--grn),0 0 16px var(--grn)}}`,
+  async play(ctx){
+    const S=knNew(ctx.R),n=S.n,NN=n*n;let left=S.T,hints=1,lock=true,over=false,fin=null,hl=-1;
+    ctx.body.innerHTML=`<div class="knight-hd"><span>${n}×${n} · ★에서 시작</span><span class="knight-ct"></span></div><div class="knight-bd"></div><div class="knight-talk"></div>`;
+    const q=s=>ctx.body.querySelector(s),bd=q('.knight-bd');
+    q('.knight-talk').appendChild(ctx.talk);
+    bd.style.gridTemplateColumns=`repeat(${n},minmax(0,56px))`;
+    const tick=()=>ctx.pill(`${n}×${n} · ${mmss(left)}`);
+    const draw=()=>{const ok=lock?[]:knLegal(S),cur=S.path[S.path.length-1];
+      q('.knight-ct').innerHTML=`<b>${S.path.length}</b>/${NN}칸`;
+      bd.classList.toggle('knight-stuck',knStuck(S));
+      bd.innerHTML=Array.from({length:NN},(_,i)=>{const k=S.path.indexOf(i),r=Math.floor(i/n),c=i%n;
+        const cls='knight-c'+((r+c)%2?' knight-d':'')+(i===cur?' knight-cur':k>=0?' knight-v':'')+(ok.includes(i)?' knight-ok':'')+(i===hl?' knight-hl':'')+(i===S.path[0]?' knight-st':'');
+        return`<button class="${cls}" data-i="${i}" aria-label="${r+1}행 ${c+1}열${k>=0?` ${k+1}번째`:ok.includes(i)?' 갈 수 있음':''}">${i===cur?KN:k>=0?k+1:''}</button>`}).join('');
+      const [u,h,z]=ctx.bar.querySelectorAll('button');
+      if(u){u.disabled=lock||S.path.length<2;z.disabled=lock||S.path.length<2;h.disabled=lock||!hints;h.textContent=hints?'힌트 1':'힌트 끝'}
+    };
+    const move=j=>{if(lock||!knMove(S,j))return;hl=-1;draw();
+      if(knDone(S)){lock=true;over=true;bd.classList.add('knight-clear');draw();fin(true)}
+      else if(knStuck(S))ctx.say(null,'막혔습니다. 되돌리기나 처음부터를 누르십시오.')};
+    const undo=()=>{if(lock||!knUndo(S))return;hl=-1;draw()};
+    const reset=()=>{if(lock||S.path.length<2)return;S.path.length=1;hl=-1;draw();ctx.say(null,'★ 시작 칸으로 돌아갑니다.')};
+    const useHint=()=>{if(lock||!hints)return;hints=0;const h=knHint(S);
+      if(h.next!=null){hl=h.next;ctx.say(null,'힌트입니다. 빛나는 칸으로 가십시오.')}
+      else{hl=S.path[S.path.length-1-h.back];ctx.say(null,`이 길로는 끝까지 못 갑니다. ${h.back}칸 되돌리면(빛나는 칸) 길이 있습니다.`)}
+      draw()};
+    bd.onclick=e=>{const t=e.target.closest('button[data-i]');if(t)move(+t.dataset.i)};
+    ctx.bar.innerHTML='<button class="btn ghost">되돌리기</button><button class="btn ghost">힌트 1</button><button class="btn ghost">처음부터</button>';
+    const [bu,bh,bz]=ctx.bar.querySelectorAll('button');bu.onclick=undo;bh.onclick=useHint;bz.onclick=reset;
+    draw();tick();
+    ctx.card({kick:'PUZZLE 03',big:'나이트 투어',sm:`${n}×${n} · 제한 ${S.T/60}분`});
+    await ctx.wait(1900);
+    lock=false;draw();ctx.say(null,`★ 칸에서 출발합니다. ${NN}칸을 모두 밟으십시오.`);
+    const ok=await new Promise(res=>{fin=res;
+      (async()=>{while(!over){await ctx.wait(1000);if(over)return;left--;tick();if(left<=0){over=true;lock=true;draw();res(false)}}})();
+      if(ctx.auto)(async()=>{ // 자동 시험: 세 칸 간 뒤 일부러 엇나갔다 되돌리고, 힌트를 쓰고, 끝까지
+        const st=()=>ctx.wait(250);let t=knSolve(n,S.path);
+        for(let k=1;k<=3;k++){await st();move(t[k])}
+        const wrong=knLegal(S).find(j=>j!==t[4]);
+        if(wrong!=null){await st();move(wrong);await st();undo()}
+        await st();useHint();
+        while(!over){t=knSolve(n,S.path);if(!t)break;await st();move(t[S.path.length])}
+      })();
+    });
+    ctx.say(null,ok?`${NN}칸을 모두 밟았습니다. 재도전 성공입니다.`:'시간이 다 됐습니다.');
+    ctx.bar.innerHTML='';
+    await ctx.wait(1300);
+    ctx.done({order:['me'],solved:ok,score:{me:ok?left:0},unit:'초',
+      mine:[['밟은 칸',`${S.path.length}/${NN}`],['남은 시간',`${ok?left:0}초`],['힌트',hints?'안 씀':'1회']],
+      note:ok?'':S.path.length>1?`${S.path.length}칸까지 밟았습니다. 다음엔 풀 수 있습니다.`:'시간이 다 됐습니다. 다음엔 풀 수 있습니다.'});
+  }
+});
+})();

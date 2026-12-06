@@ -1,0 +1,170 @@
+(()=>{
+// CORE START — 선 잇기 규칙(화면과 상관없음, sim/link.test.js가 이 구간을 읽는다)
+const LK_T=180; // 제한 시간(초)
+const LK_COL=['#e0574d','#4a90e2','#5bbf8a','#e8c547','#a77bdb','#e88a3a','#4cc9d6'];
+const lkNb=(n,c)=>{const x=c%n,r=[];if(x>0)r.push(c-1);if(x<n-1)r.push(c+1);if(c>=n)r.push(c-n);if(c<n*n-n)r.push(c+n);return r};
+const lkAdj=(n,a,b)=>lkNb(n,a).includes(b);
+// 판 전체를 무작위 경로로 나누고, 경로 양 끝을 점으로 쓴다(만든 경로가 곧 정답이라 늘 풀 수 있다)
+function lkGen(R,n){
+  const N=n*n,[kMin,kMax]=n===5?[4,5]:[5,6];
+  for(let t=0;t<5000;t++){
+    const used=new Uint8Array(N),ps=[];let ok=true;
+    const free=c=>lkNb(n,c).filter(d=>!used[d]).length;
+    for(;;){
+      const em=[];for(let c=0;c<N;c++)if(!used[c])em.push(c);
+      if(!em.length)break;
+      const m=Math.min(...em.map(free)),cs=em.filter(c=>free(c)===m); // 갇히기 쉬운 칸부터 시작
+      const p=[cs[Math.floor(R()*cs.length)]];used[p[0]]=1;
+      const L=3+Math.floor(R()*(n+1));
+      while(p.length<L){
+        const nx=lkNb(n,p[p.length-1]).filter(d=>!used[d]);if(!nx.length)break;
+        const mm=Math.min(...nx.map(free)),c2=R()<.7?nx.filter(d=>free(d)===mm):nx,d=c2[Math.floor(R()*c2.length)];
+        used[d]=1;p.push(d);
+      }
+      if(p.length>=3){ps.push(p);continue}
+      // 너무 짧은 경로는 옆 경로 끝에 이어 붙인다
+      const rp=p.slice().reverse(),q=ps.find(q=>[p[0],rp[0]].some(a=>lkAdj(n,q[q.length-1],a))||[p,rp].some(a=>lkAdj(n,q[0],a[a.length-1])));
+      if(!q){ok=false;break}
+      if(lkAdj(n,q[q.length-1],p[0]))q.push(...p);else if(lkAdj(n,q[q.length-1],rp[0]))q.push(...rp);
+      else if(lkAdj(n,q[0],p[p.length-1]))q.unshift(...p);else q.unshift(...rp);
+    }
+    if(!ok||ps.length<kMin||ps.length>kMax)continue;
+    if(ps.some(p=>lkAdj(n,p[0],p[p.length-1])))continue; // 바로 붙은 짝은 너무 쉽다
+    ps.sort((a,b)=>Math.min(a[0],a[a.length-1])-Math.min(b[0],b[b.length-1]));
+    return{n,pairs:ps.map(p=>[p[0],p[p.length-1]]),sol:ps};
+  }
+  throw new Error('선 잇기 문제를 만들지 못함');
+}
+// 정답 판정: 모든 짝이 끊김 없이 이어졌고, 어떤 칸도 두 선이 함께 쓰지 않는다(빈칸은 남아도 됨)
+function lkCheck(P,paths){
+  const n=P.n,seen=new Set();
+  return Array.isArray(paths)&&P.pairs.every(([a,b],k)=>{
+    const p=paths[k];if(!Array.isArray(p)||p.length<2)return false;
+    const s=p[0],e=p[p.length-1];if(!((s===a&&e===b)||(s===b&&e===a)))return false;
+    return p.every((c,i)=>Number.isInteger(c)&&c>=0&&c<n*n&&!seen.has(c)&&seen.add(c)&&(i===0||lkAdj(n,p[i-1],c)));
+  });
+}
+const lkSize=R=>R()<.35?5:6;
+const lkOdds=n=>n===5?.7:.55; // 봇이 풀 확률
+const EXPORT={LK_T,lkNb,lkAdj,lkGen,lkCheck,lkSize,lkOdds};
+// CORE END
+
+const mmss=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+// 판 그림(게임·소개 함께 씀): 선, 칠한 칸, 숫자 점
+function lkSvg(P,paths,act){
+  const n=P.n,xy=c=>[c%n+.5,(c-c%n)/n+.5];let s=`<svg viewBox="0 0 ${n} ${n}" aria-hidden="true">`;
+  for(let i=1;i<n;i++)s+=`<path d="M${i} 0V${n}M0 ${i}H${n}" stroke="rgba(201,164,92,.16)" stroke-width=".02"/>`;
+  paths.forEach((p,k)=>{for(const c of p)s+=`<rect x="${c%n+.05}" y="${(c-c%n)/n+.05}" width=".9" height=".9" rx=".12" fill="${LK_COL[k]}" opacity=".17"/>`});
+  paths.forEach((p,k)=>{if(p.length>1)s+=`<polyline points="${p.map(c=>xy(c).join(',')).join(' ')}" fill="none" stroke="${LK_COL[k]}" stroke-width=".28" stroke-linecap="round" stroke-linejoin="round"/>`});
+  P.pairs.forEach((ab,k)=>ab.forEach(c=>{const[x,y]=xy(c);
+    s+=`${k===act?`<circle cx="${x}" cy="${y}" r=".44" fill="none" stroke="#ecd29a" stroke-width=".05"/>`:''}<circle cx="${x}" cy="${y}" r=".34" fill="${LK_COL[k]}"/><text x="${x}" y="${y+.14}" font-size=".4" font-weight="900" text-anchor="middle" fill="#15110a">${k+1}</text>`}));
+  return s+'</svg>';
+}
+// 소개용 4×4 본보기
+const DEMO={n:4,pairs:[[0,13],[1,15],[3,11]]},DEMO_SOL=[[0,4,8,12,13],[1,5,9,10,14,15],[3,2,6,7,11]],DEMO_FIX=[[0,4,8,12,13],[1,5,9],[]];
+
+LS.register({
+  id:'link',title:'선 잇기',cat:'puzzle',players:1,range:[1,1],
+  sim(R,players){const id=players&&players[0]?players[0].id:'me',n=lkSize(R),solved=R()<lkOdds(n);
+    return{order:[id],solved,score:{[id]:solved?Math.floor(LK_T*(.2+.6*R())):0}}},
+  desc:'같은 숫자 점끼리 선이 겹치지 않게 이어요.',
+  rules:`<ol><li>판 위에 같은 숫자 점이 두 개씩 있습니다.</li>
+<li>같은 숫자끼리 <b>칸을 따라</b> 선으로 이으십시오. 가로·세로로만 갑니다.</li>
+<li>선끼리 <b>겹치면 안 됩니다</b>. 다른 선 위로 그으면 그 선이 끊깁니다.</li>
+<li>점을 누른 채 끌거나, 점을 누른 뒤 옆 칸을 차례로 눌러도 됩니다.</li>
+<li>제한 시간 <b>3분</b>, 힌트 <b>1번</b>(한 쌍의 길을 그려 줌). 모든 쌍을 이으면 성공입니다.</li></ol>`,
+  intro:{kick:'PUZZLE 02',slides:[
+    {art:`<div class="tcard"><div class="kick">PUZZLE 02</div><div class="tt serif">선 잇기</div><div class="ts">RETRY ROOM · 혼자 도전</div><div class="ln2"></div></div>`,
+     line:'재도전 방의 퍼즐, 선 잇기를 소개하겠습니다.'},
+    {art:`<div class="link-demo">${lkSvg(DEMO,[[],[],[]],-1)}</div>`,
+     line:'판 위에 같은 숫자의 점이 두 개씩 놓여 있습니다.',memo:'색과 숫자로 짝을 구분합니다.'},
+    {art:`<div class="link-demo">${lkSvg(DEMO,DEMO_SOL,-1)}</div>`,
+     line:'같은 숫자끼리 칸을 따라 선으로 이으십시오. 선끼리 겹치면 안 됩니다.',memo:'빈칸이 남아도 괜찮습니다. 모든 쌍만 이으면 됩니다.'},
+    {art:`<div class="link-demo">${lkSvg(DEMO,DEMO_FIX,1)}</div>`,
+     line:'점을 누른 채 끌어 긋습니다. 점을 누른 뒤 옆 칸을 차례로 눌러도 됩니다.',memo:'선 위를 다시 누르면 그 자리부터 고쳐 그을 수 있습니다.'},
+    {art:`<div class="tlw"><div class="tl"><span>3:00</span>·<span>힌트 1번</span></div><div class="tlb">시간 안에 모두 이으면 재도전 성공</div></div>`,
+     line:'그럼, 게임을 시작하겠습니다.',memo:'힌트는 한 쌍의 길을 그려 줍니다.'},
+  ]},
+  css:`
+.link-demo{width:min(210px,58vw)}.link-demo svg{display:block;width:100%;border:1px solid var(--line);border-radius:10px;background:#101015}
+.link-bd{position:relative;width:min(100%,calc(100svh - 236px));aspect-ratio:1;margin:4px auto 0;border:1px solid var(--line);border-radius:12px;background:#101015;touch-action:none;overflow:hidden}
+.link-bd svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.link-cells{position:absolute;inset:0;display:grid}
+.link-cells button{border:0;background:transparent;padding:0;min-width:0;touch-action:none}
+.link-bd.link-ok{border-color:var(--grn);box-shadow:0 0 0 2px rgba(91,191,138,.3),0 0 24px rgba(91,191,138,.25)}
+.link-msg{font-size:13px;line-height:1.45;color:var(--gold2);text-align:center;min-height:38px;margin-top:8px;display:flex;align-items:center;justify-content:center;gap:6px}
+.link-msg b{flex:none;font-size:10px;font-weight:900;color:#1a140a;background:var(--gold);border-radius:4px;padding:0 5px;line-height:17px}`,
+  async play(ctx){
+    const n=lkSize(ctx.R),P=lkGen(ctx.R,n),K=P.pairs.length;
+    const endOf=new Array(n*n).fill(-1);P.pairs.forEach((ab,k)=>ab.forEach(c=>endOf[c]=k));
+    let paths=P.pairs.map(()=>[]),act=-1,drag=false,fin=false,hintUsed=false,win=null;
+    ctx.body.innerHTML=`<div class="link-bd"><div class="link-cells" style="grid-template-columns:repeat(${n},1fr)">${Array.from({length:n*n},(x,c)=>`<button data-c="${c}" aria-label="${Math.floor(c/n)+1}행 ${c%n+1}열"></button>`).join('')}</div><div class="link-svg"></div></div><div class="link-msg"></div>`;
+    const bd=ctx.body.querySelector('.link-bd'),sv=bd.querySelector('.link-svg'),msg=ctx.body.querySelector('.link-msg');
+    const say=t=>{msg.innerHTML=`<b>딜러</b><span>${esc(t)}</span>`};
+    const own=c=>paths.findIndex(p=>p.includes(c));
+    const tail=k=>paths[k][paths[k].length-1];
+    const closed=k=>paths[k].length>1&&endOf[tail(k)]===k;
+    const linked=()=>P.pairs.filter((x,k)=>closed(k)).length;
+    const draw=()=>{sv.innerHTML=lkSvg(P,paths,act)};
+    const check=()=>{draw();if(fin)return;if(lkCheck(P,paths)){win&&win(true);return}say(`이은 쌍 ${linked()} / ${K}`)};
+    // 지금 고른 선에 칸 하나 더하기(다른 선 위면 그 선을 끊는다)
+    const step=c=>{
+      const p=paths[act],i=p.indexOf(c);
+      if(i>=0){paths[act]=p.slice(0,i+1);return true}
+      if(closed(act)||!lkAdj(n,tail(act),c))return false;
+      if(endOf[c]>=0&&endOf[c]!==act)return false;
+      const o=own(c);if(o>=0)paths[o]=paths[o].slice(0,paths[o].indexOf(c));
+      p.push(c);return true;
+    };
+    const toward=c=>{ // 끌다가 칸을 건너뛰어도 한 칸씩 따라간다
+      for(let g=0;g<2*n&&act>=0&&tail(act)!==c;g++){
+        if(paths[act].includes(c)){step(c);break}
+        const t=tail(act),dx=c%n-t%n,dy=Math.floor(c/n)-Math.floor(t/n),
+          a=dx?t+Math.sign(dx):-1,b=dy?t+n*Math.sign(dy):-1,first=Math.abs(dx)>=Math.abs(dy)?[a,b]:[b,a];
+        if(!first.some(x=>x>=0&&step(x)))break;
+      }
+      check();
+    };
+    const press=c=>{
+      if(fin)return;
+      if(endOf[c]>=0){act=endOf[c];paths[act]=[c]}
+      else if(own(c)>=0){act=own(c);paths[act]=paths[act].slice(0,paths[act].indexOf(c)+1)}
+      else if(act>=0){toward(c);return}
+      else return;
+      check();
+    };
+    const cellAt=e=>{const r=bd.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/r.width*n),y=Math.floor((e.clientY-r.top)/r.height*n);return x>=0&&x<n&&y>=0&&y<n?y*n+x:-1};
+    bd.addEventListener('pointerdown',e=>{const c=cellAt(e);if(c<0)return;e.preventDefault();try{bd.setPointerCapture(e.pointerId)}catch(_){}drag=true;press(c)});
+    bd.addEventListener('pointermove',e=>{if(!drag||fin||act<0)return;const c=cellAt(e);if(c>=0&&c!==tail(act))toward(c)});
+    const up=()=>{drag=false};bd.addEventListener('pointerup',up);bd.addEventListener('pointercancel',up);
+    bd.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&e.detail===0)press(+b.dataset.c)}); // 키보드
+    const hint=()=>{ // 아직 안 이은 쌍 하나를 정답 길로 그린다
+      const k=P.pairs.findIndex((x,i)=>!closed(i));if(k<0||hintUsed)return;
+      hintUsed=true;for(const c of P.sol[k]){const o=own(c);if(o>=0&&o!==k)paths[o]=paths[o].slice(0,paths[o].indexOf(c))}
+      paths[k]=P.sol[k].slice();act=-1;check();if(!fin)say(`${k+1}번 길을 그려 드렸습니다.`);
+    };
+    draw();say('같은 숫자 점끼리 선으로 이으십시오.');
+    ctx.card({kick:'PUZZLE 02',big:'선 잇기',sm:`${n}×${n} · ${K}쌍 · 제한 시간 3분`});
+    await ctx.wait(1900);
+    const t0=Date.now(),left=()=>Math.max(0,Math.ceil(LK_T-(Date.now()-t0)/1000));
+    ctx.bar.innerHTML='<button class="btn ghost">지우기</button><button class="btn">힌트 1번</button>';
+    const [bClr,bHint]=ctx.bar.querySelectorAll('button');
+    bClr.onclick=()=>{if(fin)return;paths=paths.map(()=>[]);act=-1;check()};
+    bHint.onclick=()=>{hint();bHint.disabled=true};
+    const solved=await ctx.input(res=>{
+      win=res;
+      (async()=>{while(!fin){ctx.pill(mmss(left()));if(!left()){res(false);return}await ctx.wait(250)}})();
+      if(ctx.auto)(async()=>{ // 자동 시험: 정답 길을 한 칸씩 따라 긋는다
+        paths=paths.map(()=>[]);
+        for(let k=0;k<K;k++){act=k;paths[k]=[P.sol[k][0]];draw();for(const c of P.sol[k].slice(1)){await ctx.wait(220);step(c);check()}}
+      })();
+    });
+    fin=true;const s=left(),got=solved?K:linked();ctx.bar.innerHTML='';act=-1;
+    if(solved){bd.classList.add('link-ok');draw();say(`완성입니다. ${mmss(s)} 남기고 풀었습니다.`);await ctx.wait(1500)}
+    else{paths=P.sol.map(p=>p.slice());draw();say('시간이 다 됐습니다. 정답은 이렇습니다.');
+      if(ctx.auto)await ctx.wait(800);else await ctx.input(res=>{ctx.bar.innerHTML='<button class="btn">결과 보기</button>';ctx.bar.firstChild.onclick=()=>res()});}
+    ctx.done({order:['me'],solved,score:{me:solved?s:0},unit:'초',note:'시간 안에 다 잇지 못했습니다.',
+      mine:[['남은 시간',solved?mmss(s):'0:00'],['판',`${n}×${n}`],['이은 쌍',`${got}/${K}`],['힌트',hintUsed?'씀':'안 씀']]});
+  }
+});
+})();
