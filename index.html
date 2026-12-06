@@ -516,7 +516,7 @@ function closeDlg(){$('#dlg').hidden=true}
 // o.ids·o.then: 서바이벌 낮 게임으로 한 바퀴만 하고 순위를 넘김
 let SVCB=null;
 function start(o={}){
-  clearTimers();closeDlg();S=newGame(Math.random,null,o.ids);SVCB=o.then||null;$('#talk').innerHTML='';
+  clearTimers();closeDlg();S=newGame(Math.random,null,o.ids);S.P.forEach(p=>{if(p.me)p.name=CAST[0].name});SVCB=o.then||null;$('#talk').innerHTML='';
   $('#table').querySelectorAll('.seat').forEach(e=>e.remove());
   for(const p of S.P){const d=document.createElement('div');d.className='seat'+(p.me?' me':'');d.id='s-'+p.id;
     d.innerHTML=`<div class="av" style="--c:${p.c}">${esc(p.name[0])}</div><span class="tr"></span><div class="nm">${esc(p.name)}</div><div class="cp"></div>`;
@@ -728,7 +728,7 @@ function closeIntro(go){
 const AUTO=new URLSearchParams(location.search).get('auto'); // 화면 시험용: ?auto=<id> 이면 내 차례도 자동
 const SLOW=new URLSearchParams(location.search).has('slow'); // 화면 시험에서 사진 찍을 틈
 const DEV=new URLSearchParams(location.search).get('dev'); // 만드는 중인 게임 파일을 시험으로 불러오기(?dev=<id>)
-const GVER='20261206c';
+const GVER='20261206d';
 // f:1 = 파일이 있음(없는 건 '곧 열려요'로만 보인다)
 const PLAN=[
   {id:'chair',cat:'main',t:'마지막 의자',d:'혼자 고른 의자에만 앉아요. 바퀴마다 의자가 하나씩 사라져요.'},
@@ -861,6 +861,6 @@ document.addEventListener('keydown',e=>{
 $('#stc').onclick=hideCard;
 lobby();opening();loadGames();
 </script>
-<script src="account.js?v=20261206c"></script>
+<script src="account.js?v=20261206d"></script>
 </body>
 </html>

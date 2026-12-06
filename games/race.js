@@ -194,7 +194,7 @@ LS.register({
     ctx.say(null,`${RC_NM[o[0]]} 말이 결승선에 닿았습니다! 2등 ${RC_NM[o[1]]}, 꼴찌 ${RC_NM[o[RC_H-1]]}.`);
     ctx.pill('결승');
     hand.className='race-fin';
-    hand.innerHTML=S.P.map(p=>`<div>${mono(info(p.id),1)}<span class="race-n">${esc(p.me?'나':info(p.id).name)}</span>${p.back.map(h=>rcTok(h)).join('')}<b>${fmt(rcScore(S,p))}</b></div>`).join('');
+    hand.innerHTML=S.P.map(p=>`<div>${mono(info(p.id),1)}<span class="race-n">${esc(info(p.id).name)}</span>${p.back.map(h=>rcTok(h)).join('')}<b>${fmt(rcScore(S,p))}</b></div>`).join('');
     if(ctx.auto)await ctx.wait(200);
     else await ctx.input(res=>{ctx.hint('모두의 응원 말이 공개됐어요.');ctx.bar.innerHTML='<button class="btn">결과 보기</button>';ctx.bar.firstChild.onclick=()=>res()});
     ctx.hint('');ctx.bar.innerHTML='';

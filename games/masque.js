@@ -169,7 +169,7 @@ button.masque-p[aria-pressed="true"]{border-color:var(--gold2);box-shadow:0 0 0 
 .masque-flow div{text-align:center}.masque-flow b{display:block;font-size:26px;color:var(--gold2)}.masque-flow span{font-size:12px;color:var(--mu)}
 @media (max-height:740px){.masque-p{min-height:0;padding:5px 2px 3px}.masque-role{padding:4px 10px;margin-bottom:6px}}`,
   async play(ctx){
-    const S=mqNew(ctx.R,ctx.players),me=S.P.find(p=>p.me),info=id=>ctx.players.find(p=>p.id===id),nm=id=>id==='me'?'나':info(id).name,dn=id=>id==='me'?'당신':info(id).name; // dn: 딜러가 부르는 이름
+    const S=mqNew(ctx.R,ctx.players),me=S.P.find(p=>p.me),info=id=>ctx.players.find(p=>p.id===id),nm=id=>info(id).name,dn=id=>id==='me'?'당신':info(id).name; // dn: 딜러가 부르는 이름
     ctx.body.innerHTML=`<div class="masque-role masque-${me.role}">${MQ_MASK}<div><b></b><span></span></div></div><div class="masque-ps"></div>`;
     ctx.body.appendChild(ctx.talk);
     const roleBox=ctx.body.querySelector('.masque-role'),ps=ctx.body.querySelector('.masque-ps');

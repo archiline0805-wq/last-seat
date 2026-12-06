@@ -2,9 +2,12 @@
 // 손님은 지금처럼 이 기기에만 저장. github.io 주소나 ?fb 붙인 주소에서만 켠다(파일로 여는 화면 시험엔 안 뜬다)
 
 // CORE START
-const ACC_KEYS=['lastseat_rec','lastseat_games','lastseat_surv_rec','lastseat_surv'];
+const ACC_KEYS=['lastseat_rec','lastseat_games','lastseat_surv_rec','lastseat_surv','lastseat_nick'];
+// 닉네임: 한글·영어·숫자 1~6자(좁은 의자 칸에 들어가게, 글자 모양만 허용)
+const NICK_RE=/^[가-힣A-Za-z0-9]{1,6}$/;
 // 이 기기 기록 L과 계정 기록 R({키:저장 글}) 합치기. R은 바깥에서 온 값이라 하나하나 검사한다.
 // 판·우승 수는 큰 쪽, 최고 순위는 작은 쪽(0=없음): 같은 기록이 두 번 더해지지 않는다. 하던 서바이벌은 이 기기 것이 없을 때만 가져온다
+// 닉네임은 계정 것이 먼저(다른 기기에서 바꾼 것이 이 기기 옛 이름에 덮이지 않게), 계정에 없을 때만 이 기기 것
 function accMerge(L,R,gameIds){
   const obj=s=>{try{const o=JSON.parse(s);return o&&typeof o==='object'&&!Array.isArray(o)?o:{}}catch(e){return{}}};
   const n=v=>Number.isInteger(v)&&v>=0&&v<1e6?v:0;
@@ -15,9 +18,14 @@ function accMerge(L,R,gameIds){
   return{lastseat_rec:JSON.stringify(mx(obj(L.lastseat_rec),obj(R.lastseat_rec),['plays','wins','best'],'best')),
     lastseat_games:JSON.stringify(g),
     lastseat_surv_rec:JSON.stringify(mx(obj(L.lastseat_surv_rec),obj(R.lastseat_surv_rec),['p','w','b'],'b')),
-    lastseat_surv:sv};
+    lastseat_surv:sv,
+    lastseat_nick:NICK_RE.test(R.lastseat_nick||'')?R.lastseat_nick:NICK_RE.test(L.lastseat_nick||'')?L.lastseat_nick:null};
 }
 // CORE END
+
+// 내 이름을 닉네임으로(없으면 '나'). 모든 게임이 CAST[0].name을 쓴다
+function accName(){let n=null;try{n=localStorage.getItem('lastseat_nick')}catch(e){}CAST[0].name=NICK_RE.test(n||'')?n:'나'}
+accName();if(CAST[0].name!=='나'&&!$('#lobby').hidden)lobby();
 
 (()=>{
 if(!/github\.io$/.test(location.hostname)&&!/[?&]fb\b/.test(location.search))return;
@@ -37,13 +45,13 @@ const accErr=e=>{const c=e&&e.code||'';return /already-in-use/.test(c)?'이미 �
 document.head.insertAdjacentHTML('beforeend',`<style>
 .acct{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:13px;color:var(--mu)}
 .acct .btn{flex:none;padding:8px 12px;font-size:13px}
-.acf label{display:block;margin-top:10px;font-size:13px;color:var(--mu)}
-.acf input{display:block;width:100%;margin-top:4px;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:#0b0b0f;color:var(--tx);font-size:16px}
+.acf label{display:block;margin-top:8px;font-size:13px;color:var(--mu)}
+.acf input{display:block;width:100%;margin-top:3px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#0b0b0f;color:var(--tx);font-size:16px}
 .acf input:focus{outline:2px solid var(--gold);outline-offset:1px}
 .acf small{display:block;margin-top:8px;font-size:12px;line-height:1.5;color:var(--mu)}.acf .err{color:var(--red)}
 .box .acx .btn{margin-top:0}</style>`);
 $('#lobby .hero').insertAdjacentHTML('afterend','<div class="acct"><span id="acTx" role="status"></span><button class="btn ghost" id="acBtn" type="button">로그인 · 가입</button></div>');
-function ui(msg){$('#acTx').textContent=msg||(uid?`아이디 ${me} · 기록이 계정에 저장돼요`:'손님 · 기록이 이 기기에만 저장돼요');$('#acBtn').textContent=uid?'내 계정':'로그인 · 가입'}
+function ui(msg){$('#acTx').textContent=msg||(uid?`${CAST[0].name!=='나'?CAST[0].name+'님':'아이디 '+me} · 기록이 계정에 저장돼요`:'손님 · 기록이 이 기기에만 저장돼요');$('#acBtn').textContent=uid?'내 계정':'로그인 · 가입'}
 
 // 바뀐 기록만 계정에 쓴다(15초마다·화면을 떠날 때). 같은 글이면 안 쓴다 → 무료 한도 아낌
 function push(){
@@ -58,20 +66,24 @@ async function useAcc(u){
   me=(u.email||'').split('@')[0];ui('계정 기록을 불러오는 중…');
   try{
     const s=await db.doc('saves/'+u.uid).get(),r=s.exists&&typeof s.data().d==='string'?JSON.parse(s.data().d):{};
-    const m=accMerge(local(),r&&typeof r==='object'?r:{},PLAN.map(x=>x.id));for(const k of ACC_KEYS)put(k,m[k]);
+    const m=accMerge(local(),r&&typeof r==='object'?r:{},PLAN.map(x=>x.id));for(const k of ACC_KEYS)put(k,m[k]);accName();
   }catch(e){return ui('계정에 연결하지 못했어요 · 이 기기에만 저장돼요 · 다시 열면 연결돼요')}
   uid=u.uid;ui();push();
   if(!$('#lobby').hidden)lobby();
 }
 function open(m){
   mode=m;
-  if(m==='me')return openDlg(`<h3>내 계정</h3><p class="mu">아이디 <b>${esc(me)}</b>로 로그인 중이에요. 다른 기기에서 이 아이디로 로그인하면 기록이 이어져요.</p><button class="btn" data-close>닫기</button><div class="two acx"><button class="btn ghost" data-ac="out">로그아웃</button><button class="btn ghost" data-ac="del">계정 삭제</button></div>`);
+  if(m==='me')return openDlg(`<h3>내 계정</h3><p class="mu">아이디 <b>${esc(me)}</b>로 로그인 중이에요. 다른 기기에서 이 아이디로 로그인하면 기록이 이어져요.</p>
+<form class="acf acn" novalidate><label>닉네임<input name="nick" maxlength="6" autocomplete="off" value="${esc(CAST[0].name==='나'?'':CAST[0].name)}" placeholder="한글·영어·숫자 1~6자"></label><small class="err" role="alert"></small><button class="btn" type="submit">닉네임 바꾸기</button></form>
+<div class="two acx" style="margin-top:10px"><button class="btn ghost" data-ac="out">로그아웃</button><button class="btn ghost" data-ac="del">계정 삭제</button></div><button class="btn ghost" data-close style="margin-top:8px">닫기</button>`);
   if(m==='del')return openDlg(`<h3>계정을 지울까요?</h3><p class="mu">계정과 계정에 저장된 기록이 지워지고 되돌릴 수 없어요. 이 기기의 기록은 남아요.</p><button class="btn" data-ac="del2">계정 지우기</button><button class="btn ghost" data-close style="margin-top:8px">그만두기</button>`);
   const up=m==='up';
-  openDlg(`<h3>${up?'가입하기':'로그인'}</h3><p class="mu">${up?'지금 이 기기의 기록이 그대로 계정에 올라가요.':'로그인하면 이 기기 기록과 합쳐서 폰과 PC 어디서든 이어져요.'}</p>
+  openDlg(`<h3>${up?'가입하기':'로그인'}</h3><p class="mu">${up?'지금 기록이 그대로 계정에 올라가요.':'로그인하면 이 기기 기록과 합쳐서 폰과 PC 어디서든 이어져요.'}</p>
 <form class="acf" novalidate><label>아이디<input name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="12" placeholder="영어 소문자·숫자 4~12자"></label>
 <label>비밀번호<input name="password" type="password" autocomplete="${up?'new-password':'current-password'}" maxlength="64" placeholder="6자 이상"></label>
-${up?'<small>비밀번호를 잊으면 찾을 수 없어요. 게임에 남는 건 아이디와 게임 기록뿐이고, 비밀번호는 구글 Firebase가 암호로 보관해요.</small>':''}<small class="err" role="alert"></small>
+${up?`<label>비밀번호 확인<input name="password2" type="password" autocomplete="new-password" maxlength="64" placeholder="한 번 더"></label>
+<label>닉네임<input name="nick" maxlength="6" autocomplete="off" placeholder="게임에 보일 이름 · 한글·영어·숫자 1~6자"></label>`:''}
+${up?'<small>비밀번호는 잊으면 찾을 수 없어요. 구글 Firebase가 암호로 보관하고, 게임엔 아이디·닉네임·기록만 남아요.</small>':''}<small class="err" role="alert"></small>
 <button class="btn" type="submit">${up?'가입하기':'로그인'}</button></form>
 <div class="two acx"><button class="btn ghost" data-ac="${up?'in':'up'}">${up?'계정 있어요':'처음이에요'}</button><button class="btn ghost" data-close>닫기</button></div>`);
   $('#box input').focus();
@@ -84,23 +96,35 @@ document.addEventListener('click',async e=>{
   if(a==='out'){
     // 마지막 기록을 계정에 쓰고 끊은 뒤, 이 기기는 손님 기록(0)부터. 다음 사람이 로그인해도 섞이지 않게
     await push();uid='';try{await fa.signOut()}catch(x){}
-    for(const k of ACC_KEYS)put(k,null);closeDlg();lobby();
+    for(const k of ACC_KEYS)put(k,null);accName();closeDlg();lobby();
   }else if(a==='del2'){
     const u=fa.currentUser,keep=uid;uid='';
     try{await db.doc('saves/'+u.uid).delete();await u.delete();closeDlg()}
     catch(x){uid=keep;sent='';openDlg(`<h3>지금은 못 지웠어요</h3><p class="mu">${/recent-login/.test(x&&x.code)?'보안을 위해 로그아웃한 뒤 다시 로그인하고 지워 주세요.':'인터넷 연결을 확인하고 다시 해 주세요.'}</p><button class="btn" data-close>확인</button>`)}
   }
 });
+// 봇·딜러와 헷갈리는 이름은 막는다
+const nickErr=n=>!NICK_RE.test(n)?'닉네임은 띄어쓰기·기호 없이 한글·영어·숫자 1~6자로 해 주세요':['나','당신','딜러',...BOTS.map(x=>x.name)].includes(n)?'봇·딜러와 같은 이름은 쓸 수 없어요':'';
 document.addEventListener('submit',async e=>{
   const f=e.target.closest('.acf');if(!f)return;e.preventDefault();
   // 바깥에서 들어오는 글이라 모양을 먼저 검사한다
-  const id=f.querySelector('[name=username]').value.trim().toLowerCase(),pw=f.querySelector('[name=password]').value,b=f.querySelector('[type=submit]'),err=s=>{f.querySelector('.err').textContent=s};
+  const v=n=>(f.querySelector(`[name=${n}]`)||{}).value||'',b=f.querySelector('[type=submit]'),err=s=>{f.querySelector('.err').textContent=s};
+  if(f.classList.contains('acn')){// 닉네임 바꾸기: 계정에 바로 올린다
+    const nk=v('nick').trim(),x=nickErr(nk);if(x)return err(x);
+    put('lastseat_nick',nk);accName();push();closeDlg();lobby();ui();return;
+  }
+  const id=v('username').trim().toLowerCase(),pw=v('password'),up=mode==='up';
   if(!ID_RE.test(id))return err('아이디는 영어 소문자·숫자 4~12자로 해 주세요');
   if(pw.length<6||pw.length>64)return err('비밀번호는 6~64자로 해 주세요');
+  const nk=v('nick').trim();
+  if(up&&pw!==v('password2'))return err('두 비밀번호가 서로 달라요');
+  if(up&&nickErr(nk))return err(nickErr(nk));
   if(!fa)return err('아직 연결 중이에요. 잠시 뒤 다시 눌러 주세요');
   b.disabled=true;b.textContent='잠시만요…';err('');
-  try{await(mode==='up'?fa.createUserWithEmailAndPassword(idMail(id),pw):fa.signInWithEmailAndPassword(idMail(id),pw));closeDlg()}
-  catch(x){err(accErr(x));b.disabled=false;b.textContent=mode==='up'?'가입하기':'로그인'}
+  // 가입은 닉네임을 먼저 이 기기에 두고(가입 직후 계정에 함께 올라감), 실패하면 되돌린다
+  const old=get('lastseat_nick');if(up){put('lastseat_nick',nk);accName()}
+  try{await(up?fa.createUserWithEmailAndPassword(idMail(id),pw):fa.signInWithEmailAndPassword(idMail(id),pw));closeDlg()}
+  catch(x){if(up){put('lastseat_nick',old);accName()}err(accErr(x));b.disabled=false;b.textContent=up?'가입하기':'로그인'}
 });
 ui();
 const V='https://www.gstatic.com/firebasejs/12.6.0/',ld=u=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=V+u;e.onload=ok;e.onerror=no;document.head.appendChild(e)});

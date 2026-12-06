@@ -151,7 +151,7 @@ button.council-p{border-color:var(--line);background:linear-gradient(180deg,#181
       let cls='council-p'+(p===c?' council-ch':'')+(p.me?' council-me':''),bd='';
       if(prop){const v=prop[p.id]||0;bd+=`<span class="council-g${v?'':' council-z'}">${p===c?'몫 ':'+'}${v}</span>`}
       if(r&&p!==c){const y=r.yes.includes(p.id);bd+=`<span class="council-v ${y?'council-y':'council-n'}">${y?'찬':'반'}</span>`}
-      const inner=`${bd}${mono(q,1)}<div class="council-nm">${esc(p.me?'나':q.name)}</div><div class="council-c">칩 <b>${p.chips}</b></div>${p===c?'<span class="council-t">의장</span>':''}`;
+      const inner=`${bd}${mono(q,1)}<div class="council-nm">${esc(q.name)}</div><div class="council-c">칩 <b>${p.chips}</b></div>${p===c?'<span class="council-t">의장</span>':''}`;
       return pick&&p!==c?`<button class="${cls}" data-id="${p.id}" aria-label="${esc(q.name)}에게 1칩 더">${inner}</button>`:`<div class="${cls}">${inner}</div>`}).join('')};
     const head=(html,right)=>{top.innerHTML=`${CO_IC}<div>${html}</div><div class="council-r">${right||''}</div>`};
     draw();
@@ -160,7 +160,7 @@ button.council-p{border-color:var(--line);background:linear-gradient(180deg,#181
     while(S.round<S.rounds){
       const c=coChair(S),cq=info(c.id),k=S.round+1;
       ctx.pill(`${k}/${S.rounds} 안건`);draw();
-      head(`의장 <b>${esc(c.me?'나':cq.name)}</b> · 나눌 칩 <b>${CO_POT}</b>`,`과반<br><b>${coNeed(S)}</b>명`);
+      head(`의장 <b>${esc(cq.name)}</b> · 나눌 칩 <b>${CO_POT}</b>`,`과반<br><b>${coNeed(S)}</b>명`);
       ctx.say(null,c.me?`${k}번째 안건. 이번 의장은 당신입니다.`:`${k}번째 안건. 의장은 ${cq.name}입니다.`);
       let prop,myVote;
       if(c.me){
