@@ -11,9 +11,16 @@ function mgSquare(R,n){
   const B=MG_B4[Math.floor(R()*MG_B4.length)],p=MG_P4[Math.floor(R()*8)],flip=R()<.5,b=Math.floor(R()*4);
   return mgTurn(B.map((r,i)=>r.map((_,j)=>B[p[i]][p[j]])),Math.floor(R()*8)).map(r=>r.map(v=>(flip?17-v:v)+b));
 }
+// 빈칸이 하나뿐인 줄부터 차례로 채워 나갈 때 끝까지 못 채우고 남는 빈칸 수(0이면 찍지 않고 풀림)
+function mgLeft(s){
+  const g=s.sol.map((v,i)=>s.holes.includes(i)?null:v),L=mgLines(s.n);let moved=true;
+  while(moved){moved=false;for(const l of L){const e=l.filter(i=>g[i]==null);if(e.length===1){g[e[0]]=s.target-l.reduce((a,i)=>a+(g[i]||0),0);moved=true}}}
+  return g.filter(x=>x==null).length;
+}
 function mgStage(R,n,holes){
-  const sol=mgSquare(R,n).flat(),idx=shuffle([...sol.keys()],R).slice(0,holes).sort((a,b)=>a-b);
-  return{n,sol,holes:idx,tray:idx.map(i=>sol[i]).sort((a,b)=>a-b),target:sol.reduce((a,b)=>a+b,0)/n};
+  const sol=mgSquare(R,n).flat(),target=sol.reduce((a,b)=>a+b,0)/n;
+  for(;;){const idx=shuffle([...sol.keys()],R).slice(0,holes).sort((a,b)=>a-b),s={n,sol,holes:idx,tray:idx.map(i=>sol[i]).sort((a,b)=>a-b),target};
+    if(!mgLeft(s))return s} // 4×4는 무작위 빈칸의 27%가 찍기로만 풀려서, 줄 채우기로 풀리는 배치만 쓴다
 }
 const mgFresh=s=>s.sol.map((v,i)=>s.holes.includes(i)?null:v);
 function mgNew(R){const st=MG_HOLES.map((h,i)=>mgStage(R,3+i,h));return{st,k:0,g:mgFresh(st[0])}}
@@ -39,7 +46,7 @@ function mgCount(s){ // 시험용: 조각을 빈칸에 넣는 모든 방법 중 
   go(0);return cnt;
 }
 const mgSim=R=>({solved:R()<MG_BOT}); // 봇이 혼자 풀 확률
-const EXPORT={mgSim,MG_T,MG_BOT,MG_HOLES,mgSquare,mgStage,mgNew,mgLines,mgSums,mgSolved,mgFree,mgPut,mgHint,mgNext,mgCount};
+const EXPORT={mgSim,MG_T,MG_BOT,MG_HOLES,mgSquare,mgLeft,mgStage,mgNew,mgLines,mgSums,mgSolved,mgFree,mgPut,mgHint,mgNext,mgCount};
 // CORE END
 
 const mmss=t=>`${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`;
@@ -115,7 +122,7 @@ LS.register({
       if(!mgSolved(S.g,stg())){if(!warned){warned=true;ctx.say(null,'합이 맞지 않는 줄이 있습니다. 빨간 줄을 고치십시오.')}return}
       lock=true;sel=-1;draw();bd.classList.add('magic-clear');
       ctx.say(null,S.k+1<N?'정답입니다. 다음은 4×4입니다.':'정답입니다!');
-      await ctx.wait(1100);bd.classList.remove('magic-clear');
+      await ctx.wait(1600);bd.classList.remove('magic-clear');
       if(mgNext(S)){lock=false;warned=false;sel=holes()[0];tick();draw();ctx.say(null,`${S.k+1}단계, 목표 합은 ${stg().target}입니다.`)}
       else{over=true;fin(true)}
     };
@@ -131,7 +138,7 @@ LS.register({
     draw();tick();
     ctx.card({kick:'PUZZLE 01',big:'마방진',sm:'3×3 → 4×4 · 제한 4분'});
     await ctx.wait(1900);
-    lock=false;sel=holes()[0];draw();ctx.say(null,`1단계, 목표 합은 ${stg().target}입니다. 빈칸을 채우십시오.`);
+    lock=false;sel=holes()[0];draw();ctx.say(null,`1단계, 목표 합은 ${stg().target}입니다. 아래 숫자를 눌러 빈칸을 채우십시오.`);
     const ok=await new Promise(res=>{fin=res;
       (async()=>{while(!over){await ctx.wait(1000);if(over)return;left--;tick();if(left<=0){over=true;lock=true;draw();res(false)}}})();
       if(ctx.auto)(async()=>{ // 자동 시험: 1단계는 두 숫자를 바꿔 넣어 틀려 본 뒤 고치고, 2단계는 힌트를 쓰고 푼다

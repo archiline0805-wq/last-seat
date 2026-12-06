@@ -52,6 +52,17 @@ function fcRegionOk(n,inR){
     for(const[dr,dc]of[[1,0],[-1,0],[0,1],[0,-1]]){const rr=r+dr,cc=c+dc,q=(rr+1)*m+cc+1;if(rr<-1||rr>n||cc<-1||cc>n||seen[q]||at(rr,cc))continue;seen[q]=1;st.push(q)}}
   return k===m*m-inR.reduce((s,x)=>s+x,0);
 }
+// 처음 하는 사람도 쓰는 쉬운 규칙만으로 채워 갈 때 정해지지 않고 남는 변 수(0이면 쉬운 규칙만으로 풀림)
+// 칸: 숫자만큼 선이 있으면 나머지 ×, 남은 변을 다 그어야 숫자가 되면 다 선. 점: 선 2개면 나머지 ×, 선 1개에 열린 변 1개면 선, 선 0개에 열린 변 1개면 ×
+function fcEasy(n,clue){
+  const{E,vE}=fcGraph(n),cE=Array.from({length:n*n},()=>[]);E.forEach((e,i)=>e.cells.forEach(c=>cE[c].push(i)));
+  const v=new Array(E.length).fill(-1);let ch=true;
+  const fix=(ids,x)=>{for(const i of ids)if(v[i]<0){v[i]=x;ch=true}};
+  while(ch){ch=false;
+    clue.forEach((k,c)=>{if(k<0)return;const on=cE[c].filter(i=>v[i]===1).length,un=cE[c].filter(i=>v[i]<0);if(un.length&&on===k)fix(un,0);else if(un.length&&on+un.length===k)fix(un,1)});
+    for(const es of vE){const on=es.filter(i=>v[i]===1).length,un=es.filter(i=>v[i]<0);if(un.length&&on===2)fix(un,0);else if(un.length===1)fix(un,on)}}
+  return v.filter(x=>x<0).length;
+}
 function fcGen(R,n=FC_N){
   const{E}=fcGraph(n),nb=c=>[c-n,c+n,c%n?c-1:-1,c%n<n-1?c+1:-1].filter(d=>d>=0&&d<n*n);
   for(let t=0;t<300;t++){
@@ -65,16 +76,16 @@ function fcGen(R,n=FC_N){
     if(size<target)continue;
     const sol=E.map(e=>e.cells.length===2?+(inR[e.cells[0]]!==inR[e.cells[1]]):inR[e.cells[0]]);
     const clue=Array.from({length:n*n},(x,c)=>fcCount(n,sol,c));
-    if(fcSolve(n,clue)!==1)continue;
-    // 답이 하나로 남는 동안만 숫자를 숨긴다(너무 어렵지 않게 keep개는 남김)
+    if(fcEasy(n,clue))continue;
+    // 쉬운 규칙만으로 끝까지 풀리는 동안만 숫자를 숨긴다(그러면 답도 하나뿐). 숨긴 채로 찍어야 하는 판은 처음 하는 사람에게 4분 안에 어렵다
     const keep=11+Math.floor(R()*3);let shown=n*n;
-    for(const c of shuffle([...clue.keys()],R)){if(shown<=keep)break;const k=clue[c];clue[c]=-1;if(fcSolve(n,clue)===1)shown--;else clue[c]=k}
+    for(const c of shuffle([...clue.keys()],R)){if(shown<=keep)break;const k=clue[c];clue[c]=-1;if(!fcEasy(n,clue))shown--;else clue[c]=k}
     return{n,clue,sol};
   }
   throw new Error('울타리 문제를 만들지 못함');
 }
 const FC_ODDS=.55; // 봇이 풀 확률
-const EXPORT={FC_N,FC_T,FC_ODDS,fcGraph,fcLoop,fcCheck,fcSolve,fcRegionOk,fcGen,fcCount};
+const EXPORT={FC_N,FC_T,FC_ODDS,fcGraph,fcLoop,fcCheck,fcSolve,fcEasy,fcRegionOk,fcGen,fcCount};
 // CORE END
 
 const mmss=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
@@ -146,7 +157,7 @@ LS.register({
       let k=0;for(let j=0;j<order.length&&k<4;j++){const i=order[(k0+j)%order.length];if(st[i]!==1){st[i]=1;k++}}
       check();if(!fin)say('틀린 선을 지우고 맞는 선을 그어 드렸습니다.');
     };
-    check();say('숫자만큼 둘러싼 고리 하나를 그으십시오.');
+    check();say('점과 점 사이를 눌러 선을 그으십시오. 숫자만큼 두른 고리 하나를 만듭니다.');
     ctx.card({kick:'PUZZLE 04',big:'울타리',sm:`${n}×${n} · 제한 시간 4분`});
     await ctx.wait(1900);
     const t0=Date.now(),left=()=>Math.max(0,Math.ceil(FC_T-(Date.now()-t0)/1000));

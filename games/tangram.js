@@ -32,10 +32,10 @@ const TG_SHAPES=[
   {name:'물고기',sol:[['Q',[[5,1],[6,2],[5,3],[4,2]]],['L',[[4,2],[4,6],[2,4]]],['L',[[4,6],[4,2],[6,4]]],['S',[[8,2],[8,4],[7,3]]],['S',[[8,4],[6,4],[7,3]]],['M',[[8,4],[8,6],[6,4]]],['R',[[3,5],[1,5],[2,6],[4,6]]]]},
   {name:'돛단배',sol:[['M',[[6,3],[6,1],[8,3]]],['R',[[7,4],[7,6],[6,5],[6,3]]],['S',[[7,6],[7,4],[8,5]]],['L',[[2,5],[6,5],[4,7]]],['L',[[8,7],[4,7],[6,5]]],['Q',[[8,5],[9,6],[8,7],[7,6]]],['S',[[8,5],[10,5],[9,6]]]]},
 ];
-// 모양 k → {name, w, h, keys(그림자 사분 삼각형), sol:[{i 조각 번호, t, o, x, y}]} (왼쪽 위 0,0 기준)
-function tgShape(k){
-  const d=TG_SHAPES[k],all=d.sol.flatMap(s=>s[1]),mx=Math.min(...all.map(p=>p[0])),my=Math.min(...all.map(p=>p[1])),seen={};
-  const sol=d.sol.map(([t,v])=>{
+// 모양 k(flip이면 좌우로 뒤집은 판 — 외워서 풀지 못하게 8모양×2) → {name, w, h, keys(그림자 사분 삼각형), sol:[{i 조각 번호, t, o, x, y}]} (왼쪽 위 0,0 기준)
+function tgShape(k,flip){
+  const d=TG_SHAPES[k],src=flip?d.sol.map(([t,v])=>[t,v.map(([x,y])=>[-x,y])]):d.sol,all=src.flatMap(s=>s[1]),mx=Math.min(...all.map(p=>p[0])),my=Math.min(...all.map(p=>p[1])),seen={};
+  const sol=src.map(([t,v])=>{
     const vv=v.map(([x,y])=>[x-mx,y-my]),x=Math.min(...vv.map(p=>p[0])),y=Math.min(...vv.map(p=>p[1])),want=tgKeysOf(vv).sort().join();
     const o=[0,1,2,3,4,5,6,7].find(o=>tgQ(t,o,x,y).sort().join()===want),nth=seen[t]=(seen[t]||0)+1;
     const i=TG_SET.map((u,j)=>u===t?j:-1).filter(j=>j>=0)[nth-1]; // 같은 종류는 앞 조각부터
@@ -93,7 +93,7 @@ LS.register({
 .tangram-msg{font-size:13px;line-height:1.45;color:var(--gold2);text-align:center;min-height:38px;margin-top:6px;display:flex;align-items:center;justify-content:center;gap:6px}
 .tangram-msg b{flex:none;font-size:10px;font-weight:900;color:#1a140a;background:var(--gold);border-radius:4px;padding:0 5px;line-height:17px}`,
   async play(ctx){
-    const k=Math.floor(ctx.R()*TG_SHAPES.length),S=tgShape(k),ox=Math.floor((TG_W-S.w)/2),oy=Math.floor((TG_TOP-S.h)/2);
+    const k=Math.floor(ctx.R()*TG_SHAPES.length),S=tgShape(k,ctx.R()<.5),ox=Math.floor((TG_W-S.w)/2),oy=Math.floor((TG_TOP-S.h)/2);
     let pc=TG_SET.map((t,i)=>({t,o:HOME[i][0],x:HOME[i][1],y:HOME[i][2]})),zs=[0,1,2,3,4,5,6],sel=-1,drag=null,fin=false,hintUsed=false,win=null;
     const grid=[];for(let y=0;y<=TG_TOP;y++)for(let x=0;x<=TG_W;x++)grid.push(`<circle cx="${x}" cy="${y}" r=".045" fill="rgba(236,210,154,.22)"/>`);
     ctx.body.innerHTML=`<svg class="tangram-fd" viewBox="-.15 -.15 ${TG_W+.3} ${TG_H+.3}" role="group" aria-label="칠교 판"><g>${S.sol.map(s=>`<polygon points="${pts(tgPoly(s.t,s.o),s.x+ox,s.y+oy)}" fill="#2f2f39" stroke="#2f2f39" stroke-width=".05" stroke-linejoin="round"/>`).join('')}${grid.join('')}<path d="M.2 ${TG_TOP+.3}H${TG_W-.2}" stroke="rgba(201,164,92,.25)" stroke-width=".03" stroke-dasharray=".15 .15"/></g><g class="tangram-pcs"></g></svg><div class="tangram-msg"></div>`;
@@ -126,14 +126,14 @@ LS.register({
       pc.forEach((p,j)=>{if(j!==i&&Number.isInteger(p.x)&&Number.isInteger(p.y)&&tgQ(p.t,p.o,p.x-ox,p.y-oy).some(q=>hk.has(q)))pc[j]={t:p.t,o:HOME[j][0],x:HOME[j][1],y:HOME[j][2]}});
       check();if(!fin)say(`${TG_NAME[s.t]}을 제자리에 놓아 드렸습니다.`);
     };
-    draw();say(`오늘의 그림자는 '${S.name}'입니다.`);
+    draw();say(`'${S.name}' 그림자입니다. 조각을 끌어 그림자 위에 놓으십시오.`);
     ctx.card({kick:'PUZZLE 05',big:'칠교 실루엣',sm:`그림자: ${S.name} · 제한 시간 4분`});
     await ctx.wait(1900);
     const t0=Date.now(),left=()=>Math.max(0,Math.ceil(TG_T-(Date.now()-t0)/1000));
     ctx.bar.innerHTML='<button class="btn" data-rot="0">↻ 돌리기</button><button class="btn" data-rot="1">⇋ 뒤집기</button><button class="btn ghost">힌트 1번</button>';
     const [bRot,bFlip,bHint]=ctx.bar.querySelectorAll('button');
     bRot.onclick=()=>turn(false);bFlip.onclick=()=>turn(true);bHint.onclick=()=>{hint();bHint.disabled=true};
-    check();
+    draw(); // 첫 안내('조각을 끌어…')가 첫 조작 전까지 남게, 채움 % 글로 덮지 않음
     const solved=await ctx.input(res=>{
       win=res;
       (async()=>{while(!fin){ctx.pill(mmss(left()));if(!left()){res(false);return}await ctx.wait(250)}})();

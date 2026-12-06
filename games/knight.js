@@ -104,7 +104,7 @@ LS.register({
     draw();tick();
     ctx.card({kick:'PUZZLE 03',big:'나이트 투어',sm:`${n}×${n} · 제한 ${S.T/60}분`});
     await ctx.wait(1900);
-    lock=false;draw();ctx.say(null,`★ 칸에서 출발합니다. ${NN}칸을 모두 밟으십시오.`);
+    lock=false;draw();ctx.say(null,`★에서 출발합니다. 점 찍힌 칸을 눌러 ${NN}칸을 모두 밟으십시오.`);
     const ok=await new Promise(res=>{fin=res;
       (async()=>{while(!over){await ctx.wait(1000);if(over)return;left--;tick();if(left<=0){over=true;lock=true;draw();res(false)}}})();
       if(ctx.auto)(async()=>{ // 자동 시험: 세 칸 간 뒤 일부러 엇나갔다 되돌리고, 힌트를 쓰고, 끝까지

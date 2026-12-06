@@ -133,7 +133,7 @@ LS.register({
     q('.spot-pics').onclick=e=>{const b=e.target.closest('.spot-pic');if(!b)return;const r=b.querySelector('svg').getBoundingClientRect();
       if(r.width>0)tapAt((e.clientX-r.left)/r.width*SP_W,(e.clientY-r.top)/r.height*SP_H)};
     ctx.bar.innerHTML='<button class="btn ghost">힌트 1</button>';ctx.bar.firstChild.onclick=useHint;
-    draw();tick();msg('다른 곳 다섯 군데를 찾으십시오.');
+    draw();tick();msg('다른 곳을 찾아 누르십시오.');
     ctx.card({kick:'PUZZLE 06',big:'틀린 그림 찾기',sm:'다른 곳 5군데 · 제한 3분'});
     await ctx.wait(1900);
     lock=false;draw();

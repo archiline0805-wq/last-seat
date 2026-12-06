@@ -3,7 +3,7 @@
 // 봇 기억: see=뒤집힌 카드를 알아챌 확률, fade=차례가 지날 때마다 한 장을 잊을 확률. deny=새 카드 대신 아는 카드를 둘째로 뒤집어 정보 안 주기
 const MM_BOT={greedy:{see:.85,fade:.1,deny:0},safe:{see:.85,fade:.08,deny:.8},calc:{see:.92,fade:.06,deny:.3},bluff:{see:.82,fade:.12,deny:0},
   loyal:{see:.88,fade:.08,deny:0},fox:{see:.88,fade:.08,deny:.9},coward:{see:.82,fade:.1,deny:.5},
-  avg:{see:.85,fade:.1,deny:0},sharp:{see:.95,fade:.04,deny:0},perfect:{see:1,fade:0,deny:0},none:{see:0,fade:1,deny:0}}; // 마지막 넷은 시험용 사람 모형
+  avg:{see:.85,fade:.1,deny:0},good:{see:.92,fade:.06,deny:0},sharp:{see:.95,fade:.04,deny:0},perfect:{see:1,fade:0,deny:0},none:{see:0,fade:1,deny:0}}; // 마지막 다섯은 시험용 사람 모형
 const mmSize=n=>n<=2?{r:4,c:4}:{r:5,c:4};
 function mmNew(R,players){
   if(players.length<2||players.length>4)throw new Error('짝 맞추기는 2~4명');
@@ -66,7 +66,7 @@ LS.register({
     {art:`<div class="memory-g memory-demo">${Array.from({length:16},(x,i)=>`<span class="memory-cd" style="animation-delay:${i*40}ms"></span>`).join('')}</div>`,
      line:'뒤집힌 카드 열여섯 장. 같은 그림이 두 장씩 숨어 있습니다.',memo:'세 명 이상이면 스무 장입니다.'},
     {art:`<div class="memory-row"><span class="memory-cd memory-up">${FACE(0)}</span><span class="memory-cd memory-up">${FACE(0)}</span><span class="memory-ok">짝!</span></div>`,
-     line:'내 차례에 두 장을 뒤집습니다. 같은 그림이면 가져가고, 한 번 더 뒤집습니다.'},
+     line:'자기 차례에 카드 두 장을 뒤집습니다. 같은 그림이면 가져가고, 한 번 더 뒤집습니다.'},
     {art:`<div class="memory-row"><span class="memory-cd memory-up">${FACE(1)}</span><span class="memory-cd memory-up">${FACE(3)}</span><span class="memory-no">다시 덮기</span></div>`,
      line:'그림이 다르면 다시 덮고, 다음 사람 차례입니다.',memo:'남이 뒤집은 카드도 잘 봐 두십시오.'},
     {art:`<div class="tlw"><div class="castrow">${['calc','gold','rabbit'].map(id=>mono(BOTS.find(b=>b.id===id))).join('')}</div><div class="tlb">기억력은 저마다 다릅니다</div></div>`,
@@ -111,32 +111,33 @@ LS.register({
       b.setAttribute('aria-label',u?`카드 ${i+1}: ${SYM[S.cards[i]][0]}`+(gone?' (가져감)':''):`카드 ${i+1}`)};
     const drawPs=()=>{ps.innerHTML=S.P.map((p,i)=>{const q=info(p.id);return`<div class="memory-p${i===S.turn&&mmLeft(S)?' memory-turn':''}">${mono(q,1)}<b>${esc(q.name)}</b><span>짝 <em>${p.pairs}</em></span></div>`}).join('')};
     const flip=i=>{up.add(i);drawCard(i);mmSee(S,i)};
+    const think=(lo,hi)=>ctx.wait(lo+Math.floor(ctx.R()*(hi-lo))); // 봇이 카드를 고르는 시간
     const pickMe=(first)=>ctx.input(res=>{
-      ctx.hint(first==null?'카드 두 장을 뒤집으세요.':'한 장 더 뒤집으세요.');
+      ctx.hint(first==null?'카드 두 장을 뒤집으십시오.':'한 장 더 뒤집으십시오.');
       g.onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const i=+b.dataset.i;if(!(i>=0&&i<S.cards.length)||S.gone[i]||up.has(i))return;g.onclick=null;res(i)};
     });
     drawPs();
     ctx.card({kick:'CLIFF 06',big:'짝 맞추기',sm:`카드 ${S.cards.length}장 · 짝 ${total}개`});
     await ctx.wait(1900);
-    let last=null;
+    let last=null,told=false;
     while(mmLeft(S)>0){
       const p=mmCur(S),q=info(p.id),mine=p.me&&!ctx.auto;
       ctx.pill(`짝 ${total-mmLeft(S)/2}/${total}`);drawPs();
       if(last!==p.id&&!p.me)ctx.say(null,`${q.name}의 차례입니다.`);
-      if(last!==p.id&&p.me)ctx.say(null,'당신의 차례입니다.');
+      if(last!==p.id&&p.me){ctx.say(null,mine&&!told?'당신 차례입니다. 카드 두 장을 눌러 뒤집으십시오.':'당신의 차례입니다.');if(mine)told=true}
       last=p.id;
       let a,b;
       if(mine){a=await pickMe(null);flip(a);b=await pickMe(a);flip(b);ctx.hint('')}
-      else{await ctx.wait(p.me?150:650);a=mmPick1(S,p);flip(a);await ctx.wait(p.me?150:700);b=mmPick2(S,p,a);flip(b)}
+      else{await(p.me?ctx.wait(150):think(800,1600));a=mmPick1(S,p);flip(a);await(p.me?ctx.wait(150):think(600,1100));b=mmPick2(S,p,a);flip(b)}
       const r=mmPair(S,a,b);
       if(r.ok){
         btn(a).classList.add('memory-hit');btn(b).classList.add('memory-hit');
         if(p.me)ctx.say(null,`짝입니다! 한 번 더 하십시오.`);else if(ctx.R()<.45)ctx.say(p.id,HIT[p.type]||'찾았다.');else ctx.say(null,`${jo(q.name,'이','가')} 짝을 찾았습니다.`);
-        await ctx.wait(650);up.delete(a);up.delete(b);drawCard(a);drawCard(b);
+        await ctx.wait(1000);up.delete(a);up.delete(b);drawCard(a);drawCard(b);
       }else{
         btn(a).classList.add('memory-bad');btn(b).classList.add('memory-bad');
         if(!p.me&&ctx.R()<.35)ctx.say(p.id,MISS[p.type]||'…');
-        await ctx.wait(mine?1300:1100);up.delete(a);up.delete(b);drawCard(a);drawCard(b);
+        await ctx.wait(mine?1300:1600);up.delete(a);up.delete(b);drawCard(a);drawCard(b); // 남이 뒤집은 카드는 외울 시간을 조금 더
       }
       drawPs();
     }

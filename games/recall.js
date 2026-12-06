@@ -1,7 +1,7 @@
 (()=>{
 // CORE START — 순간 기억 규칙(화면과 상관없음, sim/recall.test.js가 이 구간을 읽는다)
 const RC_SYM=[['♠︎','#e8e2d0'],['♥︎','#e0574d'],['♦︎','#ee8c5a'],['♣︎','#5bbf8a'],['★','#ecd29a'],['●','#7fbcd0']];
-const RC_LEN=[5,6,8],RC_SHOW=[3000,3500,4000],RC_LIVES=2,RC_T=120,RC_BOT=.6; // 단계별 길이·보여 주는 시간, 목숨, 제한 2분
+const RC_LEN=[5,6,7],RC_SHOW=[3000,3500,4500],RC_LIVES=2,RC_T=120,RC_BOT=.6; // 단계별 길이·보여 주는 시간, 목숨, 제한 2분(8개는 보통 사람 기억 폭 7개 안팎을 넘어 7개까지)
 // 같은 기호가 세 번 연달아 나오지 않게 뽑는다
 function rcSeq(R,len){const s=[];while(s.length<len){const k=Math.floor(R()*RC_SYM.length);if(s.length>1&&s[s.length-1]===k&&s[s.length-2]===k)continue;s.push(k)}return s}
 function rcNew(R){return{R,stage:0,lives:RC_LIVES,seq:rcSeq(R,RC_LEN[0]),pos:0}}
@@ -24,16 +24,16 @@ LS.register({
   id:'recall',title:'순간 기억',cat:'puzzle',players:1,range:[1,1],
   sim:rcSim,
   desc:'잠깐 보인 기호 순서를 그대로 누르기. 세 단계.',
-  rules:`<ol><li>기호 몇 개가 <b>잠깐</b>(3~4초) 보였다가 사라져요.</li>
+  rules:`<ol><li>기호 몇 개가 <b>잠깐</b>(3~4.5초) 보였다가 사라져요.</li>
 <li>본 순서 그대로 아래 단추를 눌러요.</li>
-<li>5개 → 6개 → 8개, 세 단계를 다 맞히면 성공이에요.</li>
+<li>5개 → 6개 → 7개, 세 단계를 다 맞히면 성공이에요.</li>
 <li>틀리면 <b>목숨</b> 하나를 쓰고 그 단계를 새 순서로 다시 해요. 목숨은 2개, 없을 때 틀리면 실패.</li>
 <li>제한 시간 <b>2분</b>. '다시 보기'(힌트)는 한 번 쓸 수 있어요.</li></ol>`,
   intro:{kick:'PUZZLE 07',slides:[
     {art:`<div class="tcard"><div class="kick">PUZZLE 07</div><div class="tt serif">순간 기억</div><div class="ts">RETRY ROOM · 혼자 풀기</div><div class="ln2"></div></div>`,line:'재도전 방의 일곱 번째 퍼즐을 소개하겠습니다.'},
     {art:row([4,1,1,3,0]),line:'기호 몇 개가 잠깐 나타납니다. 순서를 기억하십시오.',memo:'보여 주는 시간은 3초 남짓입니다.'},
     {art:`<div class="tlw">${row([4,1,null,null,null],['recall-good','recall-good','recall-now'])}<div class="recall-mpad">${[0,1,2,3,4,5].map(sym).map(s=>`<i>${s}</i>`).join('')}</div></div>`,line:'기호가 사라지면 본 순서대로 누르십시오.',memo:'아래 여섯 단추 중에서 고릅니다.'},
-    {art:`<div class="tlw"><div class="tl"><span>5개</span>›<span>6개</span>›<span>8개</span></div><div class="tlb">목숨 2 · 다시 보기 1회 · 제한 2분</div></div>`,line:'세 단계로 길어집니다. 틀리면 그 단계를 새 순서로 다시 합니다.',memo:'틀릴 때마다 목숨이 하나 줄고, 목숨 없이 틀리면 실패입니다.'},
+    {art:`<div class="tlw"><div class="tl"><span>5개</span>›<span>6개</span>›<span>7개</span></div><div class="tlb">목숨 2 · 다시 보기 1회 · 제한 2분</div></div>`,line:'세 단계로 길어집니다. 틀리면 그 단계를 새 순서로 다시 합니다.',memo:'틀릴 때마다 목숨이 하나 줄고, 목숨 없이 틀리면 실패입니다.'},
     {art:row([0,1,2,3,4,5]),line:'그럼, 게임을 시작하겠습니다.'},
   ]},
   css:`
@@ -86,7 +86,7 @@ LS.register({
     pad.onclick=e=>{const t=e.target.closest('button[data-s]');if(t)tap(+t.dataset.s)};
     ctx.bar.innerHTML='<button class="btn ghost">다시 보기 1</button>';ctx.bar.firstChild.onclick=useHint;
     draw();tick();
-    ctx.card({kick:'PUZZLE 07',big:'순간 기억',sm:'5개 → 6개 → 8개 · 제한 2분'});
+    ctx.card({kick:'PUZZLE 07',big:'순간 기억',sm:'5개 → 6개 → 7개 · 제한 2분'});
     await ctx.wait(1900);
     (async()=>{while(!over){await ctx.wait(1000);if(over)return;left--;tick();if(left<=0){over=true;phase='wait';draw();if(rsv)rsv('time')}}})();
     const autoStage=async()=>{ // 자동 시험: 1단계 첫 판은 세 번째에서 일부러 틀리고, 2단계는 중간에 다시 보기를 쓴다
@@ -106,7 +106,7 @@ LS.register({
       r=await new Promise(res=>rsv=res);rsv=null;
       if(r!=='miss'&&r!=='stage')break;
       ctx.say(null,r==='miss'?'틀렸습니다. 목숨 하나를 쓰고 새 순서로 다시 합니다.':'정답입니다! 다음 단계로 갑니다.');
-      await ctx.wait(1500);miss=null;
+      await ctx.wait(r==='miss'?2000:1600);miss=null; // 다음 장면이 대사를 덮기 전 읽을 틈(0.9초+글자당 0.04초)
     }
     over=true;const ok=r==='clear';
     ctx.say(null,ok?'세 단계를 모두 맞혔습니다. 재도전 성공입니다.':r==='fail'?'목숨을 다 썼습니다.':'시간이 다 됐습니다.');

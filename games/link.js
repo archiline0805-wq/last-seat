@@ -143,7 +143,7 @@ LS.register({
       hintUsed=true;for(const c of P.sol[k]){const o=own(c);if(o>=0&&o!==k)paths[o]=paths[o].slice(0,paths[o].indexOf(c))}
       paths[k]=P.sol[k].slice();act=-1;check();if(!fin)say(`${k+1}번 길을 그려 드렸습니다.`);
     };
-    draw();say('같은 숫자 점끼리 선으로 이으십시오.');
+    draw();say('점을 누른 채 끌어 같은 숫자 점까지 이으십시오.');
     ctx.card({kick:'PUZZLE 02',big:'선 잇기',sm:`${n}×${n} · ${K}쌍 · 제한 시간 3분`});
     await ctx.wait(1900);
     const t0=Date.now(),left=()=>Math.max(0,Math.ceil(LK_T-(Date.now()-t0)/1000));

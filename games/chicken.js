@@ -141,6 +141,8 @@ LS.register({
     ctx.body.appendChild(ctx.talk);
     const q=s=>ctx.body.querySelector(s),ps=q('.chicken-ps'),cl=q('.chicken-l'),cr=q('.chicken-r'),boom=q('.chicken-boom'),stk=q('.chicken-stk');
     let hot=[];
+    const line=async(id,t)=>{ctx.say(id,t);await ctx.wait(900+40*t.length)}; // 다음 줄까지 읽을 시간(0.9초 + 글자당 0.04초)
+    const think=()=>ctx.wait(700+Math.floor(ctx.R()*900)); // 봇 생각 0.7~1.6초
     const drawPs=()=>{ps.innerHTML=S.P.map(p=>`<div class="chicken-p${p.me?' chicken-me':''}${hot.includes(p.id)?' chicken-on':''}">${mono(info(p.id),1)}<b>${esc(nm(p))}</b><span>칩 <em>${p.chips}</em> · ${p.win}승</span></div>`).join('')};
     const car=(el,p,M,open)=>{const w=M.w[p.id];el.innerHTML=`<span class="chicken-tag"></span>${CAR(info(p.id).c)}<small><b>${esc(nm(p))}</b></small><small>무게 ${p.me||open?`<b>${w}</b>`:'?'}</small>`};
     const drawStk=(k,res)=>{stk.innerHTML=[1,2,3].map(i=>`<div class="chicken-sb${!res&&i-1===k?' chicken-now':''}"><small>${i}턴 판돈</small><b>${i}</b></div>`).join('')+`<div class="chicken-sb chicken-x${res&&res.kind==='crash'?' chicken-now':''}"><small>충돌 수리비</small><b>${CK_CRASH}</b></div>`};
@@ -156,9 +158,10 @@ LS.register({
       hot=[a.id,b.id];drawPs();
       cl.className='chicken-car chicken-l';cr.className='chicken-car chicken-r';boom.classList.remove('chicken-go');
       car(cl,a,M,false);car(cr,b,M,false);place(0);drawStk(0);
-      ctx.say(null,mine?`${r+1}번째 승부, 상대는 ${nm(b)}입니다.`:`${r+1}번째 승부는 ${nm(a)} 대 ${nm(b)}. 이번엔 쉬십시오.`);
-      await ctx.wait(500);
-      for(const p of[a,b])if(!p.me&&(mine||ctx.R()<.5)){ctx.say(p.id,ckLine(p,M.w[p.id],ctx.R));await ctx.wait(400);if(!mine)break}
+      await line(null,mine?`${r+1}번째 승부, 상대는 ${nm(b)}입니다.`:`${r+1}번째 승부는 ${nm(a)} 대 ${nm(b)}. 이번엔 쉬십시오.`);
+      const bt=mine?b:ctx.R()<.5?a:b,taunt=ckLine(bt,M.w[bt.id],ctx.R);
+      if(mine&&r===0){await line(bt.id,taunt);ctx.say(null,`당신 차 무게는 ${M.w[me.id]}입니다. 피할지 버틸지 고르십시오.`)}
+      else if(mine||ctx.R()<.5)ctx.say(bt.id,taunt);
       let res=null;
       while(!res){
         const k=M.t;drawStk(k);
@@ -170,26 +173,27 @@ LS.register({
             const[x,y]=ctx.bar.children;x.onclick=()=>done(false);y.onclick=()=>done(true);
           });
           ctx.bar.innerHTML='';ctx.hint('');
-        }else{await ctx.wait(a.me?150:650);ha=ckBot(S,M,a.me?{...a,type:'calc'}:a)}
+        }else{await(a.me?ctx.wait(150):think());ha=ckBot(S,M,a.me?{...a,type:'calc'}:a)}
         const hb=ckBot(S,M,b);
         res=ckStep(S,M,ha,hb);
         tag(cl,ha);tag(cr,hb);
-        if(!res){place(M.t);ctx.say(null,`둘 다 버팁니다. 거리 ${3-M.t}칸.`);await ctx.wait(900);continue}
+        if(!res){place(M.t);drawStk(M.t);await line(null,`둘 다 버팁니다. 거리 ${3-M.t}칸.`);continue}
         if(res.kind==='crash'){place(3);await ctx.wait(450);boom.classList.add('chicken-go')}
         else{if(!ha)cl.classList.add('chicken-sw');if(!hb)cr.classList.add('chicken-sw')}
       }
       car(cl,a,M,true);car(cr,b,M,true);tag(cl,M.log.at(-1)[0]);tag(cr,M.log.at(-1)[1]);drawStk(M.t,res);
       const W=res.winner&&info(res.winner),Lo=res.loser&&info(res.loser);
-      await ctx.wait(300);
-      if(res.kind==='both')ctx.say(null,`둘 다 피했습니다. 주고받는 칩은 없습니다.`);
-      else if(res.kind==='swerve')ctx.say(null,`${jo(who(Lo.id),'이','가')} 피했습니다. 판돈 ${res.amt}칩은 ${who(W.id)}에게.`);
-      else if(W)ctx.say(null,`충돌! ${W.name} 무게 ${M.w[res.winner]}, ${Lo.name} 무게 ${M.w[res.loser]}. 가벼운 쪽이 수리비 ${res.lost}칩을 냅니다.`);
-      else ctx.say(null,`충돌! 무게가 ${M.w[a.id]}로 같습니다. 둘 다 수리비 −${CK_CRASH/2}칩.`);
-      if(W&&W.id!==me.id){const bt=S.P.find(p=>p.id===W.id);await ctx.wait(400);ctx.say(bt.id,WIN[bt.type]||'…')}
-      for(const pr of pairs)if(pr!==showP){
-        const[x,y]=pr,M2=ckMatch(S,x,y),r2=ckAuto(S,M2,p=>ckBot(S,M2,p));
-        await ctx.wait(500);
-        ctx.say(null,`옆 승부 ${nm(x)} 대 ${nm(y)}: `+(r2.kind==='both'?'둘 다 피함':r2.kind==='swerve'?`${nm(S.P.find(p=>p.id===r2.loser))} ${r2.t+1}턴에 피함`:r2.winner?`충돌, ${nm(S.P.find(p=>p.id===r2.loser))} −${r2.lost}`:'충돌, 무게 같음'));
+      await ctx.wait(600);
+      // 결과 알림: 결과 한 줄 + (이긴 봇 한마디 또는 옆 승부) — 합쳐 3줄 이하
+      const side=pairs.filter(pr=>pr!==showP);
+      if(res.kind==='both')await line(null,`둘 다 피했습니다. 주고받는 칩은 없습니다.`);
+      else if(res.kind==='swerve')await line(null,`${jo(who(Lo.id),'이','가')} 피했습니다. 판돈 ${res.amt}칩은 ${who(W.id)}에게.`);
+      else if(W)await line(null,`충돌! ${W.name} 무게 ${M.w[res.winner]}, ${Lo.name} 무게 ${M.w[res.loser]}. 가벼운 쪽이 ${res.lost}칩을 냅니다.`);
+      else await line(null,`충돌! 무게가 ${M.w[a.id]}로 같습니다. 둘 다 수리비 −${CK_CRASH/2}칩.`);
+      if(W&&W.id!==me.id&&!side.length){const wb=S.P.find(p=>p.id===W.id);await line(wb.id,WIN[wb.type]||'…')}
+      for(const[x,y]of side){
+        const M2=ckMatch(S,x,y),r2=ckAuto(S,M2,p=>ckBot(S,M2,p));
+        await line(null,`옆 승부 ${nm(x)} 대 ${nm(y)}: `+(r2.kind==='both'?'둘 다 피함':r2.kind==='swerve'?`${nm(S.P.find(p=>p.id===r2.loser))} ${r2.t+1}턴에 피함`:r2.winner?`충돌, ${nm(S.P.find(p=>p.id===r2.loser))} −${r2.lost}`:'충돌, 무게 같음'));
       }
       S.round++;drawPs();
       if(ctx.auto)await ctx.wait(150);

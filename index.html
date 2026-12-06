@@ -85,6 +85,7 @@ footer{text-align:center;font-size:11px;color:#55534d;margin-top:22px}
 .seat.think .av::after{content:'···';position:absolute;inset:-2px;border-radius:50%;display:grid;place-items:center;background:#0e0e12;color:var(--gold2);font-size:19px;font-weight:900;letter-spacing:1px;animation:thk 1.1s infinite}
 @keyframes thk{50%{color:rgba(236,210,154,.3)}}
 .felt .sm.hurry{color:var(--red);font-weight:800}
+.seat.done .av::before{content:'✓';position:absolute;right:-6px;bottom:-5px;width:17px;height:17px;border-radius:50%;background:var(--grn);color:#0b0b0e;font-size:11px;font-weight:900;display:grid;place-items:center;z-index:2;animation:fin .3s backwards}
 .seat.danger .av{border-color:var(--red);box-shadow:0 0 16px -2px var(--red);animation:pulse 1.4s infinite}
 .seat.out{opacity:0;transform:translate(-50%,-50%) scale(.3)}
 .fl{position:absolute;left:50%;top:-4px;transform:translateX(-50%);font-weight:900;font-size:16px;animation:up 1.3s forwards;pointer-events:none;text-shadow:0 1px 4px #000}
@@ -99,6 +100,7 @@ footer{text-align:center;font-size:11px;color:#55534d;margin-top:22px}
 .ch .no{font-size:11px;color:var(--mu)}
 .ch .val{font-size:22px;font-weight:900;color:var(--gold2);line-height:1.1}
 .ch.myst .val{color:#b9a0f5}
+.ch.thief .val{color:var(--red);font-size:15px}
 .ch .tags{display:flex;gap:2px;flex-wrap:wrap;justify-content:center;min-height:18px;margin-top:2px}
 .ch .res{font-size:11px;font-weight:700;margin-top:1px;min-height:15px}
 .ch[aria-pressed="true"]{border-color:var(--gold2);box-shadow:0 0 0 2px rgba(236,210,154,.35),0 0 20px rgba(201,164,92,.35)}
@@ -378,7 +380,8 @@ function newGame(R,meType,ids){
 }
 function makeChairs(n,R){
   const base=[5+Math.floor(R()*3),4,3,2,2,1,1,1];
-  if(n===2)base[1]=2+Math.floor(R()*2);
+  // 결승(2명): 큰 의자만 고르면 이기는 구멍을 막으려고 '도둑 의자'를 더한다(큰 의자 > 작은 의자 > 도둑 의자 > 큰 의자, 가위바위보처럼 돈다)
+  if(n===2)return shuffle([{v:base[0]},{v:2+Math.floor(R()*2)},{v:0,thief:true}].map(c=>({myst:false,real:c.v,...c})),R);
   if(n===3){base[1]=3;base[2]=1}
   const cs=base.slice(0,n).map(v=>({v,myst:false,real:v}));
   if(n>=4){const i=1+Math.floor(R()*(n-1));cs[i]={v:null,myst:true,real:MYST[Math.floor(R()*MYST.length)]}}
@@ -393,28 +396,58 @@ function eqDist(vals,n){
   const p=vals.map(v=>v>lo?1-Math.pow(lo/v,e):0),s=p.reduce((a,b)=>a+b,0)||1;
   return p.map(x=>x/s);
 }
+// 결승(도둑 의자가 있는 판): 의자 종류 b=큰, s=작은, t=도둑
+const duoOn=S=>S.chairs.some(c=>c.thief);
+function duoCat(S,k){return S.chairs[k].thief?'t':k===topIdx(S,0)?'b':'s'}
+// 내 종류 x, 상대 종류 y일 때 (내 칩 − 상대 칩)
+function duoDiff(x,y,H,M){if(x===y)return 0;const g={b:{s:H,t:0},s:{b:M,t:M},t:{b:H,s:0}};return g[x][y]-g[y][x]}
+// 서로 상대 버릇을 모를 때의 균형 비율: 큰 M/2H, 작은 1/2, 도둑 (H−M)/2H
+function duoEq(H,M){return{b:M/(2*H),s:.5,t:(H-M)/(2*H)}}
+const DUO_TILT={greedy:{b:.3},safe:{s:.5},coward:{s:.7,t:-.3},fox:{t:.5},bluff:{},loyal:{},calc:{}};
+const DUO_K={prior:2,ann:1,temp:.3,hit:.7};// 균형 비율의 무게·상대 선언 믿는 무게·무작위 정도(큰 의자 값 대비)·버릇이 맞을 때 확률
+const DUO_BEAT={b:'t',t:'s',s:'b'};// x를 이기는 것
+// 상대 다음 수 짐작: 버릇 후보(고른 비율대로·같은 것 또 고름·지난 것을 이기는 쪽으로 돎·반대로 돎·내 지난 수를 이기려 함) 중 지금까지 잘 맞은 쪽을 믿는다
+function duoPred(S,o,b,H,M){
+  const ho=(S.duo&&S.duo[o.id])||[],hb=(S.duo&&S.duo[b.id])||[],eq=duoEq(H,M),one=x=>{const d={b:(1-DUO_K.hit)/2,s:(1-DUO_K.hit)/2,t:(1-DUO_K.hit)/2};d[x]=DUO_K.hit;return d};
+  const ex={F:(o2)=>{const c={};for(const x of'bst')c[x]=eq[x]*DUO_K.prior;for(const x of o2)c[x]++;const z=c.b+c.s+c.t;for(const x of'bst')c[x]/=z;return c},
+    R:(o2)=>o2.length?one(o2[o2.length-1]):null,U:(o2)=>o2.length?one(DUO_BEAT[o2[o2.length-1]]):null,
+    D:(o2)=>o2.length?one(DUO_BEAT[DUO_BEAT[o2[o2.length-1]]]):null,C:(o2,b2)=>b2.length?one(DUO_BEAT[b2[b2.length-1]]):null};
+  const w={F:1,R:.5,U:.5,D:.5,C:.5},out={b:0,s:0,t:0};
+  for(let r=1;r<ho.length;r++)for(const e in ex){const d=ex[e](ho.slice(0,r),hb.slice(0,r));if(d)w[e]*=d[ho[r]]}
+  let z=0;for(const e in ex){const d=ex[e](ho,hb);if(!d)continue;z+=w[e];for(const x of'bst')out[x]+=w[e]*d[x]}
+  for(const x of'bst')out[x]/=z;
+  if(S.ann[o.id]!=null){const k=duoCat(S,S.ann[o.id]),a=DUO_K.ann*trust(o)/(1+DUO_K.ann*trust(o));for(const x of'bst')out[x]=out[x]*(1-a)+(x===k?a:0)}
+  return out;
+}
+function duoPick(S,b){
+  const o=alive(S).find(p=>p!==b),ks=S.chairs.map((c,k)=>k),kOf=x=>ks.find(k=>duoCat(S,k)===x),H=S.chairs[kOf('b')].v,M=S.chairs[kOf('s')].v;
+  const P=duoPred(S,o,b,H,M),tilt=DUO_TILT[b.type]||{},T=H*DUO_K.temp*(b.type==='bluff'?1.6:b.type==='calc'?.8:1);
+  const sc=[...'bst'].map(x=>Math.exp([...'bst'].reduce((a,y)=>a+P[y]*duoDiff(x,y,H,M),0)/T+(tilt[x]||0)));
+  return kOf('bst'[pickW(sc,S.R)]);
+}
 // 봇 선택: 균형 확률에서 뽑되, 남이 선언한 의자는 '말한 대로' 비율(최대 TRUST_CAP)만큼 덜 가고, 성격만큼 기운다
 function choose(S,b){
   const n=S.chairs.length;
   if(b.type==='random')return Math.floor(S.R()*n);
+  if(duoOn(S))return duoPick(S,b);
   const vals=S.chairs.map(c=>Math.max(.3,ev(c)));
   for(const p of alive(S))if(p!==b&&S.ann[p.id]!=null)vals[S.ann[p.id]]*=1-Math.min(TRUST_CAP,trust(p));
   const pe=eqDist(vals,alive(S).length),tilt=STY[b.type]||1;
   return pickW(pe.map((x,k)=>(x+.02)*Math.pow(vals[k],tilt-1)),S.R);
 }
-function topIdx(S,r){const ix=S.chairs.map((c,i)=>i).filter(i=>!S.chairs[i].myst).sort((x,y)=>S.chairs[y].v-S.chairs[x].v);return ix[Math.min(r,ix.length-1)]}
-function cv(S,k){const c=S.chairs[k];return c.myst?'?':'+'+c.v}
+function topIdx(S,r){const ix=S.chairs.map((c,i)=>i).filter(i=>!S.chairs[i].myst&&!S.chairs[i].thief).sort((x,y)=>S.chairs[y].v-S.chairs[x].v);return ix[Math.min(r,ix.length-1)]}
+function cv(S,k){const c=S.chairs[k];return c.thief?'도둑':c.myst?'?':'+'+c.v}
 function annLine(S,b,k){const n=(k+1)+'번',v=cv(S,k),R=S.R;
   return({loyal:`저는 ${n}에 앉을게요. 약속해요.`,greedy:`${n}(${v})은 내 자리야. 다들 비켜.`,
     bluff:R()<.5?`${n}! 무조건 ${n}이야.`:`다들 ${n} 피해. 내가 간다.`,fox:`난 ${n} 갈게. 믿어도 돼.`})[b.type]||`${n}.`;
 }
 function startRound(S){
-  S.chairs=makeChairs(alive(S).length,S.R);S.ann={};S.plan={};
+  S.chairs=makeChairs(alive(S).length,S.R);S.ann={};S.plan={};S.lock={};
   const R=S.R,lines=[],bots=shuffle(alive(S).filter(p=>!p.me),R);
   for(const b of bots)S.plan[b.id]=choose(S,b);
   const t0=topIdx(S,0),t1=topIdx(S,1),n=S.chairs.length;
   for(const b of bots){let a=null;
-    if(b.type==='loyal')a=S.plan[b.id];
+    if(b.type==='loyal'&&(!duoOn(S)||R()<.35))a=S.plan[b.id];// 결승에선 다 말하면 읽히니 가끔만
     else if(b.type==='greedy'&&R()<.45){a=t0;S.plan[b.id]=t0}
     else if(b.type==='bluff')a=R()<.4?S.plan[b.id]:(R()<.6?t0:t1);
     else if(b.type==='fox'&&R()<.6)a=R()<.4?S.plan[b.id]:(S.plan[b.id]+1+Math.floor(R()*(n-1)))%n;
@@ -450,19 +483,25 @@ function spiteTarget(S,p){
 function finalPick(S,p){
   const R=S.R,a=S.ann[p.id];
   if(p.type==='loyal'&&a!=null)return a;
-  if(p.type==='greedy'&&a!=null&&R()<.75)return a;
+  if(p.type==='greedy'&&a!=null&&R()<(duoOn(S)?.3:.75))return a;
+  if(duoOn(S))return choose(S,p);
   if(p.type==='fox'){const t=leaderOrRival(S,p);if(t&&R()<.5)return S.ann[t.id]}
   if(SPITE[p.type]){const L=spiteTarget(S,p);if(L&&R()<SPITE[p.type])return S.ann[L.id]}
   return choose(S,p);
 }
 function playRound(S,mePick){
   const picks={};
-  for(const p of alive(S))picks[p.id]=p.me?(mePick!=null?mePick:choose(S,p)):finalPick(S,p);
+  // S.lock: 화면에서 먼저 고른 봇(그 뒤 선언은 못 봄)
+  for(const p of alive(S))picks[p.id]=p.me?(mePick!=null?mePick:choose(S,p)):S.lock&&S.lock[p.id]!=null?S.lock[p.id]:finalPick(S,p);
+  if(duoOn(S)){S.duo=S.duo||{};for(const[id,k]of Object.entries(picks))(S.duo[id]||(S.duo[id]=[])).push(duoCat(S,k))}
   for(const[id,a]of Object.entries(S.ann)){const p=byId(S,id);p.made++;if(picks[id]===a)p.kept++}
   const who=S.chairs.map(()=>[]);
   for(const[id,k]of Object.entries(picks))who[k].push(id);
+  // 도둑 의자에 혼자 앉았고 큰 의자에도 누가 혼자 앉았으면, 큰 의자 칩을 도둑이 가져간다
+  const th=S.chairs.findIndex(c=>c.thief),tb=topIdx(S,0),steal=th>=0&&who[th].length===1&&who[tb].length===1;
   return who.map((ids,k)=>{const c=S.chairs[k];
-    if(ids.length===1){const p=byId(S,ids[0]);p.stage+=c.real;p.total+=c.real;p.sits++;return{ids,got:c.real}}
+    if(ids.length===1){const p=byId(S,ids[0]),got=steal&&k===th?S.chairs[tb].real:steal&&k===tb?0:c.real;p.stage+=got;p.total+=got;p.sits++;
+      return steal&&k===th?{ids,got,steal:true}:steal&&k===tb?{ids,got,robbed:true}:{ids,got}}
     for(const id of ids)byId(S,id).hits++;
     return{ids,got:null};});
 }
@@ -484,7 +523,7 @@ function ranking(S){return[alive(S)[0].id,...S.outOrder.slice().reverse()]}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
 const CHAIR='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h10v8H7zM5.5 11.5h13v2.5h-13zM7 14v6.5M17 14v6.5" fill="none" stroke="#e0c180" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg>';
-let S=null,sel=null,myAnn=false,phase='idle',shown=new Set(),last=null,timers=[];
+let S=null,sel=null,myAnn=false,phase='idle',shown=new Set(),last=null,timers=[],revealCb=null;
 const later=(f,ms)=>timers.push(setTimeout(f,ms));
 const clearTimers=()=>{timers.forEach(clearTimeout);timers=[]};
 const mono=(p,s)=>`<span class="mono${s?' s':''}" style="--c:${p.c}">${esc(p.name[0])}</span>`;
@@ -503,11 +542,11 @@ function lobby(){
 function rules(){
   openDlg(`<h3>마지막 의자 규칙</h3><ol>
 <li>매 라운드 의자마다 칩 값이 붙어요. <b>?</b> 의자는 앉아 봐야 알아요(−3 ~ +9).</li>
-<li>모두 <b>몰래</b> 의자 하나를 골라요. 라운드마다 <b>20초</b> 안에 고르고, 시간이 다 되면 고른 의자(안 골랐으면 아무 의자)에 앉아요.</li>
+<li>모두 <b>몰래</b> 의자 하나를 골라요. 라운드마다 <b>20초</b> 안에 고르고(고른 사람 얼굴에 ✓), 모두 고르면 한꺼번에 공개돼요. 시간이 다 되면 고른 의자(안 골랐으면 아무 의자)에 앉아요.</li>
 <li><b>혼자 고른 사람만</b> 앉아서 칩을 받아요. 겹치면 모두 0칩.</li>
 <li>3라운드가 한 바퀴예요. 바퀴가 끝나면 그 바퀴 칩이 <b>가장 적은 사람이 탈락</b>하고 의자가 하나 치워져요. 동점이면 전체 누적 칩이 적은 사람이 떠나요.</li>
 <li>앉기 전에 <b>📢 선언</b>으로 "나는 ○번"이라고 말할 수 있어요. 거짓말도 돼요. 봇도 말해요. 얼굴 옆 <b>📢2/3</b>은 '선언 3번 중 2번 말한 대로 앉음'이에요(초록=믿을 만함, 빨강=거짓말쟁이).</li>
-<li>마지막 의자에 앉은 한 사람이 우승, <b>LAST SEAT</b>.</li></ol>
+<li><b>결승(2명)</b>엔 큰 의자·작은 의자·<b>도둑 의자</b>가 놓여요. 도둑 의자에 앉았는데 상대가 큰 의자에 앉으면 그 칩을 빼앗아 와요(아니면 0칩). 큰 의자는 작은 의자를, 작은 의자는 도둑 의자를, 도둑 의자는 큰 의자를 이겨요. 끝까지 남은 한 사람이 우승.</li></ol>
 <button class="btn" data-close>알겠어요</button><button class="btn ghost" data-intro style="margin-top:8px">딜러 설명 다시 보기</button>`);
 }
 function openDlg(html,cls){$('#box').innerHTML=html;$('#box').className='box'+(cls?' '+cls:'');$('#dlg').className='dlg'+(cls?' '+cls:'');$('#dlg').hidden=false;const b=$('#box .btn');if(b)b.focus({preventScroll:true})}
@@ -540,7 +579,8 @@ function renderTop(){
   const n=alive(S).length,fin=n===2;
   $('#stg').textContent=(fin?'결승':S.stageNo+'바퀴')+` · ${S.round}/${ROUNDS}`;
   $('#cbig').textContent=fin?'마지막 의자':`의자 ${S.chairs.length}개`;
-  $('#csm').textContent=phase==='talk'?`의자를 고르세요 · ${tleft}초`:S.round<ROUNDS?'공개!':'바퀴 끝';
+  const al=alive(S),nd=al.filter(p=>p.me?phase==='wait':S.lock[p.id]!=null).length;
+  $('#csm').textContent=phase==='talk'?`의자를 고르세요 · ${tleft}초`:phase==='wait'?`${nd}/${al.length}명 골랐어요`:S.round<ROUNDS?'공개!':'바퀴 끝';
   $('#csm').classList.toggle('hurry',phase==='talk'&&tleft<=5);
 }
 function sayTo(t,P,id,text){
@@ -562,25 +602,28 @@ function say(id,text){
 function renderChairs(){
   $('#chairs').style.gridTemplateColumns=`repeat(${Math.min(4,S.chairs.length)},minmax(0,1fr))`;
   $('#chairs').innerHTML=S.chairs.map((c,k)=>{
-    const r=last&&last[k];let cls='ch'+(c.myst?' myst':''),tags='',res='';
+    const r=last&&last[k];let cls='ch'+(c.myst?' myst':'')+(c.thief?' thief':''),tags='',res='';
     if(r){
       const ps=r.ids.map(id=>byId(S,id));
-      if(r.got!=null){cls+=' win';res=`${esc(ps[0].name)} ${fmt(r.got)}`}
+      if(r.robbed){cls+=' clash';res=`${esc(ps[0].name)} 빼앗김`}
+      else if(c.thief&&!r.steal&&r.got!=null){res=`${esc(ps[0].name)} 0`}
+      else if(r.got!=null){cls+=' win';res=`${esc(ps[0].name)} ${fmt(r.got)}`+(r.steal?' 뺏음':'')}
       else if(ps.length){cls+=' clash';res='겹침!'}
       else{cls+=' empty';res='빈 의자'}
       if(r.ids.includes('me'))cls+=' mine';
       tags=ps.map(p=>mono(p,1)).join('');
     }else tags=[...shown].filter(id=>S.ann[id]===k).map(id=>mono(byId(S,id),1)).join('');
-    const val=r&&c.myst?fmt(c.real):(c.myst?'?':'+'+c.v);
-    return`<button class="${cls}" data-k="${k}" aria-pressed="${!r&&sel===k}" aria-label="${k+1}번 의자 ${c.myst?'값 모름':c.v+'칩'}"${r?' disabled':''}>${CHAIR}<span class="no">${k+1}번</span><span class="val">${val}</span><span class="tags">${tags}</span><span class="res">${res}</span></button>`}).join('');
+    const val=c.thief?'도둑':r&&c.myst?fmt(c.real):(c.myst?'?':'+'+c.v);
+    return`<button class="${cls}" data-k="${k}" aria-pressed="${!r&&sel===k}" aria-label="${k+1}번 의자 ${c.thief?'도둑 의자, 상대가 큰 의자에 혼자 앉으면 그 칩을 빼앗음':c.myst?'값 모름':c.v+'칩'}"${r?' disabled':''}>${CHAIR}<span class="no">${k+1}번</span><span class="val">${val}</span><span class="tags">${tags}</span><span class="res">${res}</span></button>`}).join('');
 }
 function setBar(mode){
   const ann=$('#ann'),sit=$('#sit'),nx=$('#nxt');
-  ann.hidden=sit.hidden=mode!=='pick';nx.hidden=mode==='pick';
-  ann.disabled=sel==null||myAnn;sit.disabled=sel==null;
+  const pk=mode==='pick'||mode==='wait';
+  ann.hidden=sit.hidden=!pk;nx.hidden=pk;
+  ann.disabled=sel==null||myAnn||mode==='wait';sit.disabled=sel==null||mode==='wait';sit.textContent=mode==='wait'?'모두 고르는 중…':'앉기';
   ann.textContent=myAnn?'📢 선언함':'📢 선언하기';
   if(mode==='next')nx.textContent=S.round<ROUNDS?'다음 라운드':SVCB?'결과 보기':'이번 바퀴 결과';
-  $('#hint').textContent=mode!=='pick'?'':sel==null?'앉을 의자를 눌러 고르세요':myAnn?`선언한 의자와 다른 곳에 앉아도 돼요`:`${sel+1}번을 골랐어요. 선언은 안 해도 돼요`;
+  $('#hint').textContent=mode==='wait'?'모두 고르면 한꺼번에 공개돼요':mode!=='pick'?'':sel==null?'앉을 의자를 눌러 고르세요':myAnn?`선언한 의자와 다른 곳에 앉아도 돼요`:`${sel+1}번을 골랐어요. 선언은 안 해도 돼요`;
 }
 // 라운드 제한 시간(초). 규칙 창·소개가 열려 있는 동안은 멈춘다. 다 되면 고른 의자(안 골랐으면 아무 의자)에 앉는다
 const TLIM=20;let tleft=TLIM;
@@ -597,11 +640,14 @@ function round(){
   renderTop();renderSeats();renderChairs();setBar('pick');
   say(null,`${alive(S).length===2?'결승':S.stageNo+'바퀴'} ${S.round}라운드. 의자는 ${S.chairs.length}개입니다.`);
   if(S.round===1)stageCard();
-  let at=1500;for(const l of lines){at+=900+Math.random()*1500;talkLater(l.id,l.text,at)}
+  if(S.round===1&&duoOn(S))later(()=>say(null,'도둑 의자는 상대가 큰 의자에 앉으면 그 칩을 빼앗습니다.'),1200);
+  let at=1500;const saidAt={};for(const l of lines){at+=900+Math.random()*1500;talkLater(l.id,l.text,at);saidAt[l.id]=at}
+  // 봇은 20초 안에 하나씩 고른다(얼굴에 ✓). 고른 뒤에 한 선언은 그 봇의 선택을 못 바꾼다
+  for(const p of alive(S))if(!p.me){const t=Math.min(TLIM*1000-2500,Math.max((saidAt[p.id]||0)+1300,3000+Math.random()*13000));later(()=>think(p.id,true),t-800);later(()=>lockBot(p.id),t)}
   // 말 안 하는 봇도 가끔 생각하는 척(누가 선언할지 미리 티 나지 않게)
   for(const p of alive(S))if(!p.me&&!lines.some(l=>l.id===p.id)&&Math.random()<.5){const t=1500+Math.random()*9000;later(()=>think(p.id,true),t);later(()=>think(p.id,false),t+1100)}
   later(tick,1000);
-  if(AUTO&&SVCB)later(()=>{sel=choose(S,byId(S,'me'));sit();later(onNext,SLOW?700:60)},SLOW?700:60);
+  if(AUTO&&SVCB)later(()=>{sel=choose(S,byId(S,'me'));revealCb=onNext;sit()},SLOW?700:60);
 }
 function pick(k){if(phase!=='talk')return;sel=k;renderChairs();setBar('pick')}
 function announce(){
@@ -610,19 +656,35 @@ function announce(){
   let at=0;for(const l of reactLines(S,sel)){at+=900+Math.random()*900;talkLater(l.id,l.text,at)}
   renderSeats();setBar('pick');
 }
+function lockBot(id){if((phase!=='talk'&&phase!=='wait')||S.lock[id]!=null)return;S.lock[id]=finalPick(S,byId(S,id));think(id,false);const e=$('#s-'+id);if(e)e.classList.add('done');renderTop()}
 function sit(){
   if(phase!=='talk'||sel==null)return;
-  clearTimers();hideCard();phase='reveal';
+  clearTimers();hideCard();phase='wait';
   document.querySelectorAll('.seat.think').forEach(e=>e.classList.remove('think'));
+  $('#s-me').classList.add('done');renderTop();setBar('wait');
+  const left=shuffle(alive(S).filter(p=>!p.me&&S.lock[p.id]==null),Math.random);
+  if(left.length&&!AUTO)say(null,`남은 ${left.length}명이 고르고 있습니다.`);
+  let at=AUTO?20:300;
+  for(const p of left){later(()=>think(p.id,true),at);at+=AUTO?20:600+Math.random()*400;later(()=>lockBot(p.id),at)}
+  later(reveal,at+(AUTO?20:700));
+}
+function reveal(){
+  if(phase!=='wait')return;
+  phase='reveal';
+  document.querySelectorAll('.seat.think,.seat.done').forEach(e=>e.classList.remove('think','done'));
   for(const id of Object.keys(S.ann))shown.add(id);
   last=playRound(S,sel);
   renderChairs();renderSeats();renderTop();setBar('next');
-  last.forEach(r=>{if(r.got==null)return;const e=$('#s-'+r.ids[0]),f=document.createElement('span');
+  last.forEach(r=>{if(r.got==null||r.got===0)return;const e=$('#s-'+r.ids[0]),f=document.createElement('span');
     f.className='fl '+(r.got>=0?'p':'n');f.textContent=fmt(r.got)+'칩';e.appendChild(f);setTimeout(()=>f.remove(),1400)});
   const mine=last[sel],c=S.chairs[sel];
-  if(mine.got!=null)say(null,`${sel+1}번 의자, 단독입니다. ${fmt(mine.got)}칩`+(c.myst?' (? 의자)':''));
+  if(mine.steal)say(null,`도둑 의자 성공! 큰 의자의 칩 ${fmt(mine.got)}을 빼앗았습니다.`);
+  else if(mine.robbed)say(null,`${sel+1}번 큰 의자에 앉았지만, 도둑 의자에 칩을 빼앗겼습니다.`);
+  else if(c.thief&&mine.got!=null)say(null,'도둑 의자, 큰 의자가 비어 빼앗을 칩이 없습니다. 0칩');
+  else if(mine.got!=null)say(null,`${sel+1}번 의자, 단독입니다. ${fmt(mine.got)}칩`+(c.myst?' (? 의자)':''));
   else say(null,`${sel+1}번에서 겹쳤습니다. `+jo(mine.ids.filter(id=>id!=='me').map(id=>byId(S,id).name).join(', '),'과','와')+' 함께 0칩입니다.');
   if(S.ann.me!=null&&S.ann.me!==sel)say(null,'선언과 다른 의자에 앉으셨군요. 모두 기억할 겁니다.');
+  if(revealCb){const f=revealCb;revealCb=null;later(f,SLOW?700:60)}
 }
 function onNext(){
   if(phase!=='reveal')return;
@@ -661,7 +723,7 @@ const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let cardT=0;
 function stageCard(){
   const n=alive(S).length;
-  titleCard(SVCB?{kick:'MAIN MATCH',big:'마지막 의자',sm:`참가자 ${n}명 · 세 라운드 칩으로 순위`}:n===2?{fin:1,kick:'FINAL',big:'결승',sm:'의자 2개 · 둘 중 한 명만 남습니다'}:{kick:'STAGE '+S.stageNo,big:S.stageNo+'바퀴',sm:`참가자 ${n}명 · 의자 ${n}개 · 세 라운드 뒤 한 명 탈락`});
+  titleCard(SVCB?{kick:'MAIN MATCH',big:'마지막 의자',sm:`참가자 ${n}명 · 세 라운드 칩으로 순위`}:n===2?{fin:1,kick:'FINAL',big:'결승',sm:'큰 의자·작은 의자·도둑 의자 · 한 명만 남습니다'}:{kick:'STAGE '+S.stageNo,big:S.stageNo+'바퀴',sm:`참가자 ${n}명 · 의자 ${n}개 · 세 라운드 뒤 한 명 탈락`});
 }
 function titleCard(o){const c=$('#stc');c.className='stc'+(o.fin?' fin':'');
   c.innerHTML=`<div class="cone"></div><div><div class="kick">${esc(o.kick||'')}</div><div class="bigt serif">${esc(o.big||'')}</div><div class="sm">${esc(o.sm||'')}</div></div>`;
@@ -693,7 +755,7 @@ const INTRO={chair:{kick:'GAME 01',slides:[
      <div class="mis">${Array.from({length:8},(x,i)=>`<div class="mi${i===7?' gone':''}" style="animation-delay:${i*60}ms">${CHAIR}</div>`).join('')}</div><div class="tlb">탈락 1명 · 의자 8 → 7</div></div>`,
    line:'세 라운드가 한 바퀴. 한 바퀴 동안 칩이 가장 적은 사람이 탈락합니다.',memo:'탈락자가 나올 때마다 의자도 하나 치워집니다. 동점이면 전체 칩이 적은 쪽이 떠납니다.'},
   {art:`<div class="win1"><div class="bc">${CHAIR}</div><div class="kick">LAST SEAT</div></div>`,
-   line:'마지막 의자에 앉는 단 한 사람. 그 사람이 우승자입니다.'},
+   line:'마지막 의자에 앉는 단 한 사람. 그 사람이 우승자입니다.',memo:'결승 1:1에는 도둑 의자가 나옵니다. 상대가 큰 의자에 앉으면 그 칩을 빼앗습니다.'},
   {art:`<div class="tlw"><div class="castrow">${CAST.map((p,i)=>mono(p).replace('">',`;animation-delay:${i*80}ms">`)).join('')}</div><div class="kick">PLAYERS 8</div></div>`,
    line:'그럼, 게임을 시작하겠습니다.'},
 ]}};
@@ -728,7 +790,7 @@ function closeIntro(go){
 const AUTO=new URLSearchParams(location.search).get('auto'); // 화면 시험용: ?auto=<id> 이면 내 차례도 자동
 const SLOW=new URLSearchParams(location.search).has('slow'); // 화면 시험에서 사진 찍을 틈
 const DEV=new URLSearchParams(location.search).get('dev'); // 만드는 중인 게임 파일을 시험으로 불러오기(?dev=<id>)
-const GVER='20261206d';
+const GVER='20261206e';
 // f:1 = 파일이 있음(없는 건 '곧 열려요'로만 보인다)
 const PLAN=[
   {id:'chair',cat:'main',t:'마지막 의자',d:'혼자 고른 의자에만 앉아요. 바퀴마다 의자가 하나씩 사라져요.'},
