@@ -73,7 +73,7 @@ LS.register({
     {art:`<div class="tcard"><div class="kick">GAME 08</div><div class="tt serif">주사위 거짓말</div><div class="ts">MAIN MATCH · 참가자 8인</div><div class="ln2"></div></div>`,line:'여덟 번째 게임은 전통 놀이, 라이어스 다이스입니다.'},
     {art:`<div class="dice-ill"><div class="dice-row big">${[3,1,5].map(v=>DIE(v)).join('')}</div><div class="tlb">내 컵 안 · 나만 봅니다</div><div class="dice-row">${['gold','fox','salt'].map(id=>`<div>${mono(BOTS.find(b=>b.id===id))}<div class="dice-row sm">${DIE(0)+DIE(0)+DIE(0)}</div></div>`).join('')}</div></div>`,
      line:`모두 주사위 ${DI_DICE}개를 컵 안에서 굴립니다. 자기 주사위만 볼 수 있습니다.`},
-    {art:`<div class="bub">${mono(BOTS.find(b=>b.id==='puff'),1)}<b style="color:${BOTS.find(b=>b.id==='puff').c}">허풍선</b><span>${DIE(4,' dice-in')} 4가 5개 이상!</span></div>`,
+    {art:`<div class="bub">${mono(BOTS.find(b=>b.id==='puff'),1)}<b style="color:${BOTS.find(b=>b.id==='puff').c}">조커</b><span>${DIE(4,' dice-in')} 4가 5개 이상!</span></div>`,
      line:'차례대로 모든 사람의 주사위를 두고 선언합니다. 이 판 전체에 4가 다섯 개 이상 있다는 뜻입니다.',memo:'1은 만능입니다. 어느 눈으로도 셉니다.'},
     {art:`<div class="tlw"><div class="tl"><span>4가 5개</span>›<span>4가 6개</span></div><div class="tl"><span>4가 5개</span>›<span>6이 5개</span></div><div class="tlb">개수를 늘리거나, 같은 개수에 더 큰 눈</div></div>`,
      line:'다음 사람은 선언을 올리거나, 거짓말이라고 의심합니다.'},

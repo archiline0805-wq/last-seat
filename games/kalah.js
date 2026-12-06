@@ -84,7 +84,7 @@ LS.register({
 <li>마지막 씨앗이 <b>내 창고</b>에 들어가면 한 번 더 둬요.</li>
 <li>마지막 씨앗이 <b>내 쪽 빈 구멍</b>에 떨어지고 맞은편에 씨앗이 있으면, 둘 다 잡아 내 창고에 넣어요.</li>
 <li>어느 한쪽 구멍 6개가 모두 비면 끝나요. 남은 씨앗은 각자 창고로 가고, 창고가 많은 쪽이 이겨요. 동점이면 후수가 이겨요.</li>
-<li>상대 실력은 성격 따라 달라요. 계산기·여우는 강함, 황금손·허풍선·의리는 보통, 짠물·토끼는 약함.</li></ol>`,
+<li>상대 실력은 성격 따라 달라요. 레오·루나는 강함, 맥스·조커·케이는 보통, 노아·코코는 약함.</li></ol>`,
   intro:{kick:'FINAL 04',slides:[
     {art:`<div class="tcard"><div class="kick">FINAL 04</div><div class="tt serif">만칼라</div><div class="ts">FINAL · 1:1 대결</div><div class="ln2"></div></div>`,line:'결승 네 번째 보드, 만칼라를 소개하겠습니다.'},
     {art:boardHTML([0,5,5,5,5,4,0,4,4,4,4,4,4,0],DL,{sm:1,cls:{0:'kalah-src',1:'kalah-hot',2:'kalah-hot',3:'kalah-hot',4:'kalah-hot'}}),

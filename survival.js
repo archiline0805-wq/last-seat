@@ -148,7 +148,7 @@ const who=id=>id==='me'?'당신':nm(id);
 const PL=id=>{const c=info(id);return{id,name:c.name,c:c.c,type:c.type||null,me:id==='me'}};
 const alive=()=>svAlive(st);
 const q=s=>el.querySelector(s);
-const ms=n=>AUTO?(SLOW?250:20):n;
+const ms=n=>AUTO?(SLOW?250:20):n*PACE;// PACE=게임 진행 빠르기 배율(index.html)
 const one=a=>a[Math.floor(Math.random()*a.length)];
 
 // ── 저장(하루 아침과 결승 시작 때). 읽을 때는 늘 검사 ──

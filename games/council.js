@@ -107,7 +107,7 @@ LS.register({
      line:'모두 몰래 찬성과 반대를 고릅니다. 찬성이 절반을 넘으면 안대로 나눕니다.',memo:'의장은 언제나 찬성으로 셉니다.'},
     {art:`<div class="tlw"><div class="tl"><span>부결</span>→<span>칩 10개 사라짐</span></div><div class="tl"><span>의장</span>→<span>−${CO_FINE}칩</span></div></div>`,
      line:'절반을 넘지 못하면 부결입니다. 칩은 아무에게도 가지 않고, 의장은 두 칩을 잃습니다.'},
-    {art:`<div class="annv"><div class="bub">${mono(BOTS.find(b=>b.id==='loyal'),1)}<b style="color:${BOTS.find(b=>b.id==='loyal').c}">의리</b><span>챙겨 준 분들 먼저 드립니다.</span></div><div class="bub">${mono(BOTS.find(b=>b.id==='fox'),1)}<b style="color:${BOTS.find(b=>b.id==='fox').c}">여우</b><span>받긴 받았지만, 반대예요.</span></div></div>`,
+    {art:`<div class="annv"><div class="bub">${mono(BOTS.find(b=>b.id==='loyal'),1)}<b style="color:${BOTS.find(b=>b.id==='loyal').c}">케이</b><span>챙겨 준 분들 먼저 드립니다.</span></div><div class="bub">${mono(BOTS.find(b=>b.id==='fox'),1)}<b style="color:${BOTS.find(b=>b.id==='fox').c}">루나</b><span>받긴 받았지만, 반대예요.</span></div></div>`,
      line:'투표는 끝나고 공개됩니다. 챙겨 준 사람도, 받고 등을 돌린 사람도 모두가 기억합니다.',memo:'누구와 손잡을지는 여러분의 몫입니다.'},
     {art:`<div class="tlw"><div class="tl"><span>모두 의장 1번씩</span></div><div class="tlb">칩이 가장 많은 사람 = 1위</div></div>`,
      line:'모두 의장을 같은 횟수만큼 맡고 나면, 칩이 가장 많은 사람이 1위입니다.',memo:`모두 칩 ${CO_START}개로 시작합니다.`},

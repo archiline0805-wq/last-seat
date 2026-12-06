@@ -114,7 +114,7 @@ LS.register({
 <li>호랑이는 이웃한 염소를 한 줄로 <b>뛰어넘어</b> 건너편 빈 점에 내려앉으며 잡아요(한 번에 한 마리).</li>
 <li>염소 <b>5마리</b>를 잡으면 호랑이 승. 호랑이가 <b>모두 못 움직이게</b> 가두면 염소 승이에요.</li>
 <li>양쪽 합쳐 <b>${TG_LIMIT}수</b>가 지나거나 같은 판이 세 번 나오면 무승부예요. 무승부는 끝까지 버틴 <b>염소 쪽이 순위에서 앞서요</b>.</li>
-<li>상대 실력은 성격 따라 달라요. 계산기·여우는 더 멀리 읽고, 짠물·토끼는 실수가 잦아요.</li></ol>`,
+<li>상대 실력은 성격 따라 달라요. 레오·루나는 더 멀리 읽고, 노아·코코는 실수가 잦아요.</li></ol>`,
   intro:{kick:'FINAL 01',slides:[
     {art:`<div class="tcard"><div class="kick">FINAL 01</div><div class="tt serif">호랑이와 염소</div><div class="ts">FINAL · 1:1 BOARD</div><div class="ln2"></div></div>`,line:'결승 보드, 첫 번째 게임을 소개하겠습니다.'},
     {art:`<div class="tiger-introw">${tgMini([0,4,20,24].map(i=>tgAt(i,2)).join(''))}<div class="tiger-stack">${tgPc(1)}<b>×20</b></div></div>`,

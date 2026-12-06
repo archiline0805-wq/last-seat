@@ -81,7 +81,7 @@ LS.register({
     {art:`<div class="tcard"><div class="kick">GAME 03</div><div class="tt serif">허세 카드</div><div class="ts">MAIN MATCH · 참가자 8인</div><div class="ln2"></div></div>`,line:'세 번째 게임을 소개하겠습니다.'},
     {art:`<div class="tlw"><div class="bluff-hand">${[2,5,7,9].map(v=>CARD(v)).join('')}</div><div class="tlb">칩 ${BL_START}개 · 카드 ${BL_HAND}장</div></div>`,
      line:`모두 칩 ${BL_START}개와, 1부터 9까지 중 카드 ${BL_HAND}장을 받습니다.`,memo:`${BL_ROUNDS}바퀴 동안 차례마다 한 장씩 냅니다.`},
-    {art:`<div class="bub">${mono(BOTS.find(b=>b.id==='puff'),1)}<b style="color:${BOTS.find(b=>b.id==='puff').c}">허풍선</b>${CARD(0,' bluff-sm')}<span>7 이상!</span></div>`,
+    {art:`<div class="bub">${mono(BOTS.find(b=>b.id==='puff'),1)}<b style="color:${BOTS.find(b=>b.id==='puff').c}">조커</b>${CARD(0,' bluff-sm')}<span>7 이상!</span></div>`,
      line:'차례가 오면 참가비 1칩을 판돈에 넣고, 카드를 엎어 내며 몇 이상인지 말합니다.',memo:'거짓말도 됩니다.'},
     {art:`<div class="tlw"><div class="tl"><span>3·4 → 1칩</span><span>5·6 → 2칩</span></div><div class="tl"><span>7·8 → 3칩</span><span>9 → 4칩</span></div><div class="tlb">믿으면 카드는 끝까지 비밀</div></div>`,
      line:'왼쪽 사람이 믿으면 카드는 공개하지 않습니다. 믿은 사람이 말한 숫자만큼 칩을 줍니다.'},

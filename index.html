@@ -458,19 +458,19 @@ body::before{z-index:-1;opacity:1;background:url("data:image/svg+xml,%3Csvg xmln
   <div class="tip">화면을 누르면 넘어갑니다</div>
 </div>
 
-<script src="survival.js?v=20261206d"></script>
+<script src="survival.js?v=20261206e"></script>
 <script>
 // CORE START — 화면과 상관없는 게임 규칙(봇 시험 sim/balance.js가 이 구간을 읽어 돌린다)
 const ROUNDS=3;
 const MYST=[-3,-1,0,3,6,9],MYST_EV=14/6;
 const BOTS=[
-  {id:'gold',name:'황금손',c:'#e3b84a',type:'greedy',hint:'욕심이 많아요. 늘 큰 것을 노려요'},
-  {id:'salt',name:'짠물',c:'#7fbcd0',type:'safe',hint:'작아도 확실한 쪽을 골라요'},
-  {id:'calc',name:'계산기',c:'#a291f2',type:'calc',hint:'늘 확률을 따져요. 말이 적어요'},
-  {id:'puff',name:'허풍선',c:'#ee8c5a',type:'bluff',hint:'말이 많아요. 다 믿진 마세요'},
-  {id:'loyal',name:'의리',c:'#64c98f',type:'loyal',hint:'한 말은 꼭 지켜요'},
-  {id:'fox',name:'여우',c:'#e0566f',type:'fox',hint:'말을 자주 바꾸고 남의 길을 막아요'},
-  {id:'rabbit',name:'토끼',c:'#cfc8b8',type:'coward',hint:'겁이 많아요. 사람 몰리는 곳은 피해요'},
+  {id:'gold',name:'맥스',c:'#e3b84a',type:'greedy',hint:'욕심이 많아요. 늘 큰 것을 노려요'},
+  {id:'salt',name:'노아',c:'#7fbcd0',type:'safe',hint:'작아도 확실한 쪽을 골라요'},
+  {id:'calc',name:'레오',c:'#a291f2',type:'calc',hint:'늘 확률을 따져요. 말이 적어요'},
+  {id:'puff',name:'조커',c:'#ee8c5a',type:'bluff',hint:'말이 많아요. 다 믿진 마세요'},
+  {id:'loyal',name:'케이',c:'#64c98f',type:'loyal',hint:'한 말은 꼭 지켜요'},
+  {id:'fox',name:'루나',c:'#e0566f',type:'fox',hint:'말을 자주 바꾸고 남의 길을 막아요'},
+  {id:'rabbit',name:'코코',c:'#cfc8b8',type:'coward',hint:'겁이 많아요. 사람 몰리는 곳은 피해요'},
 ];
 // 성격별 기울기: 1보다 크면 큰 의자 쪽, 작으면 작은 의자 쪽으로 더 간다
 const STY={greedy:1.35,safe:.6,calc:1,bluff:1.2,loyal:1,fox:1,coward:.35};
@@ -786,8 +786,8 @@ function sit(){
   const left=shuffle(alive(S).filter(p=>!p.me&&S.lock[p.id]==null),Math.random);
   if(left.length&&!AUTO)say(null,`남은 ${left.length}명이 고르고 있습니다.`);
   let at=AUTO?20:300;
-  for(const p of left){later(()=>think(p.id,true),at);at+=AUTO?20:600+Math.random()*400;later(()=>lockBot(p.id),at)}
-  later(reveal,at+(AUTO?20:700));
+  for(const p of left){later(()=>think(p.id,true),at);at+=AUTO?20:(600+Math.random()*400)*PACE;later(()=>lockBot(p.id),at)}
+  later(reveal,at+(AUTO?20:700*PACE));
 }
 function reveal(){
   if(phase!=='wait')return;
@@ -878,7 +878,7 @@ const INTRO={chair:{kick:'GAME 01',slides:[
    line:'테이블에는 의자가 여덟 개. 의자마다 칩이 걸려 있습니다.',memo:'? 의자는 앉아 봐야 압니다. −3에서 +9까지.'},
   {art:`<div class="big2">${MC('+4',{cls:'win',tk:mono(B('salt'),1),res:'혼자 → +4'})}${MC('+6',{cls:'clash',tk:mono(B('gold'),1)+mono(B('fox'),1),res:'겹침 → 0',d:250})}</div>`,
    line:'모두 몰래 의자 하나를 고릅니다. 혼자 고른 사람만 칩을 가져갑니다.',memo:'두 명 이상 겹치면 아무도 받지 못합니다. 고를 시간은 라운드마다 20초입니다.'},
-  {art:`<div class="annv"><div class="bub">${mono(B('puff'),1)}<b style="color:${B('puff').c}">허풍선</b><span>3번! 무조건 3번이야.</span></div>
+  {art:`<div class="annv"><div class="bub">${mono(B('puff'),1)}<b style="color:${B('puff').c}">조커</b><span>3번! 무조건 3번이야.</span></div>
      <div class="bdgs"><div><span class="bdg hi">📢2/3</span><small>세 번 중 두 번 지킴</small></div><div><span class="bdg lo">📢0/2</span><small>말만 하고 딴 데 앉음</small></div></div></div>`,
    line:'앉기 전에 갈 의자를 선언할 수 있습니다. 거짓말도 허용됩니다.',memo:'다만 말한 대로 앉았는지는 모두가 봅니다.'},
   {art:`<div class="tlw"><div class="tl"><span>1R</span>›<span>2R</span>›<span>3R</span></div><div class="tlb">= 1바퀴</div>
@@ -919,8 +919,10 @@ function closeIntro(go){
 // ── 게임 목록·공용 판: 게임마다 games/<id>.js 파일 하나(만드는 법은 games/README.md) ──
 const AUTO=new URLSearchParams(location.search).get('auto'); // 화면 시험용: ?auto=<id> 이면 내 차례도 자동
 const SLOW=new URLSearchParams(location.search).has('slow'); // 화면 시험에서 사진 찍을 틈
+// 게임 진행 빠르기: 봇 생각·결과 보여 주는 틈을 모두 이 배율만큼 늘린다(대표 12-06 '봇 플레이가 너무 빨라 순식간에 넘어감' → 1.5배)
+const PACE=1.5;
 const DEV=new URLSearchParams(location.search).get('dev'); // 만드는 중인 게임 파일을 시험으로 불러오기(?dev=<id>)
-const GVER='20261206f';
+const GVER='20261206g';
 // f:1 = 파일이 있음(없는 건 '곧 열려요'로만 보인다)
 // 12-06 대표 결정으로 목록에서 뺀 게임(파일은 games/에 남김): memory 짝 맞추기·blackjack 블랙잭·spot 틀린 그림 찾기·recall 순간 기억·omok 오목
 const PLAN=[
@@ -1022,7 +1024,7 @@ function startGame(id,o={}){
     picked(tid){if(run.dead)return;const ms=[...$('#pcast').querySelectorAll('.mono')];if(tid==null){ms.forEach(e=>e.classList.remove('ok'));return}
       const e=ms.find(x=>x.dataset.tid===tid);if(e)e.classList.add('ok');const live=ms.filter(x=>!x.classList.contains('out'));setTurn(null,`${live.filter(x=>x.classList.contains('ok')).length}/${live.length}명 골랐어요`)},
     out(tid){const e=$('#pcast').querySelector(`[data-tid="${CSS.escape(tid)}"]`);if(e)e.classList.add('out')},
-    wait(ms){return new Promise(r=>setTimeout(()=>{if(!run.dead)r()},AUTO?Math.min(ms,SLOW?250:30):ms))},
+    wait(ms){return new Promise(r=>setTimeout(()=>{if(!run.dead)r()},AUTO?Math.min(ms,SLOW?250:30):ms*PACE))},
     card(o){if(!run.dead)titleCard(o)},
     dlg(h,c){if(!run.dead)openDlg(h,c)},closeDlg,
     input(fn){myTurn=true;setTurn('me',myLab());if(!AUTO&&navigator.vibrate&&navigator.userActivation?.hasBeenActive)try{navigator.vibrate(15)}catch(e){}
@@ -1076,6 +1078,6 @@ $('#stc').onclick=hideCard;
 lobby();opening();loadGames();
 </script>
 <script src="account.js?v=20261206e"></script>
-<script src="online.js?v=20261206b"></script>
+<script src="online.js?v=20261206c"></script>
 </body>
 </html>

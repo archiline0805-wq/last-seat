@@ -89,7 +89,7 @@ LS.register({
     {art:`<div class="tcard"><div class="kick">CLIFF 06</div><div class="tt serif">선언 가위바위보</div><div class="ts">CLIFF MATCH · 1:1</div><div class="ln2"></div></div>`,line:'벼랑 끝 여섯 번째 게임을 소개하겠습니다.'},
     {art:`<div class="mcs rps-mcs">${[0,1,2].map((x,i)=>`<div class="mc" style="animation-delay:${i*90}ms">${ICON(x)}<i>${RP_N[x]}</i></div>`).join('')}</div>`,
      line:'가위바위보입니다. 다만 내기 전에, 낼 손을 먼저 말합니다.',memo:'두 분이 동시에 고르고, 함께 공개합니다.'},
-    {art:`<div class="annv"><div class="bub">${mono(CAST.find(p=>p.id==='loyal'))}<b>의리</b>바위 낼게요.</div><div class="tl"><span>말한 손 바위</span>›<span>낸 손 ?</span></div></div>`,
+    {art:`<div class="annv"><div class="bub">${mono(CAST.find(p=>p.id==='loyal'))}<b>케이</b>바위 낼게요.</div><div class="tl"><span>말한 손 바위</span>›<span>낸 손 ?</span></div></div>`,
      line:'말은 거짓이어도 됩니다. 실제로 낼 손은 다시 몰래 고릅니다.',memo:'낸 손도 동시에 공개합니다.'},
     {art:`<div class="tlw"><div class="tl"><span>말한 대로 이김</span>→<span>2점</span></div><div class="tl"><span>다른 손으로 이김</span>→<span>1점</span></div><div class="tlb">비기거나 지면 0점</div></div>`,
      line:'말한 손 그대로 내서 이기면 2점, 다른 손으로 이기면 1점입니다.',memo:'정직하면 크게, 속이면 작게 얻습니다.'},
