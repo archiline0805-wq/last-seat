@@ -70,8 +70,8 @@ LS.register({
 <li>칸을 고르고 <b>버저</b>! 가장 먼저 맞힌 사람이 +1점. 고른 칸의 합은 판 위에 보여요.</li>
 <li>틀리면 <b>−${BZ_PEN}점</b>이고 그 문제는 더 못 눌러요. 20초 안에 아무도 못 맞히면 넘어가요.</li>
 <li>${BZ_ROUNDS}문제 뒤 점수가 가장 높은 사람이 1위. 같으면 틀린 횟수가 적은 쪽이에요.</li></ol>`,
-  intro:{kick:'CLIFF 05',slides:[
-    {art:`<div class="tcard"><div class="kick">CLIFF 05</div><div class="tt serif">숫자 조합 버저</div><div class="ts">CLIFF MATCH · 2~4인</div><div class="ln2"></div></div>`,line:'벼랑 끝 다섯 번째 게임을 소개하겠습니다.'},
+  intro:{kick:'CLIFF 04',slides:[
+    {art:`<div class="tcard"><div class="kick">CLIFF 04</div><div class="tt serif">숫자 조합 버저</div><div class="ts">CLIFF MATCH · 2~4인</div><div class="ln2"></div></div>`,line:'벼랑 끝 다섯 번째 게임을 소개하겠습니다.'},
     {art:`<div class="buzzer-demo"><div class="buzzer-tg"><small>목표</small><b>14</b></div><div class="buzzer-g buzzer-sm">${DEMO.map((v,i)=>`<span class="buzzer-c" style="animation-delay:${i*30}ms">${v}</span>`).join('')}</div></div>`,
      line:'숫자판과 목표 수가 나옵니다.',memo:'숫자는 1부터 9까지입니다. 문제마다 판이 바뀝니다.'},
     {art:`<div class="buzzer-g buzzer-sm">${DEMO.map((v,i)=>`<span class="buzzer-c${[1,5,6].includes(i)?' buzzer-on':''}">${v}</span>`).join('')}</div>`,
@@ -84,7 +84,7 @@ LS.register({
      line:'일곱 문제가 끝나면 점수가 가장 높은 사람이 1위입니다.',memo:'동점이면 틀린 횟수가 적은 쪽이 이깁니다.'},
     {art:`<div class="tlw"><div class="castrow">${CAST.slice(0,4).map(p=>mono(p)).join('')}</div><div class="kick">CLIFF</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
   ]},
-  css:`
+  css:`/* 12-06 UI 최적화: 11px 미만 글씨를 11px로 */
 .buzzer-ps{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin-bottom:8px}
 .buzzer-p{border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:5px 4px;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:5px;align-items:center;background:rgba(255,255,255,.02);transition:border-color .2s}
 .buzzer-p .mono{grid-row:span 2}
@@ -93,10 +93,11 @@ LS.register({
 .buzzer-p.buzzer-me{border-color:rgba(236,210,154,.4)}.buzzer-p.buzzer-out{opacity:.45}.buzzer-p.buzzer-ok{border-color:var(--grn);box-shadow:0 0 0 2px rgba(91,191,138,.35)}
 .buzzer-top{display:flex;align-items:center;gap:10px;margin-bottom:8px}
 .buzzer-tg{flex:none;width:72px;border:1px solid var(--gold2);border-radius:10px;text-align:center;padding:3px 0;background:linear-gradient(180deg,#221d12,#121014)}
-.buzzer-tg small{display:block;font-size:10.5px;color:var(--mu)}.buzzer-tg b{font-size:28px;font-weight:900;color:var(--gold2);line-height:1.1}
+.buzzer-tg small{display:block;font-size:11px;color:var(--mu)}.buzzer-tg b{font-size:28px;font-weight:900;color:var(--gold2);line-height:1.1}
 .buzzer-tm{flex:1;min-width:0}.buzzer-tm small{font-size:11.5px;color:var(--mu)}
 .buzzer-bar{height:8px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:5px}
 .buzzer-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--gold2));transition:width .12s linear}
+.buzzer-tm.buzzer-hot small{color:var(--red);font-weight:800}.buzzer-tm.buzzer-hot .buzzer-bar i{background:var(--red)}
 .buzzer-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px}
 .buzzer-c{height:56px;border:1px solid var(--line);border-radius:10px;background:linear-gradient(180deg,#1b1b22,#111116);font-size:24px;font-weight:900;color:var(--tx);display:grid;place-items:center;padding:0;transition:background .15s,border-color .15s}
 .buzzer-c.buzzer-on{background:#3a2f16;border-color:var(--gold2);color:var(--gold2)}
@@ -113,7 +114,8 @@ LS.register({
     const TICK=ctx.auto?1000:100; // 자동 시험에선 한 번 기다릴 때 1초씩 흐른 것으로 친다
     ctx.body.innerHTML=`<div class="buzzer-ps"></div><div class="buzzer-top"><div class="buzzer-tg"><small>목표</small><b>-</b></div><div class="buzzer-tm"><small></small><div class="buzzer-bar"><i style="width:100%"></i></div></div></div><div class="buzzer-g"></div>`;
     ctx.body.appendChild(ctx.talk);
-    const q=s=>ctx.body.querySelector(s),ps=q('.buzzer-ps'),g=q('.buzzer-g'),tg=q('.buzzer-tg b'),tm=q('.buzzer-tm small'),bar=q('.buzzer-bar i');
+    const q=s=>ctx.body.querySelector(s),ps=q('.buzzer-ps'),g=q('.buzzer-g'),tg=q('.buzzer-tg b'),tm=q('.buzzer-tm small'),bar=q('.buzzer-bar i'),tmBox=q('.buzzer-tm');
+    const race=()=>ctx.turn(me.out?null:'me',me.out?'이번 문제는 더 못 누릅니다':'모두 동시에 · 먼저 맞히면 1점');
     let ok=null;
     const drawPs=()=>{ps.innerHTML=S.P.map(p=>{const i=info(p.id);return`<div class="buzzer-p${p.me?' buzzer-me':''}${p.out?' buzzer-out':''}${ok===p.id?' buzzer-ok':''}">${mono(i,1)}<b>${esc(i.name)}</b><span><em>${p.score}</em>점${p.out?' · ✕':''}</span></div>`}).join('')};
     let sel=[];
@@ -122,16 +124,16 @@ LS.register({
     let left=BZ_LIMIT;
     const tmDraw=()=>{tm.textContent=(sel.length?`고른 칸 합 ${bzSum(S.cur.b,sel)}`:me.out?'이번 문제는 끝':'붙은 칸 2~3개 → 버저')+` · ${Math.ceil(left/1000)}초`};
     drawPs();
-    ctx.card({kick:'CLIFF 05',big:'숫자 조합 버저',sm:`${BZ_ROUNDS}문제 · 맞히면 +1, 틀리면 −${BZ_PEN}`});
+    ctx.card({kick:'CLIFF 04',big:'숫자 조합 버저',sm:`${BZ_ROUNDS}문제 · 맞히면 +1, 틀리면 −${BZ_PEN}`});
     await ctx.wait(1900);
     while(S.round<BZ_ROUNDS){
       const k=S.round+1,cur=bzStart(S);ok=null;sel=[];
       const plan={};for(const p of S.P)plan[p.id]=bzPlan(S,p.me?{...p,type:'calc'}:p);
       ctx.pill(`${k}/${BZ_ROUNDS}문제`);tg.textContent=cur.t;drawG();drawPs();
       ctx.say(null,`${k}번째 문제. 목표는 ${cur.t}입니다.`);
-      let t=0,myBuzz=null;left=BZ_LIMIT;bar.style.width='100%';tmDraw();
+      let t=0,myBuzz=null,fl=false;left=BZ_LIMIT;bar.style.width='100%';tmDraw();race();
       if(!ctx.auto){
-        ctx.hint('붙은 칸 2~3개를 골라 버저를 누르십시오.');
+        ctx.hint('붙은 칸을 골라 버저를 누르십시오. 2~3칸을 이어 고릅니다.');
         ctx.bar.innerHTML='<button class="btn ghost">지우기</button><button class="btn">버저!</button>';
         const[clr,bz]=ctx.bar.children;
         const sync=()=>{bz.disabled=me.out||!!ok||sel.length<2;clr.disabled=!sel.length||me.out||!!ok};
@@ -147,7 +149,7 @@ LS.register({
       }
       while(!ok&&t<BZ_LIMIT&&S.P.some(p=>!p.out)){
         await ctx.wait(TICK);t+=TICK;
-        left=Math.max(0,BZ_LIMIT-t);bar.style.width=(100*left/BZ_LIMIT)+'%';tmDraw();
+        left=Math.max(0,BZ_LIMIT-t);bar.style.width=(100*left/BZ_LIMIT)+'%';tmDraw();tmBox.classList.toggle('buzzer-hot',left<=5000); // 마지막 5초는 빨강
         const due=[];
         if(myBuzz)due.push([me,myBuzz,-1]);
         for(const p of S.P)if((!p.me||ctx.auto)&&!p.out&&plan[p.id].t<=t)due.push([p,plan[p.id].cells,plan[p.id].t]);
@@ -156,20 +158,30 @@ LS.register({
           if(ok||p.out)continue;
           const good=bzBuzz(S,p.id,cells),nm=p.me?'당신':info(p.id).name;
           if(p.me)myBuzz=null;else plan[p.id].t=Infinity;
+          ctx.turn(p.id,`${nm}의 버저!`);
+          // 화면 가운데 큰 알림은 한 문제에 한 번: 맞힌 순간, 또는 내가 틀린 순간
+          if(!fl&&(good||p.me)){fl=true;ctx.flash(good?(p.me?'정답!':`${nm} 정답`):'오답',good&&p.me?'good':'bad',good?(p.me?'1점을 얻습니다':''):`${BZ_PEN}점 감점`)}
           if(good){ok=p.id;sel=[];drawG();mark(cells,'buzzer-win');ctx.say(null,`${jo(nm,'이','가')} 맞혔습니다! ${cells.map(i=>cur.b[i]).join(' + ')} = ${cur.t}`);if(!p.me&&ctx.R()<.5)ctx.say(p.id,HIT[p.type]||'맞혔다.')}
-          else{if(p.me)sel=[];drawG();mark(cells,'buzzer-bad');ctx.say(null,`${nm}의 버저! ${cells.map(i=>cur.b[i]).join(' + ')} = ${bzSum(cur.b,cells)} ≠ ${cur.t}. 틀렸습니다, −${BZ_PEN}.`);if(!p.me&&ctx.R()<.4)ctx.say(p.id,BAD[p.type]||'…')}
+          else{if(p.me)sel=[];drawG();mark(cells,'buzzer-bad');ctx.say(null,`${jo(nm,'이','가')} 틀렸습니다. ${cells.map(i=>cur.b[i]).join(' + ')} = ${bzSum(cur.b,cells)}, ${BZ_PEN}점 감점.`);if(!p.me&&ctx.R()<.4)ctx.say(p.id,BAD[p.type]||'…');race()}
           drawPs();
           if(!ctx.auto){const[clr,bz]=ctx.bar.children;if(bz){bz.disabled=me.out||!!ok||sel.length<2;clr.disabled=true}if(p.me&&!good)ctx.hint('틀려서 이번 문제는 더 못 누릅니다.')}
         }
       }
-      g.onclick=null;ctx.bar.innerHTML='';ctx.hint('');tm.textContent=`${k}번 문제 끝`;
-      if(!ok){const s0=cur.sol[0];drawG();mark(s0,'buzzer-win');ctx.say(null,`${t>=BZ_LIMIT?'시간이 끝났습니다':'모두 틀렸습니다'}. 답 하나: ${s0.map(i=>cur.b[i]).join(' + ')} = ${cur.t}`)}
+      g.onclick=null;ctx.bar.innerHTML='';ctx.hint('');tm.textContent=`${k}번 문제 끝`;tmBox.classList.remove('buzzer-hot');
+      if(!ok){const s0=cur.sol[0];drawG();mark(s0,'buzzer-win');ctx.turn(null,'아무도 못 맞혔습니다');ctx.say(null,`${t>=BZ_LIMIT?'시간이 끝났습니다':'모두 틀렸습니다'}. 한 가지 답은 ${s0.map(i=>cur.b[i]).join(' + ')} = ${cur.t}입니다.`)}
       bzEnd(S);
       if(ctx.auto)await ctx.wait(400);
-      else await ctx.input(res=>{ctx.bar.innerHTML=`<button class="btn">${S.round<BZ_ROUNDS?'다음 문제':'결과 보기'}</button>`;ctx.bar.firstChild.onclick=()=>res()});
+      else if(S.round<BZ_ROUNDS)await ctx.input(res=>{ctx.bar.innerHTML='<button class="btn">다음 문제</button>';ctx.bar.firstChild.onclick=()=>res()});
       ctx.bar.innerHTML='';
     }
     const order=bzRank(S),score={};for(const p of S.P)score[p.id]=p.score;
+    const pos=order.indexOf(me.id)+1;
+    await ctx.wait(1900); // 마지막 문제 알림(1.5초)과 대사를 읽은 뒤 최종 결과
+    ctx.turn(null,`${info(order[0]).name} 1위`);
+    ctx.flash(S.P.length>2?`최종 ${pos}위`:pos===1?'최종 승리':'최종 패배',pos===1?'good':'bad',`내 점수 ${me.score}점`);
+    await ctx.wait(1600);
+    if(!ctx.auto)await ctx.input(res=>{ctx.bar.innerHTML='<button class="btn">결과 보기</button>';ctx.bar.firstChild.onclick=()=>res()});
+    ctx.bar.innerHTML='';
     ctx.done({order,score,unit:'점',mine:[['점수',me.score],['맞힘',me.right],['틀림',me.wrong]]});
   }
 });

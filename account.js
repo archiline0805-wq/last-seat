@@ -33,7 +33,9 @@ if(!/github\.io$/.test(location.hostname)&&!/[?&]fb\b/.test(location.search))ret
 const FB={apiKey:'AIzaSyDmCfjMQlzAbezrb6C77NvJK617oOwbCb4',authDomain:'last-seat-dd243.firebaseapp.com',projectId:'last-seat-dd243',storageBucket:'last-seat-dd243.firebasestorage.app',messagingSenderId:'122487906860',appId:'1:122487906860:web:6b672eafc0944da624a789'};
 // 아이디는 메일 모양으로 바꿔 Firebase 비밀번호 로그인에 쓴다. 비밀번호는 Firebase가 보관하고 이 게임엔 남지 않는다
 const ID_RE=/^[a-z0-9]{4,12}$/,idMail=id=>id+'@last-seat-dd243.firebaseapp.com';
-let fa=null,db=null,uid='',me='',sent='',mode='in';
+// 관리자 계정(bless2002)의 회원 번호: 관리 단추를 보일지만 정한다. 진짜 권한은 firestore.rules의 isAdmin()
+const ADMIN='bg8cEZWGK4QqH8Ig6ckZ5x6ua9o1';
+let fa=null,db=null,uid='',me='',sent='',mode='in',banned=false;
 const get=k=>{try{return localStorage.getItem(k)}catch(e){return null}},put=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
 const local=()=>Object.fromEntries(ACC_KEYS.map(k=>[k,get(k)]));
 const accErr=e=>{const c=e&&e.code||'';return /already-in-use/.test(c)?'이미 있는 아이디예요. 다른 아이디를 쓰거나 로그인해 주세요'
@@ -50,20 +52,24 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .acf input:focus{outline:2px solid var(--gold);outline-offset:1px}
 .acf small{display:block;margin-top:8px;font-size:12px;line-height:1.5;color:var(--mu)}.acf .err{color:var(--red)}
 .box .acx .btn{margin-top:0}</style>`);
-$('#lobby .hero').insertAdjacentHTML('afterend','<div class="acct"><span id="acTx" role="status"></span><button class="btn ghost" id="acBtn" type="button">로그인 · 가입</button></div>');
-function ui(msg){$('#acTx').textContent=msg||(uid?`${CAST[0].name!=='나'?CAST[0].name+'님':'아이디 '+me} · 기록이 계정에 저장돼요`:'손님 · 기록이 이 기기에만 저장돼요');$('#acBtn').textContent=uid?'내 계정':'로그인 · 가입'}
+$('#lobby .hero').insertAdjacentHTML('afterend','<div class="acct"><span id="acTx" role="status"></span><button class="btn ghost" id="acAdm" type="button" hidden>관리</button><button class="btn ghost" id="acBtn" type="button">로그인 · 가입</button></div>');
+function ui(msg){$('#acTx').textContent=msg||(uid?`${CAST[0].name!=='나'?CAST[0].name+'님':'아이디 '+me} · 기록이 계정에 저장돼요`:'손님 · 기록이 이 기기에만 저장돼요');$('#acBtn').textContent=uid?'내 계정':'로그인 · 가입';$('#acAdm').hidden=!(uid&&uid===ADMIN)}
 
 // 바뀐 기록만 계정에 쓴다(15초마다·화면을 떠날 때). 같은 글이면 안 쓴다 → 무료 한도 아낌
 function push(){
   const d=JSON.stringify(local());
   if(!uid||d===sent||d.length>20000)return Promise.resolve();// shortcut: 2만 자 넘으면 안 올림, 기록 종류가 늘면 나눠 저장
-  sent=d;return db.doc('saves/'+uid).set({d,t:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{sent=''});
+  // id: 관리자 회원 목록에 보일 로그인 아이디(규칙이 진짜 로그인 아이디와 같은지 검사)
+  sent=d;return db.doc('saves/'+uid).set({d,...(ID_RE.test(me)?{id:me}:{}),t:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{sent=''});
 }
 // 로그인되면 계정 기록을 먼저 읽어 합친 뒤에만 올린다. 못 읽으면 덮어쓰지 않게 연결하지 않는다
 async function useAcc(u){
   uid='';sent='';
-  if(!u||u.isAnonymous){me='';return ui()}
+  if(!u||u.isAnonymous){me='';const m=banned?'이용이 정지된 계정이에요 · 손님으로는 할 수 있어요':'';banned=false;return ui(m)}
   me=(u.email||'').split('@')[0];ui('계정 기록을 불러오는 중…');
+  // 관리자가 정지한 계정은 기록을 합치거나 올리지 않고 로그아웃한다(못 읽으면 정지 아님으로 본다 — 온라인 방은 규칙이 따로 막음)
+  const bn=await db.doc('bans/'+u.uid).get().catch(()=>null);
+  if(bn&&bn.exists){banned=true;me='';try{await fa.signOut()}catch(x){}return}
   try{
     const s=await db.doc('saves/'+u.uid).get(),r=s.exists&&typeof s.data().d==='string'?JSON.parse(s.data().d):{};
     const m=accMerge(local(),r&&typeof r==='object'?r:{},PLAN.map(x=>x.id));for(const k of ACC_KEYS)put(k,m[k]);accName();
@@ -89,7 +95,8 @@ ${up?'<small>비밀번호는 잊으면 찾을 수 없어요. 구글 Firebase가 
   $('#box input').focus();
 }
 document.addEventListener('click',async e=>{
-  const t=e.target.closest('#acBtn,[data-ac]');if(!t)return;const a=t.dataset.ac;
+  const t=e.target.closest('#acBtn,#acAdm,[data-ac]');if(!t)return;const a=t.dataset.ac;
+  if(t.id==='acAdm'){if(uid!==ADMIN)return;if(!window.lsAdmin){t.disabled=true;try{await new Promise((ok,no)=>{const x=document.createElement('script');x.src='admin.js?v=20261206a';x.onload=ok;x.onerror=no;document.head.appendChild(x)})}catch(x){}t.disabled=false}if(window.lsAdmin)window.lsAdmin();return}
   if(t.id==='acBtn'){if(fa)open(uid?'me':'in');return}
   if(a==='in'||a==='up'||a==='del')return open(a);
   t.disabled=true;

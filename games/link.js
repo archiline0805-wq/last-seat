@@ -85,19 +85,21 @@ LS.register({
     {art:`<div class="tlw"><div class="tl"><span>3:00</span>·<span>힌트 1번</span></div><div class="tlb">시간 안에 모두 이으면 재도전 성공</div></div>`,
      line:'그럼, 게임을 시작하겠습니다.',memo:'힌트는 한 쌍의 길을 그려 줍니다.'},
   ]},
-  css:`
+  css:`/* 12-06 UI 최적화: 11px 미만 글씨를 11px로 */
 .link-demo{width:min(210px,58vw)}.link-demo svg{display:block;width:100%;border:1px solid var(--line);border-radius:10px;background:#101015}
 .link-bd{position:relative;width:min(100%,calc(100svh - 236px));aspect-ratio:1;margin:4px auto 0;border:1px solid var(--line);border-radius:12px;background:#101015;touch-action:none;overflow:hidden}
 .link-bd svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .link-cells{position:absolute;inset:0;display:grid}
 .link-cells button{border:0;background:transparent;padding:0;min-width:0;touch-action:none}
 .link-bd.link-ok{border-color:var(--grn);box-shadow:0 0 0 2px rgba(91,191,138,.3),0 0 24px rgba(91,191,138,.25)}
+.link-bd.link-hot{animation:link-hot 1s infinite}
+@keyframes link-hot{50%{border-color:var(--red);box-shadow:0 0 0 2px var(--red),0 0 18px rgba(224,87,77,.45)}}
 .link-msg{font-size:13px;line-height:1.45;color:var(--gold2);text-align:center;min-height:38px;margin-top:8px;display:flex;align-items:center;justify-content:center;gap:6px}
-.link-msg b{flex:none;font-size:10px;font-weight:900;color:#1a140a;background:var(--gold);border-radius:4px;padding:0 5px;line-height:17px}`,
+.link-msg b{flex:none;font-size:11px;font-weight:900;color:#1a140a;background:var(--gold);border-radius:4px;padding:0 5px;line-height:17px}`,
   async play(ctx){
     const n=lkSize(ctx.R),P=lkGen(ctx.R,n),K=P.pairs.length;
     const endOf=new Array(n*n).fill(-1);P.pairs.forEach((ab,k)=>ab.forEach(c=>endOf[c]=k));
-    let paths=P.pairs.map(()=>[]),act=-1,drag=false,fin=false,hintUsed=false,win=null;
+    let paths=P.pairs.map(()=>[]),act=-1,drag=false,fin=false,hintUsed=false,win=null,hot=false;
     ctx.body.innerHTML=`<div class="link-bd"><div class="link-cells" style="grid-template-columns:repeat(${n},1fr)">${Array.from({length:n*n},(x,c)=>`<button data-c="${c}" aria-label="${Math.floor(c/n)+1}행 ${c%n+1}열"></button>`).join('')}</div><div class="link-svg"></div></div><div class="link-msg"></div>`;
     const bd=ctx.body.querySelector('.link-bd'),sv=bd.querySelector('.link-svg'),msg=ctx.body.querySelector('.link-msg');
     const say=t=>{msg.innerHTML=`<b>딜러</b><span>${esc(t)}</span>`};
@@ -153,13 +155,14 @@ LS.register({
     bHint.onclick=()=>{hint();bHint.disabled=true};
     const solved=await ctx.input(res=>{
       win=res;
-      (async()=>{while(!fin){ctx.pill(mmss(left()));if(!left()){res(false);return}await ctx.wait(250)}})();
+      (async()=>{while(!fin){ctx.pill(mmss(left()));if(left()<=10&&!hot){hot=true;bd.classList.add('link-hot');say('10초 남았습니다.')}if(!left()){res(false);return}await ctx.wait(250)}})(); // 마지막 10초는 판이 빨갛게 깜빡임
       if(ctx.auto)(async()=>{ // 자동 시험: 정답 길을 한 칸씩 따라 긋는다
         paths=paths.map(()=>[]);
         for(let k=0;k<K;k++){act=k;paths[k]=[P.sol[k][0]];draw();for(const c of P.sol[k].slice(1)){await ctx.wait(220);step(c);check()}}
       })();
     });
     fin=true;const s=left(),got=solved?K:linked();ctx.bar.innerHTML='';act=-1;
+    bd.classList.remove('link-hot');ctx.flash(solved?'성공':'실패',solved?'good':'bad',solved?`${mmss(s)} 남기고 풀었습니다`:'시간이 다 됐습니다');
     if(solved){bd.classList.add('link-ok');draw();say(`완성입니다. ${mmss(s)} 남기고 풀었습니다.`);await ctx.wait(1500)}
     else{paths=P.sol.map(p=>p.slice());draw();say('시간이 다 됐습니다. 정답은 이렇습니다.');
       if(ctx.auto)await ctx.wait(800);else await ctx.input(res=>{ctx.bar.innerHTML='<button class="btn">결과 보기</button>';ctx.bar.firstChild.onclick=()=>res()});}

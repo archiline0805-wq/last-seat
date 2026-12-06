@@ -1,0 +1,182 @@
+// 관리자 화면: 회원 목록·이용 정지·계정 기록 지우기, 온라인 방 보기·닫기.
+// account.js가 관리자 계정으로 로그인했을 때만 불러온다. 진짜 권한은 firestore.rules의 isAdmin()이 막고, 이 화면은 보여 주고 누르게만 한다.
+// 회원이 쓴 글(닉네임 등)은 남이 넣은 값이라 화면엔 늘 esc()로만 넣는다.
+(()=>{
+// CORE START — 화면과 상관없는 계산(sim/admin.test.js가 이 구간만 읽는다)
+const ADM_STALE=10*60000,ADM_WHY=60,ADM_MAX=500;
+const admJ=s=>{try{const o=JSON.parse(s);return o&&typeof o==='object'&&!Array.isArray(o)?o:{}}catch(e){return{}}};
+const admN=v=>{const n=+v;return Number.isFinite(n)&&n>=0?Math.floor(n):0};
+// 저장 문서 saves/{uid} → 회원 한 줄. d는 그 회원 기기의 기록 묶음(글자), id는 규칙이 로그인 아이디와 같은지 검사한 값
+function admRow(uid,x,ms){
+  x=x&&typeof x==='object'?x:{};
+  const D=admJ(x.d),r=admJ(D.lastseat_rec),s=admJ(D.lastseat_surv_rec);
+  const nick=typeof D.lastseat_nick==='string'&&/^[가-힣A-Za-z0-9]{1,6}$/.test(D.lastseat_nick)?D.lastseat_nick:'';
+  return{uid:String(uid),id:typeof x.id==='string'&&/^[a-z0-9]{4,12}$/.test(x.id)?x.id:'',nick,t:Number.isFinite(ms)?ms:0,
+    plays:admN(r.plays),wins:admN(r.wins),best:admN(r.best),sp:admN(s.p),sw:admN(s.w),sb:admN(s.b),
+    games:Object.keys(admJ(D.lastseat_games)).length,size:typeof x.d==='string'?x.d.length:0};
+}
+// 위 숫자 칸: 회원 수·오늘·7일 안에 저장한 사람·정지
+function admSummary(rows,bans,now){
+  const day=new Date(now);day.setHours(0,0,0,0);
+  return{all:rows.length,today:rows.filter(r=>r.t>=day.getTime()).length,week:rows.filter(r=>r.t>=now-7*864e5).length,ban:rows.filter(r=>bans[r.uid]).length};
+}
+// 찾기: 닉네임·아이디 일부(대소문자 무시). '정지'라고 치면 정지된 회원만
+function admFilter(rows,q,bans){
+  q=String(q||'').trim().toLowerCase();if(!q)return rows;
+  if(q==='정지')return rows.filter(r=>bans[r.uid]);
+  return rows.filter(r=>r.nick.toLowerCase().includes(q)||r.id.includes(q));
+}
+// 정지 사유: 앞뒤 공백 빼고 60자까지, 비면 '사유 없음'
+const admWhy=s=>String(s||'').replace(/[\u0000-\u001f]/g,' ').trim().slice(0,ADM_WHY)||'사유 없음';
+// 오래된 방: 마지막 신호(hb)가 10분 넘게 없거나 시각이 이상한 방
+const admStale=(hb,now)=>!Number.isFinite(hb)||now-hb>ADM_STALE;
+const EXPORT={ADM_STALE,ADM_WHY,ADM_MAX,admRow,admSummary,admFilter,admWhy,admStale};
+// CORE END
+if(typeof window==='undefined'||window.lsAdmin)return;
+
+const db=()=>firebase.firestore(),SV=()=>firebase.firestore.FieldValue.serverTimestamp();
+const msOf=t=>t&&t.toMillis?t.toMillis():NaN;
+const ago=ms=>{if(!ms)return'기록 없음';const m=Math.round((Date.now()-ms)/60000);return m<1?'방금':m<60?m+'분 전':m<1440?Math.round(m/60)+'시간 전':Math.round(m/1440)+'일 전'};
+const when=ms=>ms?new Date(ms).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
+const errMsg=e=>/permission/.test(e&&e.code||'')?'권한이 없어요. 관리자 아이디로 로그인했는지 확인해 주세요':/network|unavailable/.test(e&&e.code||'')?'인터넷 연결을 확인해 주세요':'지금은 안 돼요. 조금 뒤 다시 해 주세요';
+const S={tab:'mem',rows:[],bans:{},q:'',rooms:[],sel:null,busy:false,msg:'',more:false};
+
+document.head.insertAdjacentHTML('beforeend',`<style>
+.adm{position:fixed;inset:0;z-index:60;background:var(--bg);overflow:auto;-webkit-overflow-scrolling:touch;-webkit-user-select:text;user-select:text}
+.adm-in{max-width:560px;margin:0 auto;padding:14px 14px calc(24px + env(safe-area-inset-bottom))}
+.adm-hd{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.adm-hd h2{margin:0;font-size:20px;color:var(--gold2)}.adm-hd .btn{flex:none;width:auto;margin:0;padding:9px 14px;font-size:14px}
+.adm-tabs{display:flex;gap:6px;margin-top:12px}
+.adm-tabs button{flex:1;min-height:42px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--mu);font:inherit;font-size:14px;font-weight:700}
+.adm-tabs button[aria-pressed=true]{color:#16130c;background:var(--gold);border-color:var(--gold)}
+.adm-sum{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}
+.adm-sum div{padding:8px 4px;border:1px solid var(--line);border-radius:10px;text-align:center;font-size:12px;color:var(--mu)}
+.adm-sum b{display:block;font-size:19px;color:var(--tx)}
+.adm-tool{display:flex;gap:6px;margin-top:10px}
+.adm-tool input{flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#0b0b0f;color:var(--tx);font-size:16px}
+.adm-tool .btn,.adm-act .btn{flex:none;width:auto;margin:0;padding:10px 12px;font-size:13px}
+.adm-msg{min-height:18px;margin-top:8px;font-size:13px;color:var(--gold2)}
+.adm-list{display:grid;gap:6px;margin-top:6px}
+.adm-r{display:block;width:100%;min-height:52px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--tx);font:inherit;text-align:left}
+.adm-r .adm-n{display:flex;gap:6px;align-items:center;font-size:15px;font-weight:800;min-width:0}
+.adm-r .adm-n span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adm-r small{display:block;margin-top:3px;font-size:12px;color:var(--mu);overflow-wrap:anywhere}
+.adm-ban{flex:none;padding:1px 6px;border-radius:6px;background:var(--crim);color:#fff;font-size:11px;font-weight:800}
+.adm-card{margin-top:12px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.adm-card h3{margin:0 0 6px;font-size:18px;overflow-wrap:anywhere}
+.adm-kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px}.adm-kv dt{color:var(--mu)}.adm-kv dd{margin:0;overflow-wrap:anywhere}
+.adm-act{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.adm-act .adm-red{background:var(--crim);border-color:var(--crim);color:#fff}
+.adm-card label{display:block;margin-top:10px;font-size:13px;color:var(--mu)}
+.adm-card input{display:block;width:100%;margin-top:4px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#0b0b0f;color:var(--tx);font-size:16px}
+.adm-note{margin-top:10px;font-size:12px;line-height:1.5;color:var(--mu)}
+</style>`);
+
+function shell(){
+  let el=document.getElementById('adm');if(el)return el;
+  el=document.createElement('div');el.id='adm';el.className='adm';el.hidden=true;el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','관리자');
+  el.innerHTML=`<div class="adm-in"><div class="adm-hd"><h2>관리자</h2><button class="btn ghost" type="button" data-adm="close">닫기</button></div>
+<div class="adm-tabs" role="group" aria-label="보기"><button type="button" data-adm-tab="mem">회원</button><button type="button" data-adm-tab="room">온라인 방</button></div>
+<div class="adm-msg" role="status" aria-live="polite"></div><div class="adm-body"></div></div>`;
+  document.body.appendChild(el);
+  el.addEventListener('click',onClick);el.addEventListener('input',e=>{if(e.target.matches('.adm-q')){S.q=e.target.value;list()}});
+  el.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+  return el;
+}
+const $m=s=>document.querySelector('#adm '+s);
+const say=m=>{S.msg=m||'';const x=$m('.adm-msg');if(x)x.textContent=S.msg};
+
+async function loadMem(){
+  say('회원 목록을 불러오는 중…');
+  try{
+    const [q,b]=await Promise.all([db().collection('saves').orderBy('t','desc').limit(ADM_MAX).get(),db().collection('bans').limit(ADM_MAX).get()]);
+    S.rows=q.docs.map(x=>{const d=x.data({serverTimestamps:'estimate'});return admRow(x.id,d,msOf(d.t))});
+    S.bans={};b.forEach(x=>{const d=x.data();S.bans[x.id]={why:typeof d.why==='string'?d.why:'',t:msOf(d.t)}});
+    S.more=q.size>=ADM_MAX;say('');
+  }catch(e){say(errMsg(e))}
+}
+async function loadRooms(){
+  say('방 목록을 불러오는 중…');
+  try{
+    const q=await db().collection('rooms').limit(100).get();
+    S.rooms=await Promise.all(q.docs.map(async x=>{
+      const d=x.data({serverTimestamps:'estimate'}),host=typeof d.host==='string'?d.host:'';
+      let hn='';try{const p=host?await x.ref.collection('p').doc(host).get():null;hn=p&&p.exists&&typeof p.data().nm==='string'?p.data().nm:''}catch(e){}
+      return{code:x.id,st:d.st,n:admN(d.n),pub:!!d.pub,hb:msOf(d.hb),ts:msOf(d.ts),hn};
+    }));
+    S.rooms.sort((a,b)=>(b.hb||0)-(a.hb||0));say('');
+  }catch(e){say(errMsg(e))}
+}
+
+function draw(){
+  document.querySelectorAll('#adm [data-adm-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.admTab===S.tab)));
+  const B=$m('.adm-body');
+  if(S.tab==='room')return rooms(B);
+  if(S.sel)return member(B);
+  const m=admSummary(S.rows,S.bans,Date.now());
+  B.innerHTML=`<div class="adm-sum"><div><b>${m.all}</b>회원</div><div><b>${m.today}</b>오늘</div><div><b>${m.week}</b>7일 안</div><div><b>${m.ban}</b>정지</div></div>
+<div class="adm-tool"><input class="adm-q" type="search" enterkeyhint="search" placeholder="닉네임·아이디 찾기" aria-label="회원 찾기" value="${esc(S.q)}"><button class="btn ghost" type="button" data-adm="reload">새로 고침</button></div>
+<div class="adm-list"></div>
+<p class="adm-note">'정지'라고 찾으면 정지된 회원만 보여요. '오늘·7일 안'은 기록이 계정에 저장된 때 기준이에요. 아이디는 이번 업데이트 뒤 한 번 이상 접속한 회원만 보여요.${S.more?` 최근 ${ADM_MAX}명까지만 보여요.`:''}</p>`;
+  list();
+}
+function list(){
+  const L=$m('.adm-list');if(!L)return;
+  const rows=admFilter(S.rows,S.q,S.bans);
+  L.innerHTML=rows.length?rows.map(r=>`<button class="adm-r" type="button" data-adm="sel" data-u="${esc(r.uid)}"><div class="adm-n"><span>${esc(r.nick||'(닉네임 없음)')}</span>${S.bans[r.uid]?'<em class="adm-ban">정지</em>':''}</div>
+<small>${r.id?'아이디 '+esc(r.id)+' · ':''}${esc(ago(r.t))} · ${r.plays}판 ${r.wins}승 · 서바이벌 ${r.sp}판 ${r.sw}승</small></button>`).join('')
+    :`<p class="mu">${S.rows.length?'찾는 회원이 없어요':'아직 회원이 없어요'}</p>`;
+}
+function member(B){
+  const r=S.rows.find(x=>x.uid===S.sel);if(!r){S.sel=null;return draw()}
+  const ban=S.bans[r.uid],self=r.uid===firebase.auth().currentUser?.uid;
+  B.innerHTML=`<div class="adm-card"><h3>${esc(r.nick||'(닉네임 없음)')} ${ban?'<em class="adm-ban">정지</em>':''}</h3>
+<dl class="adm-kv"><dt>아이디</dt><dd>${esc(r.id||'아직 모름')}</dd><dt>회원 번호</dt><dd>${esc(r.uid.slice(0,8))}…</dd><dt>마지막 저장</dt><dd>${esc(when(r.t))} (${esc(ago(r.t))})</dd>
+<dt>전체 기록</dt><dd>${r.plays}판 · ${r.wins}승 · 최고 ${r.best?r.best+'위':'—'}</dd><dt>서바이벌</dt><dd>${r.sp}판 · ${r.sw}승 · 최고 ${r.sb?r.sb+'위':'—'}</dd><dt>해 본 게임</dt><dd>${r.games}종</dd>
+${ban?`<dt>정지 사유</dt><dd>${esc(ban.why)} · ${esc(when(ban.t))}</dd>`:''}</dl>
+${self?'<p class="adm-note">관리자 본인 계정이에요. 정지·지우기는 막아 두었어요.</p>':ban
+  ?`<div class="adm-act"><button class="btn" type="button" data-adm="unban">정지 풀기</button></div>`
+  :`<label>정지 사유(${ADM_WHY}자까지)<input class="adm-why" maxlength="${ADM_WHY}" autocomplete="off" placeholder="예: 욕설 닉네임"></label><div class="adm-act"><button class="btn adm-red" type="button" data-adm="ban">이용 정지</button></div>`}
+${self?'':`<div class="adm-act"><button class="btn ghost" type="button" data-adm="wipe">계정 기록 지우기</button></div>`}
+<p class="adm-note">정지하면 이 계정으로 로그인해도 계정에 연결되지 않고, 온라인 방을 만들거나 들어갈 수 없어요. 기록 지우기는 계정에 저장된 기록만 지워요(그 사람 기기에 남은 기록은 정지하지 않으면 다음 접속 때 다시 올라와요). 아이디까지 완전히 지우는 건 Firebase 콘솔에서 해야 해요.</p></div>
+<div class="adm-act"><button class="btn ghost" type="button" data-adm="back">← 회원 목록</button></div>`;
+}
+function rooms(B){
+  const now=Date.now(),old=S.rooms.filter(r=>admStale(r.hb,now)).length,ST={wait:'대기',play:'게임 중',end:'끝남'};
+  B.innerHTML=`<div class="adm-tool"><button class="btn ghost" type="button" data-adm="reload">새로 고침</button>${old?`<button class="btn" type="button" data-adm="sweep">오래된 방 ${old}개 정리</button>`:''}</div>
+<div class="adm-list">${S.rooms.length?S.rooms.map(r=>`<div class="adm-r"><div class="adm-n"><span>${esc(r.code)} · ${esc(ST[r.st]||'?')} · ${r.n}명${r.pub?'':' · 비공개'}</span></div>
+<small>방장 ${esc(r.hn||'?')} · 마지막 신호 ${esc(ago(r.hb))}${admStale(r.hb,now)?' (오래됨)':''}</small><div class="adm-act"><button class="btn ghost" type="button" data-adm="kill" data-c="${esc(r.code)}">방 닫기</button></div></div>`).join(''):'<p class="mu">열린 방이 없어요</p>'}</div>
+<p class="adm-note">방 닫기는 방과 참가자 기록을 지워요. 방에 있던 사람에겐 '방장이 나갔어요'가 떠요. 오래된 방은 10분 넘게 방장 신호가 없는 방이에요.</p>`;
+}
+
+// 지우기·정지처럼 되돌리기 어려운 단추는 두 번 눌러야 한다(3초 안)
+function twice(b){if(b.dataset.arm)return true;const t=b.textContent;b.dataset.arm=1;b.textContent='한 번 더 누르면 실행';setTimeout(()=>{if(b.isConnected){delete b.dataset.arm;b.textContent=t}},3000);return false}
+async function closeRoom(code){
+  const r=db().collection('rooms').doc(code),[p,k]=await Promise.all([r.collection('p').get(),r.collection('k').get()]),b=db().batch();
+  p.forEach(x=>b.delete(x.ref));k.forEach(x=>b.delete(x.ref));b.delete(r);await b.commit();
+}
+async function onClick(e){
+  const t=e.target.closest('[data-adm],[data-adm-tab]');if(!t||S.busy)return;
+  if(t.dataset.admTab){S.tab=t.dataset.admTab;S.sel=null;if(S.tab==='room')await loadRooms();return draw()}
+  const a=t.dataset.adm;
+  if(a==='close')return close();
+  if(a==='back'){S.sel=null;return draw()}
+  if(a==='sel'){S.sel=t.dataset.u;return draw()}
+  if(a==='reload'){await(S.tab==='room'?loadRooms():loadMem());return draw()}
+  if(['ban','unban','wipe','kill','sweep'].includes(a)&&!twice(t))return;
+  S.busy=true;t.disabled=true;
+  try{
+    if(a==='ban'){await db().doc('bans/'+S.sel).set({t:SV(),why:admWhy(($m('.adm-why')||{}).value)});S.bans[S.sel]={why:admWhy(($m('.adm-why')||{}).value),t:Date.now()};say('이용을 정지했어요')}
+    else if(a==='unban'){await db().doc('bans/'+S.sel).delete();delete S.bans[S.sel];say('정지를 풀었어요')}
+    else if(a==='wipe'){await db().doc('saves/'+S.sel).delete();S.rows=S.rows.filter(x=>x.uid!==S.sel);S.sel=null;say('계정 기록을 지웠어요')}
+    else if(a==='kill'){await closeRoom(t.dataset.c);await loadRooms();say('방을 닫았어요')}
+    else if(a==='sweep'){const now=Date.now(),old=S.rooms.filter(r=>admStale(r.hb,now));for(const r of old)await closeRoom(r.code);await loadRooms();say(`오래된 방 ${old.length}개를 정리했어요`)}
+  }catch(x){say(errMsg(x))}
+  S.busy=false;draw();
+}
+function close(){const el=document.getElementById('adm');if(el)el.hidden=true;document.body.style.overflow=''}
+window.lsAdmin=async()=>{
+  const el=shell();el.hidden=false;document.body.style.overflow='hidden';S.tab='mem';S.sel=null;draw();
+  $m('[data-adm=close]').focus();await loadMem();draw();
+};
+})();

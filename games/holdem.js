@@ -152,8 +152,8 @@ LS.register({
 <li>끝까지 남은 사람끼리 카드를 열어, 7장 중 <b>가장 좋은 5장</b>의 족보가 높은 사람이 가운데 칩(팟)을 가져가요. 같으면 나눠요.</li>
 <li>족보: 스트레이트 플러시 › 포카드 › 풀하우스 › 플러시 › 스트레이트 › 트리플 › 투페어 › 원페어 › 하이카드.</li>
 <li>칩이 모자라면 가진 만큼만 내고(올인) 낸 만큼의 팟만 겨뤄요. ${HD_HANDS}판 뒤, 또는 한 명만 남으면 끝. <b>칩이 많은 순</b>.</li></ol>`,
-  intro:{kick:'CLIFF 04',slides:[
-    {art:`<div class="tcard"><div class="kick">CLIFF 04</div><div class="tt serif">홀덤 한 판</div><div class="ts">CLIFF MATCH · 2~4인</div><div class="ln2"></div></div>`,line:'벼랑 끝 게임을 소개하겠습니다.'},
+  intro:{kick:'CLIFF 03',slides:[
+    {art:`<div class="tcard"><div class="kick">CLIFF 03</div><div class="tt serif">홀덤 한 판</div><div class="ts">CLIFF MATCH · 2~4인</div><div class="ln2"></div></div>`,line:'벼랑 끝 게임을 소개하겠습니다.'},
     {art:`<div class="holdem-ix"><div class="holdem-bd">${[C(14,1),C(10,0),C(7,1),C(13,3),C(2,2)].map(c=>CARD(c)).join('')}</div><div class="holdem-lb">공용 카드 5장</div><div class="holdem-cs">${CARD(C(14,0))}${CARD(C(13,1))}</div><div class="holdem-lb">내 카드 2장</div></div>`,
      line:'각자 나만 보는 카드 두 장, 그리고 모두가 함께 쓰는 공용 카드 다섯 장입니다.',memo:'일곱 장 가운데 가장 좋은 다섯 장으로 겨룹니다.'},
     {art:`<div class="holdem-rk">${RANKS.map(([a,b],i)=>`<div style="animation-delay:${i*50}ms"><b>${a}</b><span>${b}</span></div>`).join('')}</div>`,
@@ -166,7 +166,7 @@ LS.register({
      line:'끝까지 남은 사람끼리 카드를 열어, 족보가 가장 높은 사람이 팟을 가져갑니다.',memo:`모두 폴드하면 남은 한 사람이 가져갑니다. ${HD_HANDS}판 뒤 칩이 가장 많은 사람이 1위입니다.`},
     {art:`<div class="holdem-fan">${CARD(C(14,0))}${CARD(C(14,1))}</div>`,line:'그럼, 게임을 시작하겠습니다.'},
   ]},
-  css:`
+  css:`/* 12-06 UI 최적화: 11px 미만 글씨를 11px로 */
 .holdem-c{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;flex:none;width:44px;height:62px;border-radius:6px;background:linear-gradient(180deg,#fbf6ea,#e4d9c2);color:#16161b;font-weight:900;line-height:1;box-shadow:0 2px 6px rgba(0,0,0,.55)}
 .holdem-nw{animation:fin .35s backwards}
 .holdem-c b{font-size:20px;letter-spacing:-.04em}
@@ -174,18 +174,20 @@ LS.register({
 .holdem-red{color:#c42c3a}
 .holdem-bk{background:repeating-linear-gradient(45deg,#2e2412 0 4px,#3f3017 4px 8px);border:1px solid rgba(224,193,128,.6)}
 .holdem-sl{background:rgba(255,255,255,.02);border:1px dashed rgba(224,193,128,.28);box-shadow:none}
-.holdem-sm{width:24px;height:34px;border-radius:4px}.holdem-sm b{font-size:12px}.holdem-sm i{font-size:10px;margin-top:1px}
+.holdem-sm{width:24px;height:34px;border-radius:4px}.holdem-sm b{font-size:12px}.holdem-sm i{font-size:11px;margin-top:1px}
 .holdem-cs{display:flex;justify-content:center;gap:3px;min-height:34px}
 .holdem-ops{display:grid;gap:6px;margin:12px 0 8px}
 .holdem-p{border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:6px 3px 4px;text-align:center;background:rgba(255,255,255,.02);position:relative;min-width:0;transition:border-color .2s,opacity .2s}
 .holdem-hd{display:flex;align-items:center;justify-content:center;gap:4px;font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;margin-bottom:3px}
+.holdem-hd span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.holdem-tip{font-size:11.5px;color:var(--mu);text-align:center;margin-top:6px;min-height:1em}
 .holdem-st{font-size:11px;color:var(--mu);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .holdem-st b{color:var(--gold2)}
 .holdem-turn{border-color:var(--gold2);box-shadow:0 0 0 2px rgba(236,210,154,.22)}
 .holdem-fold{opacity:.42}
 .holdem-win{border-color:var(--grn);box-shadow:0 0 0 2px rgba(91,191,138,.25)}
-.holdem-pos{position:absolute;top:-8px;left:4px;font-size:10px;font-weight:900;border-radius:6px;padding:0 5px;line-height:16px;background:var(--gold2);color:#1a140a}
-.holdem-act{position:absolute;top:-8px;right:4px;font-size:10.5px;font-weight:900;border-radius:6px;padding:0 5px;line-height:16px;background:#5d5a53;color:#fff;white-space:nowrap}
+.holdem-pos{position:absolute;top:-8px;left:4px;font-size:11px;font-weight:900;border-radius:6px;padding:0 5px;line-height:16px;background:var(--gold2);color:#1a140a}
+.holdem-act{position:absolute;top:-8px;right:4px;font-size:11px;font-weight:900;border-radius:6px;padding:0 5px;line-height:16px;background:#5d5a53;color:#fff;white-space:nowrap}
 .holdem-act.holdem-up{background:var(--gold);color:#1a140a}.holdem-act.holdem-ok{background:var(--grn);color:#1a140a}
 .holdem-tb{border:1px solid var(--line);border-radius:14px;padding:6px 6px 9px;background:radial-gradient(ellipse at 50% 30%,#22212a,#111116 75%);text-align:center}
 .holdem-pot{font-size:12px;color:var(--mu);margin-bottom:5px}.holdem-pot b{color:var(--gold2);font-size:16px}
@@ -212,13 +214,18 @@ LS.register({
 @media (max-height:740px){.holdem-ops{margin:10px 0 6px}.holdem-me{margin:6px 0;padding:5px 10px}}`,
   async play(ctx){
     const S=hdNew(ctx.R,ctx.players),me=S.P.find(p=>p.me),info=id=>ctx.players.find(p=>p.id===id);
-    const others=S.P.filter(p=>!p.me),NM=id=>id==='me'?'당신':info(id).name;
+    const others=S.P.filter(p=>!p.me),NM=id=>{const n=info(id).name;return id==='me'&&n==='나'?'당신':n};
     ctx.body.innerHTML=`<div class="holdem-ops" style="grid-template-columns:repeat(${others.length},minmax(0,1fr))"></div><div class="holdem-tb"><div class="holdem-pot"></div><div class="holdem-bd"></div></div><div class="holdem-p holdem-me"></div>`;
     ctx.body.appendChild(ctx.talk);
+    const tip=document.createElement('div');tip.className='holdem-tip';ctx.body.appendChild(tip);
     const ops=ctx.body.querySelector('.holdem-ops'),pot=ctx.body.querySelector('.holdem-pot'),bd=ctx.body.querySelector('.holdem-bd'),mb=ctx.body.querySelector('.holdem-me');
     let show=null,wins=[],turn=null,fast=false;
     const seen=new Set(),nw=k=>!seen.has(k)&&!!seen.add(k); // 새로 열린 카드만 움직인다
     const W=ms=>fast?null:ctx.wait(ms);
+    // 말 한 줄은 0.9초 + 글자당 0.04초 읽을 시간, 봇은 0.7~2초 고민(내가 접은 뒤엔 0.7~1초로 빠르게)
+    let read=0;const say=(id,t)=>{ctx.say(id,t);read=900+40*t.length};
+    const think=(span=1300,id)=>{if(fast)return null;const w=Math.max(read,700+Math.floor(ctx.R()*span));read=0;return id?ctx.think(id,w):ctx.wait(w)};
+    const line=(id,t)=>{if(fast)return null;say(id,t);return think(0)};
     const pos=p=>{const i=S.P.indexOf(p);return!p.inh?'':i===S.btn?(i===S.sbI?'D·SB':'D'):i===S.sbI?'SB':i===S.bbI?'BB':''};
     const act=p=>{if(show&&show[p.id]!=null)return`<span class="holdem-act holdem-ok">${hdName(show[p.id])}</span>`;
       if(!p.last)return'';const up=p.last==='레이즈'||p.last==='올인';
@@ -232,16 +239,15 @@ LS.register({
       bd.innerHTML=[0,1,2,3,4].map(i=>S.board[i]!=null?CARD(S.board[i],0,nw('B'+i)):SLOT).join('');
       const ps=pos(me),hn=me.hole.length?hdName(hv(me.hole.concat(S.board))):'–';
       mb.className=cls(me);
-      mb.innerHTML=`${ps?`<span class="holdem-pos">${ps}</span>`:''}${act(me)}<div class="holdem-cs">${me.hole.length?me.hole.map((c,i)=>CARD(c,0,nw('m'+i))).join(''):BACK()+BACK()}</div><div class="holdem-mi"><div class="holdem-hd">${mono(info('me'),1)}<span>나</span></div><div class="holdem-hn">${me.inh?hn:'칩 없음'}</div><div class="holdem-st">칩 <b>${me.chips}</b>${me.put?` · 이번 판 낸 칩 ${me.put}`:''}</div></div>`;
+      mb.innerHTML=`${ps?`<span class="holdem-pos">${ps}</span>`:''}${act(me)}<div class="holdem-cs">${me.hole.length?me.hole.map((c,i)=>CARD(c,0,nw('m'+i))).join(''):BACK()+BACK()}</div><div class="holdem-mi"><div class="holdem-hd">${mono(info('me'),1)}<span>${esc(info('me').name)}</span></div><div class="holdem-hn">${me.inh?hn:'칩 없음'}</div><div class="holdem-st">칩 <b>${me.chips}</b>${me.put?` · 이번 판 낸 칩 ${me.put}`:''}</div></div>`;
     };
     draw();
-    ctx.card({kick:'CLIFF 04',big:'홀덤 한 판',sm:`${HD_HANDS}판 · 칩 ${HD_START}개로 시작`});
+    ctx.card({kick:'CLIFF 03',big:'홀덤 한 판',sm:`${HD_HANDS}판 · 칩 ${HD_START}개로 시작`});
     await ctx.wait(1900);
     while(!hdOver(S)){
       show=null;wins=[];turn=null;seen.clear();hdStart(S);const k=S.hand+1;
       ctx.pill(`${k}/${HD_HANDS} 판`);draw();
-      if(!fast)ctx.say(null,`${k}번째 판입니다.`);
-      await W(700);
+      await line(null,`${k}번째 판입니다.`);
       for(;;){
         let i;
         while((i=hdActor(S))>=0){
@@ -252,26 +258,33 @@ LS.register({
               ctx.bar.innerHTML=(o.toCall>0?`<button class="btn ghost" data-a="f">폴드</button><button class="btn" data-a="c">${o.toCall>=p.chips?'올인':'콜'} ${o.toCall}</button>`:`<button class="btn" data-a="c">체크</button>`)+
                 `<button class="btn" data-a="r"${o.canRaise?'':' disabled'}>레이즈 ${o.toCall+o.unit}</button>`;
               ctx.bar.onclick=e=>{const t=e.target.closest('button');if(t&&!t.disabled&&t.dataset.a)res(t.dataset.a)};
-              ctx.hint(o.toCall>0?`${o.toCall}칩을 내면 따라가고, ${o.toCall+o.unit}칩을 내면 올립니다.`:'낼 칩이 없으면 체크로 넘길 수 있어요.');
+              tip.textContent=o.toCall>0?`폴드는 포기 · 콜은 ${o.toCall}칩 따라가기 · 레이즈는 ${o.unit}칩 더`:`체크는 칩 없이 넘기기 · 레이즈는 ${o.unit}칩 올리기`;
+              ctx.hint(o.toCall>0?`셋 중 하나를 고르세요. 콜은 ${o.toCall}칩, 레이즈는 ${o.toCall+o.unit}칩.`:'둘 중 하나를 고르세요. 체크는 칩 없이 넘깁니다.');
             });
-            ctx.bar.innerHTML='';ctx.bar.onclick=null;ctx.hint('');
-          }else{await W(p.me?150:me.fold?380:650);a=hdBot(S,p)}
+            ctx.bar.innerHTML='';ctx.bar.onclick=null;ctx.hint('');tip.textContent='';
+          }else{await(p.me?W(150):think(me.fold||!me.inh?300:1300,p.id));a=hdBot(S,p)}
           const r=hdAct(S,p,a);turn=null;draw();
-          if(!p.me&&!fast&&(r.a==='r'||(r.a==='f'&&S.R()<.5)||(r.a==='c'&&r.label!=='체크'&&S.R()<.25)))ctx.say(p.id,LINES[r.a][p.type]||'…');
+          if(!p.me&&!fast&&(r.a==='r'||(r.a==='f'&&S.R()<.5)||(r.a==='c'&&r.label!=='체크'&&S.R()<.25)))say(p.id,LINES[r.a][p.type]||'…');
         }
         if(hdLive(S).length<2||S.street===3)break;
         hdStreet(S);draw();
-        if(!fast)ctx.say(null,`${ST[S.street]}입니다.`+(S.street===1?' 공용 카드 세 장이 열립니다.':''));
-        await W(700);
+        await line(null,`${ST[S.street]}입니다. 공용 카드 ${S.street===1?'세 장이':'한 장이 더'} 열립니다.`);
       }
       const res=hdSettle(S);
       show=res.show?res.hands:null;wins=res.pots.flatMap(x=>x.ids);draw();
+      for(const p of S.P)if(p.out)ctx.out(p.id);
       if(!fast){
-        for(const x of res.pots){const nm=jo(x.ids.map(NM).join(', '),'이','가');
-          ctx.say(null,res.show?`${nm} ${hdName(res.hands[x.ids[0]])}로 ${x.amt}칩을 가져갑니다.`:`모두 폴드. ${nm} ${x.amt}칩을 가져갑니다.`)}
-        const bw=S.P.find(p=>!p.me&&wins.includes(p.id));if(bw&&S.R()<.6)ctx.say(bw.id,LINES.w[bw.type]||'…');
+        await think(0);
+        // 판 승부 알림 하나: 내가 칩을 다 잃음 > 카드 공개 > 모두 접어 내가 가져감
+        const mw=wins.includes('me'),top=res.pots[0];ctx.turn(null,`${top.ids.map(NM).join(', ')} 승리`);
+        if(!me.chips&&me.out)ctx.flash('탈락','bad','칩이 모두 떨어졌습니다');
+        else if(res.show)ctx.flash(hdName(res.hands[top.ids[0]]),mw?'good':me.inh&&!me.fold?'bad':'',`${top.ids.map(NM).join(', ')} · 칩 ${top.amt}개`);
+        else if(mw)ctx.flash('승리','good','모두 접었습니다');
+        for(const x of res.pots.slice(0,3)){const nm=jo(x.ids.map(NM).join(', '),'이','가');
+          await line(null,res.show?`${nm} ${hdName(res.hands[x.ids[0]])}로 칩 ${x.amt}개를 가져갑니다.`:`모두 접었습니다. ${nm} 칩 ${x.amt}개를 가져갑니다.`)}
+        const bw=S.P.find(p=>!p.me&&wins.includes(p.id));if(bw&&res.pots.length<3&&S.R()<.6)await line(bw.id,LINES.w[bw.type]||'…');
       }
-      if(!me.chips&&!fast&&!hdOver(S)){ctx.say(null,'칩이 모두 떨어졌습니다. 남은 판은 빠르게 진행합니다.');await ctx.wait(900);fast=true}
+      if(!me.chips&&!fast&&!hdOver(S)){await line(null,'칩이 모두 떨어졌습니다. 남은 판은 빠르게 진행합니다.');fast=true}
       if(fast||ctx.auto)await W(150);
       else await ctx.input(res=>{ctx.bar.innerHTML=`<button class="btn">${hdOver(S)?'결과 보기':'다음 판'}</button>`;ctx.bar.firstChild.onclick=()=>res()});
       ctx.bar.innerHTML='';

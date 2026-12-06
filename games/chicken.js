@@ -100,7 +100,7 @@ LS.register({
      line:'모두 칩 스무 개로 승부 여섯 번. 칩이 가장 많은 사람이 1위입니다.'},
     {art:`<div class="tlw"><div class="castrow">${CAST.slice(0,4).map(p=>mono(p)).join('')}</div><div class="kick">CLIFF</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
   ]},
-  css:`
+  css:`/* 12-06 UI 최적화: 11px 미만 글씨를 11px로 */
 .chicken-ps{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin-bottom:8px}
 .chicken-p{border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:5px 4px;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:5px;align-items:center;background:rgba(255,255,255,.02);opacity:.55;transition:opacity .2s,border-color .2s}
 .chicken-p .mono{grid-row:span 2}
@@ -112,7 +112,7 @@ LS.register({
 .chicken-car{position:absolute;top:50%;transform:translate(-50%,-50%);width:66px;text-align:center;transition:left .55s ease,transform .5s ease,opacity .5s}
 .chicken-car svg{width:44px;height:22px;display:block;margin:0 auto}
 .chicken-car.chicken-r svg{transform:scaleX(-1)}
-.chicken-car small{display:block;font-size:10.5px;color:var(--mu);white-space:nowrap;line-height:1.3}
+.chicken-car small{display:block;font-size:11px;color:var(--mu);white-space:nowrap;line-height:1.3}
 .chicken-car small b{color:var(--tx)}
 .chicken-car .chicken-tag{display:inline-block;font-size:11px;font-weight:900;border-radius:6px;padding:0 6px;line-height:17px;height:17px;white-space:nowrap;color:#1a140a;background:var(--gold2)}
 .chicken-car .chicken-tag:empty{visibility:hidden}
@@ -123,7 +123,7 @@ LS.register({
 .chicken-boom.chicken-go{transform:translate(-50%,-50%) scale(1);opacity:1}
 .chicken-stk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px}
 .chicken-sb{border:1px solid var(--line);border-radius:9px;text-align:center;padding:3px 2px;opacity:.45}
-.chicken-sb small{display:block;font-size:10.5px;color:var(--mu)}.chicken-sb b{font-size:16px;color:var(--gold2);line-height:1.2}
+.chicken-sb small{display:block;font-size:11px;color:var(--mu)}.chicken-sb b{font-size:16px;color:var(--gold2);line-height:1.2}
 .chicken-sb.chicken-now{opacity:1;border-color:var(--gold2);box-shadow:0 0 0 2px rgba(236,210,154,.25)}
 .chicken-sb.chicken-x b{color:var(--red)}
 .chicken-stk.chicken-big{grid-template-columns:repeat(3,64px);gap:10px}.chicken-big .chicken-sb{opacity:1;padding:8px 2px;animation:fin .4s backwards}.chicken-big .chicken-sb b{font-size:24px}
@@ -142,13 +142,14 @@ LS.register({
     const q=s=>ctx.body.querySelector(s),ps=q('.chicken-ps'),cl=q('.chicken-l'),cr=q('.chicken-r'),boom=q('.chicken-boom'),stk=q('.chicken-stk');
     let hot=[];
     const line=async(id,t)=>{ctx.say(id,t);await ctx.wait(900+40*t.length)}; // 다음 줄까지 읽을 시간(0.9초 + 글자당 0.04초)
-    const think=()=>ctx.wait(700+Math.floor(ctx.R()*900)); // 봇 생각 0.7~1.6초
+    const think=id=>ctx.think(id,700+ctx.R()*900); // 봇 생각 0.7~1.6초(차례 띠에 '생각 중…')
+    const pick=(id,n)=>{ctx.picked(id);if(S.P.length>2)ctx.turn(null,`${n}/2명 골랐어요`)}; // 3~4명이면 이 승부의 두 명만 센다
     const drawPs=()=>{ps.innerHTML=S.P.map(p=>`<div class="chicken-p${p.me?' chicken-me':''}${hot.includes(p.id)?' chicken-on':''}">${mono(info(p.id),1)}<b>${esc(nm(p))}</b><span>칩 <em>${p.chips}</em> · ${p.win}승</span></div>`).join('')};
     const car=(el,p,M,open)=>{const w=M.w[p.id];el.innerHTML=`<span class="chicken-tag"></span>${CAR(info(p.id).c)}<small><b>${esc(nm(p))}</b></small><small>무게 ${p.me||open?`<b>${w}</b>`:'?'}</small>`};
     const drawStk=(k,res)=>{stk.innerHTML=[1,2,3].map(i=>`<div class="chicken-sb${!res&&i-1===k?' chicken-now':''}"><small>${i}턴 판돈</small><b>${i}</b></div>`).join('')+`<div class="chicken-sb chicken-x${res&&res.kind==='crash'?' chicken-now':''}"><small>충돌 수리비</small><b>${CK_CRASH}</b></div>`};
     const place=(k)=>{cl.style.left=`calc(40px + (100% - 80px) * ${POS[k]})`;cr.style.left=`calc(100% - 40px - (100% - 80px) * ${POS[k]})`}; // 40px: 꺾여 기울어도 길 밖으로 안 나감
     const tag=(el,h)=>{const t=el.querySelector('.chicken-tag');t.className='chicken-tag'+(h?'':' chicken-no');t.textContent=h?'버팀':'피함'};
-    drawPs();
+    drawPs();place(0); // 첫 승부 전에도 차 자리를 잡아 둔다(안 잡으면 길 왼쪽 밖에 걸침)
     ctx.card({kick:'CLIFF 01',big:'정면 승부',sm:`승부 ${CK_ROUNDS}번 · 칩 ${CK_START}개로 시작`});
     await ctx.wait(1900);
     for(let r=0;r<CK_ROUNDS;r++){
@@ -164,17 +165,18 @@ LS.register({
       else if(mine||ctx.R()<.5)ctx.say(bt.id,taunt);
       let res=null;
       while(!res){
-        const k=M.t;drawStk(k);
+        const k=M.t;drawStk(k);ctx.picked(null);
         let ha;
         if(a.me&&!ctx.auto){
           ha=await ctx.input(done=>{
-            ctx.hint(`내 차 무게 ${M.w[me.id]} · 지금 피하면 ${CK_STAKE[k]}칩을 줍니다`);
+            ctx.hint(`피할지 버틸지 고르십시오. 내 차 무게 ${M.w[me.id]}, 지금 피하면 상대에게 ${CK_STAKE[k]}칩.`);
             ctx.bar.innerHTML='<button class="btn ghost">피하기</button><button class="btn">버티기</button>';
             const[x,y]=ctx.bar.children;x.onclick=()=>done(false);y.onclick=()=>done(true);
           });
           ctx.bar.innerHTML='';ctx.hint('');
-        }else{await(a.me?ctx.wait(150):think());ha=ckBot(S,M,a.me?{...a,type:'calc'}:a)}
-        const hb=ckBot(S,M,b);
+        }else{await(a.me?ctx.wait(150):think(a.id));ha=ckBot(S,M,a.me?{...a,type:'calc'}:a)}
+        pick(a.id,1);
+        await think(b.id);const hb=ckBot(S,M,b);pick(b.id,2); // 상대도 몰래 고른 뒤 함께 공개
         res=ckStep(S,M,ha,hb);
         tag(cl,ha);tag(cr,hb);
         if(!res){place(M.t);drawStk(M.t);await line(null,`둘 다 버팁니다. 거리 ${3-M.t}칸.`);continue}
@@ -186,21 +188,30 @@ LS.register({
       await ctx.wait(600);
       // 결과 알림: 결과 한 줄 + (이긴 봇 한마디 또는 옆 승부) — 합쳐 3줄 이하
       const side=pairs.filter(pr=>pr!==showP);
+      // 내 승부의 승패는 화면 가운데에 크게(한 승부에 한 번)
+      if(mine&&res.kind!=='both')ctx.flash(!W?'무승부':W.id===me.id?'승리':'패배',W&&W.id===me.id?'good':'bad',
+        res.kind==='swerve'?`판돈 ${res.amt}칩`:!W?'충돌 · 무게가 같습니다':W.id===me.id?'충돌 · 상대 차가 더 가벼웠습니다':'충돌 · 내 차가 더 가벼웠습니다');
       if(res.kind==='both')await line(null,`둘 다 피했습니다. 주고받는 칩은 없습니다.`);
-      else if(res.kind==='swerve')await line(null,`${jo(who(Lo.id),'이','가')} 피했습니다. 판돈 ${res.amt}칩은 ${who(W.id)}에게.`);
-      else if(W)await line(null,`충돌! ${W.name} 무게 ${M.w[res.winner]}, ${Lo.name} 무게 ${M.w[res.loser]}. 가벼운 쪽이 ${res.lost}칩을 냅니다.`);
-      else await line(null,`충돌! 무게가 ${M.w[a.id]}로 같습니다. 둘 다 수리비 −${CK_CRASH/2}칩.`);
+      else if(res.kind==='swerve')await line(null,`${jo(who(Lo.id),'이','가')} 피했습니다. 판돈 ${res.amt}칩은 ${who(W.id)}에게 갑니다.`);
+      else if(W)await line(null,`충돌! 무게 ${M.w[res.winner]} 대 ${M.w[res.loser]}. ${jo(who(Lo.id),'이','가')} 수리비 ${res.lost}칩을 냅니다.`);
+      else await line(null,`충돌! 무게가 같아 둘 다 수리비 ${CK_CRASH/2}칩을 냅니다.`);
       if(W&&W.id!==me.id&&!side.length){const wb=S.P.find(p=>p.id===W.id);await line(wb.id,WIN[wb.type]||'…')}
       for(const[x,y]of side){
         const M2=ckMatch(S,x,y),r2=ckAuto(S,M2,p=>ckBot(S,M2,p));
-        await line(null,`옆 승부 ${nm(x)} 대 ${nm(y)}: `+(r2.kind==='both'?'둘 다 피함':r2.kind==='swerve'?`${nm(S.P.find(p=>p.id===r2.loser))} ${r2.t+1}턴에 피함`:r2.winner?`충돌, ${nm(S.P.find(p=>p.id===r2.loser))} −${r2.lost}`:'충돌, 무게 같음'));
+        await line(null,`옆 승부 ${nm(x)} 대 ${nm(y)}: `+(r2.kind==='both'?'둘 다 피함':r2.kind==='swerve'?`${nm(S.P.find(p=>p.id===r2.loser))} ${r2.t+1}턴에 피함`:r2.winner?`충돌, ${nm(S.P.find(p=>p.id===r2.loser))} 수리비 ${r2.lost}칩`:'충돌, 무게 같음'));
       }
       S.round++;drawPs();
       if(ctx.auto)await ctx.wait(150);
-      else await ctx.input(done=>{ctx.bar.innerHTML=`<button class="btn">${r+1<CK_ROUNDS?'다음 승부':'결과 보기'}</button>`;ctx.bar.firstChild.onclick=()=>done()});
+      else if(r+1<CK_ROUNDS)await ctx.input(done=>{ctx.bar.innerHTML='<button class="btn">다음 승부</button>';ctx.bar.firstChild.onclick=()=>done()});
       ctx.bar.innerHTML='';
     }
     const order=ckRank(S),score={};for(const p of S.P)score[p.id]=p.chips;
+    const pos=order.indexOf(me.id)+1,top=info(order[0]);
+    ctx.turn(null,`${top.name} 1위`);
+    ctx.flash(S.P.length>2?`최종 ${pos}위`:pos===1?'최종 승리':'최종 패배',pos===1?'good':'bad',`남은 칩 ${me.chips}개`);
+    await ctx.wait(1600);
+    if(!ctx.auto)await ctx.input(done=>{ctx.bar.innerHTML='<button class="btn">결과 보기</button>';ctx.bar.firstChild.onclick=()=>done()});
+    ctx.bar.innerHTML='';
     ctx.done({order,score,unit:'칩',mine:[['남은 칩',me.chips],['이긴 승부',me.win],['진 승부',me.lose],['충돌',me.crash]]});
   }
 });

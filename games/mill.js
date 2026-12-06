@@ -32,7 +32,8 @@ function mlOver(S,ms){const p=S.turn;
   if(!(ms||mlMoves(S)).length)return 3-p;
   if(S.quiet>=ML_QUIET)return'D';
   return null}
-function mlRep(seen,S){const k=S.b.join('')+S.turn+S.hand[1]+S.hand[2],n=(seen.get(k)||0)+1;seen.set(k,n);return n>=3?'D':null}
+const mlKey=S=>S.b.join('')+S.turn+S.hand[1]+S.hand[2];
+function mlRep(seen,S){const k=mlKey(S),n=(seen.get(k)||0)+1;seen.set(k,n);return n>=3?'D':null}
 // 무승부면 말이 많은 쪽, 같으면 나중에 둔 쪽(2)이 앞선다
 const mlWinner=(S,o)=>o!=='D'?o:(mlCount(S,1)+S.hand[1]>mlCount(S,2)+S.hand[2]?1:2);
 // p 쪽에서 본 점수: 말 수, 한 칸 남은 밀, 옮길 곳
@@ -44,16 +45,18 @@ function mlEval(S,p){const b=S.b,q=3-p;
     for(let i=0;i<24;i++)if(b[i])for(const j of ML_ADJ[i])if(!b[j])b[i]===p?mp++:mq++;
     if(mlCount(S,p)>3)v+=mp*4;if(mlCount(S,q)>3)v-=mq*4}
   return v}
-const ML_LV={s:{d:12,n:12000,noise:2,err:0},m:{d:2,n:3000,noise:30,err:.05},w:{d:1,n:500,noise:60,err:.25}};
+// 봇 실력: s 강함 / m 보통 / w 약함. noise=비슷한 수 중 무작위. 12-06 '생각하는 사람'(2수 앞, 실수 5%)이 봇 평균 55~70% 이기게 낮춤(전: 강함 12수 앞 → 47%)
+const ML_LV={s:{d:3,n:4000,noise:15,err:.03},m:{d:2,n:2000,noise:40,err:.08},w:{d:1,n:500,noise:60,err:.25}};
 const mlLevel=t=>({calc:'s',fox:'s',safe:'w',coward:'w'})[t]||'m';
-// 미니맥스(알파베타, 반복 깊이, 읽는 판 수 제한)
-function mlThink(S,lv,R,k=1){
+// 미니맥스(알파베타, 반복 깊이, 읽는 판 수 제한). seen=이 판에 나온 판 수(반복 무승부를 알고 피하거나 노림)
+function mlThink(S,lv,R,k=1,seen=null){
   const L=ML_LV[lv]||ML_LV.m,root=mlMoves(S);
   if(root.length<2)return root[0];
   if(R()<L.err)return root[Math.floor(R()*root.length)];
   const STOP={},cap=L.n*k;let nodes=0;
   const nm=(S,d,a,be,h)=>{
     if(++nodes>cap)throw STOP;
+    if(seen&&h<4&&(seen.get(mlKey(S))||0)>=2)return 0; // 세 번째 같은 판 = 무승부
     if(S.on[S.turn]+S.hand[S.turn]<3)return h-1e5; // 끝난 판은 늘 '방금 둔 쪽'이 이겼다
     if(S.quiet>=ML_QUIET)return 0;
     if(!d)return mlEval(S,S.turn)+(R()-.5)*L.noise; // 막힘은 수를 만들어 봐야 알아서 잎에선 생략
@@ -72,9 +75,9 @@ function mlThink(S,lv,R,k=1){
 // 봇끼리 한 판. side={1:먼저 두는 쪽, 2:나중 쪽} {id,type}
 function mlGame(R,side,k=1){
   let S=mlNew(),o=null;const seen=new Map();
-  while(!(o=mlOver(S))){S=mlNext(S,mlThink(S,mlLevel(side[S.turn].type),R,k));if((o=mlRep(seen,S)))break}
+  while(!(o=mlOver(S))){S=mlNext(S,mlThink(S,mlLevel(side[S.turn].type),R,k,seen));if((o=mlRep(seen,S)))break}
   return{S,o}}
-const EXPORT={ML_PIECES,ML_QUIET,ML_MILLS,ML_ADJ,ML_LV,mlNew,mlCount,mlInMill,mlTakeable,mlMoves,mlNext,mlOver,mlRep,mlWinner,mlEval,mlLevel,mlThink,mlGame};
+const EXPORT={ML_PIECES,ML_QUIET,ML_MILLS,ML_ADJ,ML_LV,mlNew,mlCount,mlInMill,mlTakeable,mlMoves,mlNext,mlOver,mlKey,mlRep,mlWinner,mlEval,mlLevel,mlThink,mlGame};
 // CORE END
 
 const ML_TALK={
@@ -120,7 +123,7 @@ LS.register({
      line:'아홉 개를 다 놓으면, 선을 따라 이웃한 빈 점으로 한 칸씩 옮깁니다.',memo:'밀을 열었다가 다시 닫아도 다시 밀이 됩니다.'},
     {art:mlMini(mlS(21,'w')+mlS(22,'w')+mlS(9,'w')+mlArrow(9,23)+mlS(6,'k')+mlS(8,'k')+mlS(16,'k')+mlS(12,'k')),
      line:'말이 세 개만 남으면 아무 빈 점으로나 날아갈 수 있습니다.',memo:'말이 두 개가 되거나 옮길 곳이 없으면 패배입니다.'},
-    {art:`<div class="mill-vs"><div>${mlStone(1)}<span>나</span></div><b class="serif">VS</b><div>${mlStone(0,'#c9a45c')}<span>상대</span></div></div>`,
+    {art:`<div class="mill-vs"><div>${mlStone(1)}<span>당신</span></div><b class="serif">VS</b><div>${mlStone(0,'#c9a45c')}<span>상대</span></div></div>`,
      line:'그럼, 게임을 시작하겠습니다.',memo:`잡기 없이 ${ML_QUIET}수가 지나거나 같은 판이 세 번 나오면 무승부입니다.`},
   ]},
   css:`
@@ -165,6 +168,10 @@ LS.register({
     ctx.body.innerHTML=`<div class="mill-wrap"><div class="mill-info"></div><div class="mill-bd">${mlBoard()}<div class="mill-pts"></div></div></div>`;
     const wrap=ctx.body.firstChild,info=wrap.querySelector('.mill-info'),pts=wrap.querySelector('.mill-pts');
     wrap.appendChild(ctx.talk);
+    // 대사는 앞 줄을 읽을 시간(0.9초 + 글자당 0.04초)을 두고, 봇은 차례 띠에 '생각 중…'을 띄운 채 0.7~2초(계산 시간 포함) 뒤에 둔다
+    let sayT=0,tip=0;
+    const say=async(id,t)=>{const w=sayT-Date.now();if(w>0)await ctx.wait(w);ctx.say(id,t);sayT=Date.now()+900+40*t.length};
+    const think=async f=>{const w=ctx.think(op.id);await ctx.wait(30);const m=f();await w;return m};
     const phase=p=>S.hand[p]?'놓기':mlCount(S,p)===3?'날기':'옮기기';
     const side=p=>{const q=who(p);return`<div class="mill-side${S.turn===p&&!o?' mill-turn':''}">${mlStone(p===mine,op.c)}<div><b>${esc(q.name)}</b><small>${S.hand[p]?`놓을 말 ${S.hand[p]}`:`말 ${mlCount(S,p)}개`}</small></div></div>`};
     const draw=()=>{
@@ -178,7 +185,7 @@ LS.register({
     const millAt=(b,t)=>{const s=new Set();for(const m of ML_MILLS)if(m.includes(t)&&m.every(j=>b[j]===b[t]))m.forEach(j=>s.add(j));return s};
     const myMove=()=>ctx.input(res=>{
       const ms=mlMoves(S),froms=new Set(ms.filter(m=>m.f>=0).map(m=>m.f));let base=null;
-      const tip=()=>ctx.hint(base?'밀입니다! 잡을 상대 말을 누르세요.':S.hand[mine]?'빈 점을 눌러 말을 놓으세요.':phase(mine)==='날기'?'말을 누르고, 아무 빈 점으로나 날아가세요.':'옮길 말을 누르고, 갈 곳을 누르세요.');
+      const tip=()=>ctx.hint(base?'잡을 상대 말을 누르세요. 밀을 만들었어요.':S.hand[mine]?'빈 점을 눌러 말을 놓으세요.':phase(mine)==='날기'?'말을 누르고 아무 빈 점으로 날아가세요.':'옮길 말을 누르고, 갈 곳을 누르세요.');
       const show=()=>{
         if(base){view=mlNext(S,{...base,x:-1});hot=millAt(view.b,base.t);take=new Set(ms.filter(m=>m.f===base.f&&m.t===base.t).map(m=>m.x));can=new Set();mv=new Set()}
         else{view=S;hot=new Set();take=new Set();can=new Set(ms.filter(m=>m.f===sel).map(m=>m.t));mv=sel<0?froms:new Set()}
@@ -196,36 +203,40 @@ LS.register({
     draw();
     ctx.card({kick:'FINAL 02',big:'나인 멘스 모리스',sm:`${mine===1?'당신이':jo(op.name,'이','가')} 먼저 둡니다 · 말 ${ML_PIECES}개씩`});
     await ctx.wait(1900);
-    ctx.say(null,`${mine===1?'당신이':jo(op.name,'이','가')} 먼저 둡니다.`);
-    await ctx.wait(500);ctx.say(op.id,line(0));
+    await say(null,`${mine===1?'당신이':jo(op.name,'이','가')} 먼저 둡니다.`);
+    await say(op.id,line(0));
     while(!o){
       let m;const p=S.turn;
-      if(p===mine){if(ctx.auto){await ctx.wait(150);m=mlThink(S,'m',ctx.R)}else m=await myMove()}
+      if(p===mine){
+        if(!tip++&&!ctx.auto)await say(null,'금색 동그라미 빈 점을 눌러 말을 놓으십시오.'); // 첫 차례 한 번
+        if(ctx.auto){await ctx.wait(150);m=mlThink(S,'m',ctx.R,1,seen)}else m=await myMove()}
       else{
-        ctx.hint(`${op.name} 생각 중…`);can=new Set();mv=new Set();draw();
-        await ctx.wait(450);m=mlThink(S,lv,ctx.R);
+        ctx.hint('');can=new Set();mv=new Set();draw();
+        m=await think(()=>mlThink(S,lv,ctx.R,1,seen));
         if(m.f>=0){sel=m.f;draw();await ctx.wait(350);sel=-1}
       }
       ctx.hint('');
-      const pre=mlNext(S,{...m,x:-1});S=mlNext(S,m);last=m;
+      const pre=mlNext(S,{...m,x:-1});S=mlNext(S,m);last=m;o=mlOver(S)||mlRep(seen,S);
       if(m.x>=0||mlInMill(pre.b,m.t)){
         view=pre;hot=millAt(pre.b,m.t);draw();await ctx.wait(450);hot=new Set();
         if(p===mine){myMills++;if(m.x>=0)myCap++}
-        ctx.say(null,m.x>=0?`밀! ${p===mine?'당신이':jo(op.name,'이','가')} 상대 말을 하나 잡았습니다.`:'밀! 잡을 상대 말이 없습니다.');
-        if(m.x>=0&&ctx.R()<.6)ctx.say(op.id,line(p===mine?2:1));
-        if(m.x>=0&&!S.hand[3-p]&&mlCount(S,3-p)===3)ctx.say(null,`${3-p===mine?'당신의':op.name+'의'} 말이 셋 남았습니다. 이제 날 수 있습니다.`);
+        if(m.x>=0&&!o)ctx.flash('밀!',p===mine?'good':'bad',p===mine?'상대 말 하나 잡음':'내 말 하나 잡힘'); // 끝나는 수면 아래 승패 알림 하나만
+        const fly=m.x>=0&&!S.hand[3-p]&&mlCount(S,3-p)===3;
+        await say(null,m.x>=0?`밀! ${p===mine?'당신이':jo(op.name,'이','가')} 상대 말을 하나 잡았습니다.`:'밀! 잡을 상대 말이 없습니다.');
+        if(m.x>=0&&!fly&&!o&&S.ply!==ML_PIECES*2&&ctx.R()<.6)await say(op.id,line(p===mine?2:1)); // 한 차례 대사 3줄 이하
+        if(fly)await say(null,`${3-p===mine?'당신의':op.name+'의'} 말이 셋 남았습니다. 이제 날 수 있습니다.`);
       }
       view=S;draw();
-      if(S.ply===ML_PIECES*2)ctx.say(null,'말을 모두 놓았습니다. 이제 선을 따라 옮깁니다.');
-      o=mlOver(S)||mlRep(seen,S);
+      if(S.ply===ML_PIECES*2&&!o)await say(null,'말을 모두 놓았습니다. 이제 선을 따라 옮깁니다.');
       await ctx.wait(200);
     }
     const w=mlWinner(S,o),win=w===mine,dr=o==='D';
-    sel=-1;can=new Set();mv=new Set();view=S;draw();
+    sel=-1;can=new Set();mv=new Set();view=S;draw();ctx.turn(null,dr?'무승부':`${who(w).name} 승리`);
     const loser=3-w,lp=who(loser);
-    ctx.say(null,dr?`무승부입니다. 순위는 ${mlCount(S,1)+S.hand[1]===mlCount(S,2)+S.hand[2]?'나중에 둔':'말이 많은'} 쪽이 앞섭니다.`:
+    ctx.flash(dr?'무승부':win?'승리':'패배',dr?'':win?'good':'bad',dr?'':mlCount(S,loser)+S.hand[loser]<3?'말이 둘만 남음':'옮길 곳이 없음');
+    await say(null,dr?`무승부입니다. 순위는 ${mlCount(S,1)+S.hand[1]===mlCount(S,2)+S.hand[2]?'나중에 둔':'말이 많은'} 쪽이 앞섭니다.`:
       mlCount(S,loser)+S.hand[loser]<3?`${lp===me?'당신의':lp.name+'의'} 말이 둘만 남았습니다.`:`${lp===me?'당신은':jo(lp.name,'은','는')} 더 옮길 곳이 없습니다.`);
-    await ctx.wait(600);ctx.say(op.id,line(win?2:1));
+    await say(op.id,line(win?2:1));
     ctx.card({kick:'FINAL 02',big:dr?'무승부':win?'승리':'패배',sm:`남은 말 ${mlCount(S,mine)+S.hand[mine]} : ${mlCount(S,3-mine)+S.hand[3-mine]}`});
     await ctx.wait(1900);
     if(!ctx.auto)await ctx.input(res=>{ctx.bar.innerHTML='<button class="btn">결과 보기</button>';ctx.bar.firstChild.onclick=()=>res()});

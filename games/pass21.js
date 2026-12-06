@@ -1,0 +1,286 @@
+(()=>{
+// CORE START — 떠넘기기 21 규칙(화면과 상관없음, sim/pass21.test.js가 이 구간을 읽는다)
+// 1~8 카드 다섯 벌. 판마다 각자 1장. 내 차례엔 '뽑기'(몰래 보고 갖기/떠넘기기) 또는 '멈추기'.
+// 떠넘긴 카드는 상대가 엎어서 받아 숫자를 모른다. 떠넘기기는 한 판 1번, 멈춘 사람에겐 못 떠넘긴다. 3판 먼저 이기면 승리
+// (1~10·두 번이면 카드 한 장이 판을 정해 버려 운이 컸다: 받은 카드를 아는 반칙도 57%. 1~8·한 번은 64%)
+const P21_PASS=1,P21_WIN=3,P21_MAXH=7,P21_V=8,P21_CP=5; // 떠넘기기 횟수·이길 판 수·최대 판·카드 1~P21_V 각 P21_CP장
+const p21Sum=a=>a.reduce((x,y)=>x+y,0);
+// 판 점수: 21 이하면 그 수, 넘으면 넘은 만큼 음수(둘 다 넘으면 덜 넘은 쪽이 이김)
+const p21Sc=t=>t<=21?t:21-t;
+function p21New(R,players){
+  if(players.length!==2)throw new Error('떠넘기기 21은 2명');
+  return{R,hand:0,H:null,hist:[],
+    P:players.map(p=>({id:p.id,type:p.type||'calc',me:!!p.me,wins:0,gave:[],kept:[],stopAt:[]}))};
+}
+const p21Over=S=>S.P.some(p=>p.wins>=P21_WIN)||S.hand>=P21_MAXH;
+// 새 판: 먼저 하는 사람은 판마다 번갈아
+function p21Deal(S){
+  if(p21Over(S))throw new Error('이미 끝남');
+  if(S.H&&!S.H.res)throw new Error('판이 아직 안 끝남');
+  const d=[];for(let v=1;v<=P21_V;v++)for(let k=0;k<P21_CP;k++)d.push(v);shuffle(d,S.R);
+  const f=S.hand%2;
+  S.H={deck:d,turn:f,first:f,draw:null,res:null,acts:[],h:[0,1].map(()=>({own:[d.pop()],got:[],pass:P21_PASS,stop:false}))};
+  return S.H;
+}
+function p21Can(S){const H=S.H,m=H.h[H.turn],o=H.h[1-H.turn];
+  return{draw:!H.res&&H.draw==null&&!m.stop&&H.deck.length>0,stop:!H.res&&H.draw==null&&!m.stop,keep:!H.res&&H.draw!=null,pass:!H.res&&H.draw!=null&&m.pass>0&&!o.stop}}
+// 지금 차례 사람의 행동: 'draw'(뽑은 카드를 돌려줌) → 'keep'|'pass', 또는 'stop'. 판이 끝나면 결과를 돌려줌
+function p21Act(S,a){
+  const H=S.H;if(!H||H.res)throw new Error('진행 중인 판 없음');
+  const i=H.turn,m=H.h[i],o=H.h[1-i],c=p21Can(S);
+  if(!c[a])throw new Error('할 수 없는 행동 '+a);
+  if(a==='draw'){H.draw=H.deck.pop();return H.draw}
+  const v=H.draw;H.draw=null;
+  if(a==='stop')m.stop=true;else if(a==='keep')m.own.push(v);else{o.got.push(v);m.pass--}
+  H.acts.push({i,a,v});
+  if(!H.deck.length)H.h.forEach(x=>x.stop=true); // 카드가 떨어지면 모두 멈춤(40장이라 사실상 없음)
+  if(H.h.every(x=>x.stop))return p21End(S);
+  if(!H.h[1-i].stop)H.turn=1-i;
+  return null;
+}
+function p21End(S){
+  const H=S.H,t=H.h.map(x=>p21Sum(x.own)+p21Sum(x.got)),s=t.map(p21Sc),w=s[0]>s[1]?0:s[1]>s[0]?1:-1;
+  if(w>=0)S.P[w].wins++;
+  // 판이 끝나면 모두 공개 → 서로의 떠넘긴 카드·가진 카드·멈춘 합을 기억(봇이 읽는 공개 정보)
+  S.P.forEach((p,i)=>{p.gave.push(...H.h[1-i].got);p.kept.push(...H.h[i].own.slice(1));p.stopAt.push(p21Sum(H.h[i].own))});
+  H.res={t,w:w<0?null:S.P[w].id,own:H.h.map(x=>x.own.slice()),got:H.h.map(x=>x.got.slice())};
+  S.hist.push(H.res);S.hand++;
+  return H.res;
+}
+// ── 봇: 그 자리 사람이 아는 것만 쓴다(내 카드, 받은 장수, 내가 떠넘긴 카드, 상대가 가진 장수·멈춤, 지난 판 공개 기록) ──
+// T 멈추는 합, g 받은 카드 어림 보정, how 떠넘기는 버릇(big=큰 카드(P21_BIG+big 이상)만, small=작은 카드만(허세), fox=상대가 높아 보이면 작은 것·아니면 큰 것, calc=맞는 카드가 아니면 바로), tmp 무작위 정도
+const P21_STY={greedy:{T:17.5,g:-.3,how:'big',big:0,tmp:.5},safe:{T:16.5,g:.5,how:'big',big:1,tmp:.4},calc:{T:17,g:0,how:'calc',tmp:.3},
+  bluff:{T:17,g:0,how:'small',tmp:.6},loyal:{T:17,g:0,how:'big',big:0,tmp:.4},fox:{T:17.5,g:0,how:'fox',tmp:.4},coward:{T:16.5,g:.3,how:'big',big:-1,tmp:.5}};
+// 큰 카드 기준(P21_BIG 이상)·작은 카드(P21_BIG−2 이하).
+// K: 받은 카드 처음 어림(무게 gW)·가진 카드 어림·첫 카드 평균·한 장 불확실 폭·계산 봇이 떠넘기는 정도·상대가 sooAt 넘어 보이면 더 떠넘김(soon)·모르는 카드만큼 일찍 멈춤(risk)·보통 멈추는 합 처음 어림(stop)
+const P21_BIG=Math.ceil(P21_V*.6),P21_MV=(P21_V+1)/2;
+const P21_K={gPri:P21_V*.7,gW:3,kPri:P21_V*.5,kW:3,start:P21_MV,sd:P21_V*.24,info:1.7,soon:1.5,soonAt:12,risk:.35,stop:16};
+const p21Mean=(a,pri,w)=>(pri*w+p21Sum(a))/(w+a.length);
+// 상대가 떠넘긴 카드 한 장의 어림값: 지난 판들에서 상대가 떠넘긴 카드 평균
+const p21EGot=(o,st)=>p21Mean(o.gave,P21_K.gPri,P21_K.gW)+(st?st.g:0);
+function p21View(S,p){
+  const H=S.H,i=S.P.findIndex(x=>x.id===p.id),me=H.h[i],oh=H.h[1-i],o=S.P[1-i],st=P21_STY[p.type]||P21_STY.calc;
+  const eg=p21EGot(o,st),known=p21Sum(me.own),E=known+me.got.length*eg;
+  const ok=p21Mean(o.kept,P21_K.kPri,P21_K.kW);let oE=P21_K.start+(oh.own.length-1)*ok+p21Sum(oh.got);
+  if(oh.stop)oE=(oE+p21Mean(o.stopAt,P21_K.stop,2)+p21Sum(oh.got))/2; // 멈춘 상대: 지난 판들에서 보통 몇에서 멈췄는지도 본다
+  return{H,i,me,oh,o,st,eg,known,E,oE,sdMe:P21_K.sd*Math.sqrt(me.got.length)};
+}
+// 뽑기/멈추기
+function p21BotTurn(S,p){
+  const v=p21View(S,p),{me,oh,st,E,oE}=v,R=S.R;
+  if(v.known>=21)return'stop';
+  let T=st.T;
+  if(oh.stop)T=oE>21.5?Math.min(T,15):Math.max(T-2,Math.min(20,oE+.6)); // 멈춘 상대를 넘겨야 한다
+  else{if(oh.pass>0)T-=.7;if(me.pass>0)T+=.8}                          // 상대가 더 떠넘길 수 있으면 일찍, 내가 떠넘길 수 있으면 더
+  T+=(R()-.5)*2*st.tmp*2-P21_K.risk*v.sdMe; // 모르는 카드가 많을수록 일찍 멈춘다
+  return E>=T?'stop':'draw';
+}
+// 뽑은 카드 c: 갖기/떠넘기기. 성격마다 버릇이 다르고(사람이 읽을 거리), 내가 넘칠 카드·딱 맞는 카드는 누구나 따진다
+function p21BotCard(S,p,c){
+  const v=p21View(S,p),{me,oh,st,E,oE}=v,R=S.R;
+  if(!p21Can(S).pass)return'keep';
+  let d;
+  if(st.how==='big')d=c>=P21_BIG+st.big?2:-4.5;
+  else if(st.how==='small')d=c<=P21_BIG-2?2:-4.5;
+  else if(st.how==='fox')d=oE>=13?(c<=P21_BIG-2?2:-.8):(c>=P21_BIG?2:-1.2);
+  else d=P21_K.info; // 계산: 상대가 자기 합을 모르게 되니 맞는 카드가 아니면 떠넘긴다
+  if(st.how!=='calc'&&oE>=P21_K.soonAt)d+=P21_K.soon; // 상대가 멈추면 못 떠넘기니, 상대가 높아 보이면 지금 쓴다
+  if(E+c>21.5)d+=2.5;else if(E+c>=19&&v.sdMe<1)d-=2.5; // 넘칠 카드는 떠넘기고, 19~21을 만드는 카드는 갖는다
+  return R()<1/(1+Math.exp(-d/(st.tmp*2)))?'pass':'keep';
+}
+// 떠넘길 때 하는 말: 의리는 크기를 솔직히, 허풍선은 늘 '크다', 여우는 반반 거짓, 나머지는 크기를 말하지 않음(null)
+function p21Tell(p,c,R){
+  const big=c>=P21_BIG;
+  if(p.type==='loyal')return big?'big':'small';
+  if(p.type==='bluff')return'big';
+  if(p.type==='fox')return R()<.5?(big?'big':'small'):(big?'small':'big');
+  return null;
+}
+// 멈출 때 하는 말(자기 어림 합 기준): 의리는 솔직히, 짠돌이·겁쟁이는 낮으면 티가 나고, 허풍선은 늘 '높다', 여우는 반반, 나머지는 말 없음
+function p21StopTell(S,p){
+  const hi=p21View(S,p).E>=18,R=S.R;
+  if(p.type==='loyal')return hi?'hi':'lo';
+  if(p.type==='safe'||p.type==='coward')return hi||R()<.3?'hi':'lo';
+  if(p.type==='bluff')return'hi';
+  if(p.type==='fox')return R()<.5?'hi':'lo';
+  return null;
+}
+function p21Bot(S,p){return S.H.draw!=null?p21BotCard(S,p,S.H.draw):p21BotTurn(S,p)}
+function p21Rank(S){return shuffle(S.P.slice(),S.R).sort((a,b)=>b.wins-a.wins).map(p=>p.id)}
+function p21Sim(R,players){
+  const S=p21New(R,players);
+  while(!p21Over(S)){p21Deal(S);while(!S.H.res){const p=S.P[S.H.turn],a=p21Bot(S,p);p21Act(S,a)}}
+  const score={};for(const p of S.P)score[p.id]=p.wins;return{order:p21Rank(S),score};
+}
+const EXPORT={P21_BIG,P21_MV,p21Tell,p21StopTell,P21_V,P21_CP,P21_PASS,P21_WIN,P21_MAXH,P21_STY,P21_K,p21Sum,p21Sc,p21New,p21Over,p21Deal,p21Can,p21Act,p21End,p21EGot,p21View,p21BotTurn,p21BotCard,p21Bot,p21Rank,p21Sim};
+// CORE END
+
+// 봇 한마디(15자 안팎): 판 시작, 떠넘길 때(p21Tell 크기 말), 멈출 때(p21StopTell)
+const P21_HI={greedy:['이번 판도 내 거야.','21은 내가 만든다.'],safe:['조심조심 갑시다.','욕심은 금물이에요.'],calc:['남은 카드를 세는 중입니다.','확률대로 갑니다.'],
+  bluff:['내 패는 벌써 21이야!','오늘 운이 좋은데?'],loyal:['솔직하게 할게요.','넘기면 크기를 말할게요.'],fox:['무엇을 줄지 맞혀 봐.','내 말은 반만 믿어.'],coward:['큰 카드는 무서워요…','저, 일찍 멈출래요…']};
+function p21PassLine(p,tell){
+  if(tell==='big')return p.type==='loyal'?'큰 카드예요. 미안해요.':p.type==='bluff'?'엄청 큰 거 보낸다!':'이거 꽤 클걸?';
+  if(tell==='small')return p.type==='loyal'?'작은 카드예요.':'작은 거야, 진짜로.';
+  return{greedy:'이건 네 몫이다!',safe:'이건 넘길게요.',calc:'계산대로 넘깁니다.',coward:'이, 이거 받아 주세요…'}[p.type]||'받으십시오.';
+}
+function p21StopLine(p,t){
+  if(p.type==='loyal')return t==='hi'?'자신 있어요.':'조금 모자라요.';
+  if(p.type==='safe')return t==='hi'?'이 정도면 충분해요.':'여기까지만 할게요.';
+  if(p.type==='coward')return t==='hi'?'이 정도면 됐어요…':'더는 무서워요…';
+  if(p.type==='bluff')return'21 완성! 멈춘다.';
+  if(p.type==='fox')return t==='hi'?'충분히 높아.':'음, 애매하네.';
+  return p.type==='greedy'?'여기서 멈춘다.':'멈추겠습니다.';
+}
+const P21_CD=(v,c='')=>`<span class="pass21-cd${c?' '+c:''}">${v}</span>`;
+
+LS.register({
+  id:'pass21',title:'떠넘기기 21',cat:'cliff',players:2,range:[2,2],sim:p21Sim,
+  desc:'뽑은 카드를 갖거나 상대에게 엎어서 떠넘겨 21에 가깝게. 무엇을 넘겼는지 읽는 1:1 심리전.',
+  rules:`<ol><li>카드는 1~8(다섯 벌). 판마다 각자 1장을 받고 시작해요. 내 카드는 나만 봐요.</li>
+<li>내 차례엔 카드를 한 장 몰래 보고 <b>갖기</b> 또는 <b>떠넘기기</b>. 떠넘긴 카드는 상대가 꼭 받아요.</li>
+<li>받은 카드는 엎어 둬서 <b>숫자를 몰라요</b>. 판이 끝나면 공개돼요.</li>
+<li>떠넘기기는 <b>한 판에 1번</b>. 이미 멈춘 사람에겐 못 떠넘겨요.</li>
+<li>뽑는 대신 <b>멈추기</b>. 둘 다 멈추면 공개해서 21에 가까운 쪽이 이겨요. 21을 넘으면 지고, 둘 다 넘으면 덜 넘은 쪽이 이겨요.</li>
+<li><b>3판</b>을 먼저 이기면 승리예요(최대 7판).</li></ol>`,
+  intro:{kick:'CLIFF 05',slides:[
+    {art:`<div class="tcard"><div class="kick">CLIFF 05</div><div class="tt serif">떠넘기기 21</div><div class="ts">CLIFF MATCH · 1:1</div><div class="ln2"></div></div>`,line:'벼랑 끝 다섯 번째 게임을 소개하겠습니다.'},
+    {art:`<div class="pass21-fan">${[1,2,3,4,5,6,7,8].map((v,i)=>`<span class="pass21-cd pass21-nw" style="animation-delay:${i*60}ms">${v}</span>`).join('')}</div>`,
+     line:'카드는 1부터 8까지 다섯 벌입니다. 21에 가까운 쪽이 이기고, 21을 넘으면 집니다.',memo:'둘 다 넘으면 덜 넘은 쪽이 이깁니다.'},
+    {art:`<div class="tlw">${P21_CD(6,'pass21-big')}<div class="tl"><span>갖기</span>또는<span>떠넘기기</span></div></div>`,
+     line:'내 차례엔 카드를 한 장 몰래 봅니다. 내가 가질지, 상대에게 떠넘길지 고르십시오.',memo:'떠넘기기는 한 판에 한 번뿐입니다.'},
+    {art:`<div class="tlw">${P21_CD('?','pass21-back pass21-recv pass21-big')}<div class="tlb">받은 카드 · 숫자는 판 끝에 공개</div></div>`,
+     line:'떠넘긴 카드는 엎어서 줍니다. 받은 사람은 숫자를 모릅니다.',memo:'큰 걸 줬을까, 작은 걸 줬을까. 상대의 성격과 말을 읽으십시오.'},
+    {art:`<div class="tlw"><div class="tl"><span>멈추기</span>›<span>더 안 받음</span></div><div class="tlb">둘 다 멈추면 모두 공개</div></div>`,
+     line:'더 받고 싶지 않으면 멈추십시오. 멈춘 사람에게는 떠넘길 수 없습니다.',memo:'카드를 뽑는 대신 멈출 수 있습니다.'},
+    {art:`<div class="tlw"><div class="tl"><span>3판</span>›<span>먼저 이기면</span></div><div class="tlb">최종 승리</div></div>`,
+     line:'세 판을 먼저 이기는 쪽이 승리합니다.'},
+    {art:`<div class="tlw"><div class="castrow">${mono(CAST[0])}<span class="pass21-vs">VS</span>${mono(CAST[4])}</div><div class="kick">1 : 1</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
+  ]},
+  css:`
+.pass21-sc{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;margin-bottom:8px}
+.pass21-pl{display:flex;align-items:center;gap:7px;border:1px solid rgba(255,255,255,.08);border-radius:8px;padding:5px 8px;min-width:0}
+.pass21-pl.pass21-mine{border-color:rgba(236,210,154,.4)}
+.pass21-pl div{min-width:0;line-height:1.25}.pass21-pl b{display:block;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pass21-pips{display:flex;gap:4px;margin-top:3px}.pass21-pips i{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.14)}.pass21-pips i.pass21-on{background:var(--gold2);box-shadow:0 0 8px rgba(236,210,154,.6)}
+.pass21-vs{font-size:11px;font-weight:900;color:var(--gold);letter-spacing:.1em}
+.pass21-row{border:1px solid rgba(255,255,255,.07);border-radius:8px;padding:6px 8px;margin-bottom:8px;background:rgba(255,255,255,.02)}
+.pass21-row.pass21-m{border-color:rgba(236,210,154,.32)}
+.pass21-lab{display:flex;align-items:center;gap:5px;font-size:12px;margin-bottom:5px;min-width:0}
+.pass21-lab b{flex:none}.pass21-lab span{flex:1;min-width:0;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pass21-lab strong{color:var(--gold2);font-size:14px}
+.pass21-lab em{flex:none;font-style:normal;font-size:11px;font-weight:800;border:1px solid var(--line);border-radius:4px;padding:0 5px;line-height:17px;color:var(--gold2)}
+.pass21-lab em.pass21-used{opacity:.35}.pass21-lab em.pass21-stp{border-color:rgba(210,43,63,.6);color:#f3c9ce;background:rgba(210,43,63,.12)}
+.pass21-cards{display:flex;flex-wrap:wrap;gap:4px;min-height:44px}
+.pass21-cd{display:inline-grid;place-items:center;flex:none;width:32px;height:44px;border:1px solid var(--line);border-radius:6px;background:linear-gradient(180deg,#1d1b22,#111116);font-weight:900;font-size:18px;color:var(--gold2);position:relative}
+.pass21-back{color:#b9a0f5;background:repeating-linear-gradient(45deg,#17141d,#17141d 4px,#201a28 4px,#201a28 8px)}
+.pass21-gave{border-style:dashed;color:#cfc3a8;background:#141318}
+.pass21-gave::after,.pass21-recv::after{position:absolute;bottom:-1px;left:0;right:0;font-size:8.5px;font-weight:800;line-height:12px;text-align:center;border-radius:0 0 5px 5px}
+.pass21-gave::after{content:"준 카드";color:var(--mu)}
+.pass21-recv{border-color:rgba(210,58,72,.6)}.pass21-recv::after{content:"받음";color:#f3c9ce;background:rgba(210,43,63,.35)}
+.pass21-big{width:54px;height:74px;font-size:30px;border-radius:8px}
+.pass21-nw{animation:fin .35s backwards}
+.pass21-mid{display:flex;align-items:center;gap:10px;margin-bottom:8px;min-height:74px}
+.pass21-deck{flex:none;text-align:center}.pass21-deck small{display:block;font-size:11px;color:var(--mu);margin-top:2px;white-space:nowrap}
+.pass21-slot{flex:none;width:54px;height:74px;display:grid;place-items:center}
+.pass21-empty{width:54px;height:74px;border:1px dashed rgba(255,255,255,.12);border-radius:8px}
+.pass21-msg{flex:1;min-width:0;margin:0;font-size:12.5px;line-height:1.45;color:var(--tx)}
+.pass21-msg b{color:var(--gold2)}
+.pass21-fan{display:grid;grid-template-columns:repeat(4,38px);gap:8px}.pass21-fan .pass21-cd{width:38px;height:52px;font-size:21px}
+@media (max-height:700px){.pass21-cd{height:38px;font-size:16px}.pass21-cards{min-height:38px}.pass21-big,.pass21-slot,.pass21-empty{height:62px}.pass21-mid{min-height:62px;margin-bottom:6px}.pass21-row{padding:5px 8px;margin-bottom:6px}.pass21-lab{margin-bottom:4px}}`,
+  async play(ctx){
+    const S=p21New(ctx.R,ctx.players),me=S.P.find(p=>p.me),op=S.P.find(p=>!p.me),mi=S.P.indexOf(me),oi=1-mi;
+    const info=id=>ctx.players.find(p=>p.id===id),on=info(op.id);
+    ctx.body.innerHTML=`<div class="pass21-sc"></div><div class="pass21-row pass21-o"></div><div class="pass21-mid"></div><div class="pass21-row pass21-m"></div>`;
+    ctx.body.appendChild(ctx.talk);
+    const q=s=>ctx.body.querySelector(s);
+    let open=false,msg='';const seen=new Set(),busts=[0,0];
+    const line=async(id,t)=>{ctx.say(id,t);await ctx.wait(900+40*t.length)}; // 다음 줄까지 읽을 시간
+    const pick=a=>a[Math.floor(ctx.R()*a.length)];
+    // 처음 그리는 카드에만 나타나는 움직임(매번 다시 그려도 깜빡이지 않게)
+    const cd=(v,c,key)=>{const nw=!seen.has(key);seen.add(key);return P21_CD(v,(c||'')+(nw?' pass21-nw':''))};
+    const badge=h=>(h.stop?'<em class="pass21-stp">멈춤</em>':'')+`<em class="${h.pass?'':'pass21-used'}">떠넘기기 ${h.pass}</em>`;
+    const draw=()=>{
+      q('.pass21-sc').innerHTML=[me,null,op].map(p=>p?`<div class="pass21-pl${p.me?' pass21-mine':''}">${mono(info(p.id),1)}<div><b>${esc(info(p.id).name)}</b><span class="pass21-pips">${[0,1,2].map(i=>`<i class="${i<p.wins?'pass21-on':''}"></i>`).join('')}</span></div></div>`:'<span class="pass21-vs">VS</span>').join('');
+      const H=S.H;if(!H)return;
+      const hm=H.h[mi],ho=H.h[oi],t=H.res&&H.res.t;
+      q('.pass21-o').innerHTML=`<div class="pass21-lab"><b>${esc(on.name)}</b><span>${open?`합 <strong>${t[oi]}</strong>`:`카드 ${ho.own.length+ho.got.length}장`}</span>${badge(ho)}</div><div class="pass21-cards">${
+        ho.own.map((v,k)=>open?cd(v,'','o'+k+'r'):cd('','pass21-back','o'+k)).join('')}${ho.got.map((v,k)=>cd(v,'pass21-gave','g'+k)).join('')}</div>`;
+      q('.pass21-m').innerHTML=`<div class="pass21-lab"><b>내 패</b><span>합 <strong>${open?t[mi]:p21Sum(hm.own)}</strong>${!open&&hm.got.length?' + 받은 카드 ?':''}</span>${badge(hm)}</div><div class="pass21-cards">${
+        hm.own.map((v,k)=>cd(v,'','m'+k)).join('')}${hm.got.map((v,k)=>open?cd(v,'pass21-recv','r'+k+'r'):cd('?','pass21-back pass21-recv','r'+k)).join('')}</div>`;
+      const mine=H.turn===mi;
+      q('.pass21-mid').innerHTML=`<div class="pass21-deck">${P21_CD('','pass21-back')}<small>남은 ${H.deck.length}장</small></div><div class="pass21-slot">${
+        H.draw!=null?(mine?cd(H.draw,'pass21-big','d'+H.deck.length):cd('?','pass21-back pass21-big','d'+H.deck.length)):'<span class="pass21-empty"></span>'}</div><p class="pass21-msg">${msg}</p>`;
+    };
+    draw();
+    ctx.card({kick:'CLIFF 05',big:'떠넘기기 21',sm:'21에 가깝게 · 3판을 먼저 이기면 승리'});
+    await ctx.wait(1900);
+    while(!p21Over(S)){
+      const H=p21Deal(S),k=S.hand+1;open=false;seen.clear();msg='';
+      ctx.pill(`${k}판 · ${me.wins}:${op.wins}`);draw();
+      await line(null,`${k}번째 판입니다. ${jo(H.turn===mi?'당신':on.name,'이','가')} 먼저 합니다.`);
+      if(k===1||ctx.R()<.35)await line(op.id,pick(P21_HI[op.type]||P21_HI.calc));
+      while(!H.res){
+        if(H.turn===mi){
+          let a;
+          if(ctx.auto){await ctx.wait(150);a=p21Bot(S,{...me,type:'calc'})}
+          else a=await ctx.input(res=>{
+            msg=H.h[oi].stop?'상대는 멈췄습니다. <b>카드 뽑기</b> 또는 <b>멈추기</b>.':'<b>카드 뽑기</b>: 몰래 보고 갖거나 떠넘깁니다. <b>멈추기</b>: 더 받지 않습니다.';draw();
+            ctx.hint('카드를 뽑거나 멈추십시오. 멈추면 더는 떠넘겨 받지 않습니다.');
+            ctx.bar.innerHTML='<button class="btn ghost">멈추기</button><button class="btn">카드 뽑기</button>';
+            const[x,y]=ctx.bar.children;x.onclick=()=>res('stop');y.onclick=()=>res('draw');
+          });
+          ctx.bar.innerHTML='';ctx.hint('');
+          if(a==='stop'){p21Act(S,'stop');msg='';draw();await line(null,'멈추셨습니다. 이제 카드를 받지 않습니다.');continue}
+          const c=p21Act(S,'draw'),can=p21Can(S).pass;
+          let b;
+          if(ctx.auto){msg=`뽑은 카드 <b>${c}</b>`;draw();await ctx.wait(150);b=p21Bot(S,{...me,type:'calc'})}
+          else b=await ctx.input(res=>{
+            msg=can?`뽑은 카드는 <b>${c}</b>. 내가 가질까요, 떠넘길까요?`:`뽑은 카드는 <b>${c}</b>. 떠넘길 수 없어 가져야 합니다.`;draw();
+            ctx.hint(can?'갖거나 떠넘기십시오. 상대는 떠넘긴 숫자를 모릅니다.':'떠넘길 수 없습니다. 카드를 가지십시오.');
+            ctx.bar.innerHTML=`<button class="btn ghost"${can?'':' disabled'}>${can?'떠넘기기':'떠넘기기 못 함'}</button><button class="btn">갖기</button>`;
+            const[x,y]=ctx.bar.children;x.onclick=()=>{if(p21Can(S).pass)res('pass')};y.onclick=()=>res('keep');
+          });
+          ctx.bar.innerHTML='';ctx.hint('');
+          p21Act(S,b);msg='';draw();
+          if(b==='pass')await line(null,`엎어서 떠넘겼습니다. ${jo(on.name,'은','는')} 숫자를 모릅니다.`);
+          else await ctx.wait(500);
+        }else{
+          await ctx.think(op.id); // 봇은 바로 두지 않고 0.7~2초 생각
+          if(p21Bot(S,op)==='stop'){
+            const t=p21StopTell(S,op);p21Act(S,'stop');draw();
+            await line(op.id,p21StopLine(op,t));await line(null,`${jo(on.name,'이','가')} 멈췄습니다. 이제 떠넘길 수 없습니다.`);continue;
+          }
+          const c=p21Act(S,'draw');msg=`${esc(jo(on.name,'이','가'))} 뽑은 카드를 봅니다.`;draw();
+          await ctx.wait(800);
+          const b=p21Bot(S,op),tell=b==='pass'?p21Tell(op,c,S.R):null;
+          p21Act(S,b);msg='';draw();
+          if(b==='pass'){await line(op.id,p21PassLine(op,tell));await line(null,`${jo(on.name,'이','가')} 카드 한 장을 당신에게 떠넘겼습니다.`)}
+          else await line(null,`${jo(on.name,'이','가')} 카드를 가졌습니다.`);
+        }
+      }
+      // 공개
+      const r=H.res,tm=r.t[mi],to=r.t[oi],win=r.w===me.id;
+      r.t.forEach((x,i)=>{if(x>21)busts[i]++});
+      open=true;ctx.turn(null,'공개');await ctx.wait(400);draw();
+      ctx.flash(r.w?(win?'승리':'패배'):'무승부',r.w?(win?'good':'bad'):'',`${tm} 대 ${to}`);
+      const got=H.h[mi].got;
+      await line(null,`공개합니다. 당신 ${tm}, ${on.name} ${to}.`+(got.length?` 받은 카드는 ${got.join('·')}입니다.`:''));
+      ctx.pill(`${k}판 · ${me.wins}:${op.wins}`);
+      await line(null,!r.w?(tm===to?'같은 수입니다. 이 판은 무승부입니다.':'비겼습니다.'):
+        (tm>21&&to>21?`둘 다 넘었습니다. 덜 넘은 ${win?'당신':on.name}의 승리입니다.`:
+         (win?to:tm)>21?`${jo(win?on.name:'당신','이','가')} 21을 넘었습니다. ${win?'당신':on.name}의 승리입니다.`:`${win?'당신':on.name}의 승리입니다.`));
+      if(ctx.auto)await ctx.wait(150);
+      else if(!p21Over(S))await ctx.input(res=>{ctx.bar.innerHTML='<button class="btn">다음 판</button>';ctx.bar.firstChild.onclick=()=>res()});
+      ctx.bar.innerHTML='';
+    }
+    const order=p21Rank(S),score={};for(const p of S.P)score[p.id]=p.wins;
+    const draw2=me.wins===op.wins,win=!draw2&&me.wins>op.wins;
+    ctx.turn(null,draw2?'무승부':`${win?info(me.id).name:on.name} 승리`);
+    ctx.flash(draw2?'무승부':win?'최종 승리':'최종 패배',draw2?'':win?'good':'bad',`이긴 판 ${me.wins} 대 ${op.wins}`);
+    await ctx.wait(1600);
+    if(!ctx.auto)await ctx.input(res=>{ctx.bar.innerHTML='<button class="btn">결과 보기</button>';ctx.bar.firstChild.onclick=()=>res()});
+    ctx.bar.innerHTML='';
+    ctx.done({order,score,unit:'판',draw:draw2,mine:[['이긴 판',me.wins+'판'],['진 판',op.wins+'판'],['21 넘은 판',busts[mi]+'판']],note:`${jo(on.name,'이','가')} 21을 넘은 판: ${busts[oi]}번`});
+  }
+});
+})();

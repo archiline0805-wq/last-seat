@@ -71,6 +71,8 @@ LS.register({
 .knight-bd{display:grid;gap:3px;justify-content:center}
 .knight-stuck .knight-cur{background:var(--red);color:#fff}
 .knight-clear .knight-c{border-color:var(--grn)}
+.knight-bd.knight-hot{border-radius:10px;animation:knight-hot 1s infinite}
+@keyframes knight-hot{50%{box-shadow:0 0 0 2px var(--red),0 0 18px rgba(224,87,77,.45)}}
 .knight-talk{margin-top:12px}.knight-talk .talk{height:auto;min-height:56px;justify-content:center}.knight-talk .ln:not(:last-child){display:none}
 @keyframes knight-glow{50%{box-shadow:0 0 0 3px var(--grn),0 0 16px var(--grn)}}`,
   async play(ctx){
@@ -90,13 +92,13 @@ LS.register({
       if(u){u.disabled=lock||S.path.length<2;z.disabled=lock||S.path.length<2;h.disabled=lock||!hints;h.textContent=hints?'힌트 1':'힌트 끝'}
     };
     const move=j=>{if(lock||!knMove(S,j))return;hl=-1;draw();
-      if(knDone(S)){lock=true;over=true;bd.classList.add('knight-clear');draw();fin(true)}
+      if(knDone(S)){lock=true;over=true;bd.classList.remove('knight-hot');bd.classList.add('knight-clear');draw();ctx.flash('성공','good',`${mmss(left)} 남기고 풀었습니다`);fin(true)}
       else if(knStuck(S))ctx.say(null,'막혔습니다. 되돌리기나 처음부터를 누르십시오.')};
     const undo=()=>{if(lock||!knUndo(S))return;hl=-1;draw()};
     const reset=()=>{if(lock||S.path.length<2)return;S.path.length=1;hl=-1;draw();ctx.say(null,'★ 시작 칸으로 돌아갑니다.')};
     const useHint=()=>{if(lock||!hints)return;hints=0;const h=knHint(S);
       if(h.next!=null){hl=h.next;ctx.say(null,'힌트입니다. 빛나는 칸으로 가십시오.')}
-      else{hl=S.path[S.path.length-1-h.back];ctx.say(null,`이 길로는 끝까지 못 갑니다. ${h.back}칸 되돌리면(빛나는 칸) 길이 있습니다.`)}
+      else{hl=S.path[S.path.length-1-h.back];ctx.say(null,`이 길로는 끝까지 못 갑니다. 빛나는 칸까지 ${h.back}칸 되돌리십시오.`)}
       draw()};
     bd.onclick=e=>{const t=e.target.closest('button[data-i]');if(t)move(+t.dataset.i)};
     ctx.bar.innerHTML='<button class="btn ghost">되돌리기</button><button class="btn ghost">힌트 1</button><button class="btn ghost">처음부터</button>';
@@ -106,7 +108,9 @@ LS.register({
     await ctx.wait(1900);
     lock=false;draw();ctx.say(null,`★에서 출발합니다. 점 찍힌 칸을 눌러 ${NN}칸을 모두 밟으십시오.`);
     const ok=await new Promise(res=>{fin=res;
-      (async()=>{while(!over){await ctx.wait(1000);if(over)return;left--;tick();if(left<=0){over=true;lock=true;draw();res(false)}}})();
+      (async()=>{while(!over){await ctx.wait(1000);if(over)return;left--;tick();
+        if(left===10){bd.classList.add('knight-hot');ctx.say(null,'10초 남았습니다.')} // 마지막 10초는 판이 빨갛게 깜빡임
+        if(left<=0){over=true;lock=true;bd.classList.remove('knight-hot');draw();ctx.flash('실패','bad','시간이 다 됐습니다');res(false)}}})();
       if(ctx.auto)(async()=>{ // 자동 시험: 세 칸 간 뒤 일부러 엇나갔다 되돌리고, 힌트를 쓰고, 끝까지
         const st=()=>ctx.wait(250);let t=knSolve(n,S.path);
         for(let k=1;k<=3;k++){await st();move(t[k])}

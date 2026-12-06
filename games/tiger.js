@@ -34,7 +34,8 @@ function tgOver(S,ms=tgMoves(S)){
   if(S.ply>=TG_LIMIT)return'D';
   return null}
 // 같은 판(차례 포함)이 세 번 나오면 무승부
-function tgRep(seen,S){const k=S.b.join('')+S.turn+S.hand,n=(seen.get(k)||0)+1;seen.set(k,n);return n>=3?'D':null}
+const tgKey=S=>S.b.join('')+S.turn+S.hand;
+function tgRep(seen,S){const k=tgKey(S),n=(seen.get(k)||0)+1;seen.set(k,n);return n>=3?'D':null}
 // 호랑이 쪽에서 본 점수: 잡은 염소, 당장 잡힐 염소, 호랑이가 움직일 곳, 갇힌 호랑이
 function tgEval(S){const b=S.b;let mob=0,stuck=0;const ex=new Set();
   for(let i=0;i<25;i++)if(b[i]===2){let m=0;
@@ -42,17 +43,19 @@ function tgEval(S){const b=S.b;let mob=0,stuck=0;const ex=new Set();
     for(const[o,t]of TG_JMP[i])if(b[o]===1&&!b[t]){m++;ex.add(o)}
     mob+=m;if(!m)stuck++}
   return S.cap*120+ex.size*35+mob*3-stuck*25}
-// 봇 실력: s 강함(깊이 읽기) / m 보통 / w 약함(얕게 + 실수). n=한 수에 볼 수 있는 판 수(폰에서 1초 안)
-const TG_LV={s:{d:9,n:45000,noise:2,err:0},m:{d:3,n:5000,noise:30,err:.04},w:{d:2,n:1200,noise:60,err:.25}};
+// 봇 실력: s 강함 / m 보통 / w 약함(얕게 + 실수). n=한 수에 볼 수 있는 판 수(폰에서 1초 안). noise=비슷한 수 중 무작위
+// 12-06 '생각하는 사람'(3수 앞, 실수 4%)이 봇 평균 상대 55~70% 이기게 낮춤(전: 강함 9수 앞 → 사람 평균 33%)
+const TG_LV={s:{d:3,n:5000,noise:10,err:0},m:{d:2,n:2500,noise:40,err:.1},w:{d:1,n:600,noise:60,err:.3}};
 const tgLevel=t=>({calc:'s',fox:'s',safe:'w',coward:'w'})[t]||'m';
-// 미니맥스(알파베타, 반복 깊이). k=읽는 양 배율(봇끼리 빠른 판은 줄임)
-function tgThink(S,lv,R,k=1){
+// 미니맥스(알파베타, 반복 깊이). k=읽는 양 배율(봇끼리 빠른 판은 줄임). seen=이 판에 나온 판 수(반복 무승부를 알고 피하거나 노림)
+function tgThink(S,lv,R,k=1,seen=null){
   const L=TG_LV[lv]||TG_LV.m,root=tgMoves(S);
   if(root.length<2)return root[0];
   if(R()<L.err)return root[Math.floor(R()*root.length)];
   const STOP={},cap=L.n*k;let nodes=0;
   const nm=(S,d,a,be,h)=>{
     if(++nodes>cap)throw STOP;
+    if(seen&&h<4&&(seen.get(tgKey(S))||0)>=2)return 0; // 세 번째 같은 판 = 무승부
     const ms=tgMoves(S),o=tgOver(S,ms);
     if(o)return o==='D'?0:h-1e5; // 끝난 판은 늘 '방금 둔 쪽'이 이겼다
     if(!d){const v=tgEval(S)+(R()-.5)*L.noise;return S.turn===2?v:-v}
@@ -70,11 +73,11 @@ function tgThink(S,lv,R,k=1){
 // 봇끼리 한 판. side={1:염소 쪽, 2:호랑이 쪽} {id,type}
 function tgGame(R,side,k=1){
   let S=tgNew(),o=null;const seen=new Map();
-  while(!(o=tgOver(S))){S=tgNext(S,tgThink(S,tgLevel(side[S.turn].type),R,k));o=tgRep(seen,S);if(o)break}
+  while(!(o=tgOver(S))){S=tgNext(S,tgThink(S,tgLevel(side[S.turn].type),R,k,seen));o=tgRep(seen,S);if(o)break}
   return{S,o}}
 // 무승부면 버틴 염소 쪽이 순위에서 앞선다
 const tgWinner=o=>o==='T'?2:1;
-const EXPORT={TG_GOATS,TG_WIN,TG_LIMIT,TG_ADJ,TG_JMP,TG_LV,tgNew,tgMoves,tgNext,tgOver,tgRep,tgEval,tgLevel,tgThink,tgGame,tgWinner};
+const EXPORT={TG_GOATS,TG_WIN,TG_LIMIT,TG_ADJ,TG_JMP,TG_LV,tgNew,tgMoves,tgNext,tgOver,tgKey,tgRep,tgEval,tgLevel,tgThink,tgGame,tgWinner};
 // CORE END
 
 const TG_TALK={
@@ -111,7 +114,7 @@ LS.register({
 <li>호랑이는 이웃한 염소를 한 줄로 <b>뛰어넘어</b> 건너편 빈 점에 내려앉으며 잡아요(한 번에 한 마리).</li>
 <li>염소 <b>5마리</b>를 잡으면 호랑이 승. 호랑이가 <b>모두 못 움직이게</b> 가두면 염소 승이에요.</li>
 <li>양쪽 합쳐 <b>${TG_LIMIT}수</b>가 지나거나 같은 판이 세 번 나오면 무승부예요. 무승부는 끝까지 버틴 <b>염소 쪽이 순위에서 앞서요</b>.</li>
-<li>상대 실력은 성격 따라 달라요. 계산기·여우는 깊이 읽고, 짠물·토끼는 실수가 잦아요.</li></ol>`,
+<li>상대 실력은 성격 따라 달라요. 계산기·여우는 더 멀리 읽고, 짠물·토끼는 실수가 잦아요.</li></ol>`,
   intro:{kick:'FINAL 01',slides:[
     {art:`<div class="tcard"><div class="kick">FINAL 01</div><div class="tt serif">호랑이와 염소</div><div class="ts">FINAL · 1:1 BOARD</div><div class="ln2"></div></div>`,line:'결승 보드, 첫 번째 게임을 소개하겠습니다.'},
     {art:`<div class="tiger-introw">${tgMini([0,4,20,24].map(i=>tgAt(i,2)).join(''))}<div class="tiger-stack">${tgPc(1)}<b>×20</b></div></div>`,
@@ -125,7 +128,7 @@ LS.register({
     {art:`<div class="tiger-vs"><div>${tgPc(2)}<span>호랑이</span></div><b class="serif">VS</b><div>${tgPc(1)}<span>염소</span></div></div>`,
      line:'그럼, 게임을 시작하겠습니다.',memo:'어느 쪽을 맡을지는 시작할 때 정해집니다.'},
   ]},
-  css:`
+  css:`/* 12-06 UI 최적화: 11px 미만 글씨를 11px로 */
 .tiger-wrap{display:flex;flex-direction:column;gap:8px}
 .tiger-info{display:flex;align-items:stretch;gap:6px}
 .tiger-side{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:6px;border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:4px 7px;transition:border-color .2s,box-shadow .2s}
@@ -134,7 +137,7 @@ LS.register({
 .tiger-side div{min-width:0;line-height:1.2}
 .tiger-side b{display:block;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tiger-side small{display:block;font-size:11px;color:var(--mu);white-space:nowrap}
-.tiger-mid{flex:none;text-align:center;font-size:10.5px;color:var(--mu);line-height:1.25;display:grid;align-content:center;min-width:58px}
+.tiger-mid{flex:none;text-align:center;font-size:11px;color:var(--mu);line-height:1.25;display:grid;align-content:center;min-width:58px}
 .tiger-mid b{color:var(--gold2);font-size:15px}
 .tiger-mid b.tiger-hot{color:var(--red)}
 .tiger-bd{position:relative;width:100%;max-width:calc(100vh - 330px);max-width:calc(100dvh - 330px);aspect-ratio:1;margin:0 auto}
@@ -163,6 +166,10 @@ LS.register({
     ctx.body.innerHTML=`<div class="tiger-wrap"><div class="tiger-info"></div><div class="tiger-bd">${tgBoard()}<div class="tiger-pts"></div></div></div>`;
     const wrap=ctx.body.firstChild,info=wrap.querySelector('.tiger-info'),pts=wrap.querySelector('.tiger-pts');
     wrap.appendChild(ctx.talk);
+    // 대사는 앞 줄을 읽을 시간(0.9초 + 글자당 0.04초)을 두고, 봇은 차례 띠에 '생각 중…'을 띄운 채 0.7~2초(계산 시간 포함) 뒤에 둔다
+    let sayT=0,tip=0;
+    const say=async(id,t)=>{const w=sayT-Date.now();if(w>0)await ctx.wait(w);ctx.say(id,t);sayT=Date.now()+900+40*t.length};
+    const think=async f=>{const w=ctx.think(op.id);await ctx.wait(30);const m=f();await w;return m};
     const side=(r)=>{const p=who(r);return`<div class="tiger-side${S.turn===r&&!o?' tiger-turn':''}">${tgPc(r)}<div><b>${esc(p.name)}</b><small>${role(r)}</small></div></div>`};
     const draw=()=>{
       info.innerHTML=side(mine)+`<div class="tiger-mid"><span>잡힌 염소</span><span><b class="${S.cap>=3?'tiger-hot':''}">${S.cap}</b>/${TG_WIN}</span>${S.hand?`<span>놓을 염소 ${S.hand}</span>`:''}</div>`+side(3-mine);
@@ -185,34 +192,37 @@ LS.register({
     draw();
     ctx.card({kick:'FINAL 01',big:'호랑이와 염소',sm:`당신은 ${role(mine)} · ${jo(op.name,'은','는')} ${role(3-mine)}`});
     await ctx.wait(1900);
-    ctx.say(null,`당신은 ${role(mine)}, ${jo(op.name,'은','는')} ${role(3-mine)}입니다. 염소가 먼저 둡니다.`);
-    await ctx.wait(500);ctx.say(op.id,line(0));
+    await say(null,`당신은 ${role(mine)}, ${jo(op.name,'은','는')} ${role(3-mine)}입니다. 염소가 먼저 둡니다.`);
+    await say(op.id,line(0));
     while(!o){
       let m;
       if(S.turn===mine){
-        if(ctx.auto){await ctx.wait(150);m=tgThink(S,'m',ctx.R)}else m=await myMove();
+        // 첫 차례 한 번: 무엇을 누를지 판 옆 대화로(폰에선 아래 안내 줄이 숨겨짐)
+        if(!tip++&&!ctx.auto)await say(null,mine===1?'금색 동그라미 빈 점을 눌러 염소를 놓으십시오.':'빛나는 호랑이를 누르고, 갈 곳을 누르십시오.');
+        if(ctx.auto){await ctx.wait(150);m=tgThink(S,'m',ctx.R,1,seen)}else m=await myMove();
         myN++;
       }else{
-        ctx.hint(`${op.name} 생각 중…`);can=new Set();mv=new Set();draw();
-        await ctx.wait(450);m=tgThink(S,lv,ctx.R);
+        ctx.hint('');can=new Set();mv=new Set();draw();
+        m=await think(()=>tgThink(S,lv,ctx.R,1,seen));
         if(m.f>=0){sel=m.f;draw();await ctx.wait(350);sel=-1}
       }
       ctx.hint('');
       const before=S;S=tgNext(S,m);last=m;draw();
-      if(m.x>=0){
-        ctx.say(null,`호랑이가 염소를 잡았습니다. (${S.cap}/${TG_WIN})`);
-        if(ctx.R()<.6)ctx.say(op.id,line(mine===2?2:1));
-      }
-      if(before.hand===1&&!S.hand)ctx.say(null,'염소를 모두 놓았습니다. 이제 염소도 움직입니다.');
       o=tgOver(S)||tgRep(seen,S);
+      if(m.x>=0){
+        if(!o)ctx.flash('염소 잡힘!',mine===2?'good':'bad',`${S.cap}/${TG_WIN}마리`); // 끝나는 수면 아래 승패 알림 하나만
+        await say(null,`호랑이가 염소를 잡았습니다. ${S.cap}마리째입니다.`);
+        if(!o&&ctx.R()<.6)await say(op.id,line(mine===2?2:1));
+      }
+      if(before.hand===1&&!S.hand&&!o)await say(null,'염소를 모두 놓았습니다. 이제 염소도 움직입니다.');
       await ctx.wait(200);
     }
     const w=tgWinner(o),win=w===mine,draw0=o==='D';
-    sel=-1;can=new Set();mv=new Set();draw();
-    ctx.say(null,o==='T'?'염소 다섯 마리가 잡혔습니다. 호랑이의 승리입니다.':o==='G'?'호랑이가 더는 움직일 수 없습니다. 염소의 승리입니다.':'승부가 나지 않았습니다. 무승부, 순위는 버틴 염소 쪽이 앞섭니다.');
-    await ctx.wait(600);
-    ctx.say(op.id,line(win?2:1));
-    ctx.card({kick:'FINAL 01',big:draw0?'무승부':win?'승리':'패배',sm:draw0?`순위는 염소 쪽(${who(1).name})이 앞섭니다`:`${role(w)} 쪽 ${who(w).name} 승`});
+    sel=-1;can=new Set();mv=new Set();draw();ctx.turn(null,draw0?'무승부':`${who(w).name} 승리`);
+    ctx.flash(draw0?'무승부':win?'승리':'패배',draw0?'':win?'good':'bad',o==='T'?'염소 다섯 마리 잡힘':o==='G'?'호랑이 포위':'승부 없음');
+    await say(null,o==='T'?'염소 다섯 마리가 잡혔습니다. 호랑이의 승리입니다.':o==='G'?'호랑이가 더는 움직일 수 없습니다. 염소의 승리입니다.':'승부가 나지 않아 무승부입니다. 순위는 염소 쪽이 앞섭니다.');
+    await say(op.id,line(win?2:1));
+    ctx.card({kick:'FINAL 01',big:draw0?'무승부':win?'승리':'패배',sm:draw0?`순위는 염소 쪽(${who(1).name})이 앞섭니다`:`${who(w).name}(${role(w)}) 승리`});
     await ctx.wait(1900);
     if(!ctx.auto)await ctx.input(res=>{ctx.bar.innerHTML='<button class="btn">결과 보기</button>';ctx.bar.firstChild.onclick=()=>res()});
     ctx.bar.innerHTML='';

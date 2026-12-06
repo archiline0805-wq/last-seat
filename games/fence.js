@@ -89,7 +89,7 @@ const EXPORT={FC_N,FC_T,FC_ODDS,fcGraph,fcLoop,fcCheck,fcSolve,fcEasy,fcRegionOk
 // CORE END
 
 const mmss=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
-const PD=.4; // 판 바깥 여백(칸 단위)
+const PD=.5; // 판 바깥 여백(칸 단위). 45° 돌린 선 단추의 반대각(0.5칸)이 판 밖으로 안 나가게
 // 판 그림(게임·소개 함께 씀). st: 변마다 0 빈칸 / 1 선 / 2 ×
 function fcSvg(n,clue,st){
   const{E}=fcGraph(n),w=n+2*PD;let s=`<svg viewBox="${-PD} ${-PD} ${w} ${w}" aria-hidden="true">`;
@@ -127,18 +127,20 @@ LS.register({
     {art:`<div class="tlw"><div class="tl"><span>4:00</span>·<span>힌트 1번</span></div><div class="tlb">시간 안에 고리를 닫으면 재도전 성공</div></div>`,
      line:'그럼, 게임을 시작하겠습니다.',memo:'힌트는 틀린 선을 지우고 맞는 선 몇 개를 그어 줍니다.'},
   ]},
-  css:`
+  css:`/* 12-06 UI 최적화: 11px 미만 글씨를 11px로 */
 .fence-demo{width:min(180px,50vw)}.fence-demo svg{display:block;width:100%}
 .fence-bd{position:relative;width:min(100%,calc(100svh - 236px));aspect-ratio:1;margin:2px auto 0;border:1px solid var(--line);border-radius:12px;background:#101015;touch-action:none}
 .fence-bd svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .fence-e{position:absolute;width:${(100/Math.SQRT2/(FC_N+2*PD)).toFixed(3)}%;height:${(100/Math.SQRT2/(FC_N+2*PD)).toFixed(3)}%;transform:translate(-50%,-50%) rotate(45deg);border:0;padding:0;background:transparent;border-radius:3px;touch-action:none}
 .fence-e:focus-visible{outline-offset:-2px}
 .fence-bd.fence-ok{border-color:var(--grn);box-shadow:0 0 0 2px rgba(91,191,138,.3),0 0 24px rgba(91,191,138,.25)}
+.fence-bd.fence-hot{animation:fence-hot 1s infinite}
+@keyframes fence-hot{50%{border-color:var(--red);box-shadow:0 0 0 2px var(--red),0 0 18px rgba(224,87,77,.45)}}
 .fence-msg{font-size:13px;line-height:1.45;color:var(--gold2);text-align:center;min-height:38px;margin-top:8px;display:flex;align-items:center;justify-content:center;gap:6px}
-.fence-msg b{flex:none;font-size:10px;font-weight:900;color:#1a140a;background:var(--gold);border-radius:4px;padding:0 5px;line-height:17px}`,
+.fence-msg b{flex:none;font-size:11px;font-weight:900;color:#1a140a;background:var(--gold);border-radius:4px;padding:0 5px;line-height:17px}`,
   async play(ctx){
     const n=FC_N,P=fcGen(ctx.R,n),{E}=fcGraph(n),w=n+2*PD;
-    let st=E.map(()=>0),fin=false,hintUsed=false,win=null;
+    let st=E.map(()=>0),fin=false,hintUsed=false,win=null,hot=false;
     const pos=e=>[(e.c+(e.h?.5:0)+PD)/w*100,(e.r+(e.h?0:.5)+PD)/w*100];
     ctx.body.innerHTML=`<div class="fence-bd"><div class="fence-svg"></div>${E.map((e,i)=>{const[x,y]=pos(e);return`<button class="fence-e" data-e="${i}" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%" aria-label="${e.h?'가로':'세로'} 선 ${e.r+1}-${e.c+1}"></button>`}).join('')}</div><div class="fence-msg"></div>`;
     const bd=ctx.body.querySelector('.fence-bd'),sv=bd.querySelector('.fence-svg'),msg=ctx.body.querySelector('.fence-msg');
@@ -157,7 +159,7 @@ LS.register({
       let k=0;for(let j=0;j<order.length&&k<4;j++){const i=order[(k0+j)%order.length];if(st[i]!==1){st[i]=1;k++}}
       check();if(!fin)say('틀린 선을 지우고 맞는 선을 그어 드렸습니다.');
     };
-    check();say('점과 점 사이를 눌러 선을 그으십시오. 숫자만큼 두른 고리 하나를 만듭니다.');
+    check();say('점과 점 사이를 눌러 선을 그으십시오. 숫자에 맞는 고리 하나를 만듭니다.');
     ctx.card({kick:'PUZZLE 04',big:'울타리',sm:`${n}×${n} · 제한 시간 4분`});
     await ctx.wait(1900);
     const t0=Date.now(),left=()=>Math.max(0,Math.ceil(FC_T-(Date.now()-t0)/1000));
@@ -167,12 +169,13 @@ LS.register({
     bHint.onclick=()=>{hint();bHint.disabled=true};
     const solved=await ctx.input(res=>{
       win=res;
-      (async()=>{while(!fin){ctx.pill(mmss(left()));if(!left()){res(false);return}await ctx.wait(250)}})();
+      (async()=>{while(!fin){ctx.pill(mmss(left()));if(left()<=10&&!hot){hot=true;bd.classList.add('fence-hot');say('10초 남았습니다.')}if(!left()){res(false);return}await ctx.wait(250)}})(); // 마지막 10초는 판이 빨갛게 깜빡임
       if(ctx.auto)(async()=>{ // 자동 시험: 고리를 따라 한 변씩 긋는다
         await ctx.wait(600);for(const i of order){st[i]=1;check();await ctx.wait(400)}
       })();
     });
     fin=true;const s=left();ctx.bar.innerHTML='';
+    bd.classList.remove('fence-hot');ctx.flash(solved?'성공':'실패',solved?'good':'bad',solved?`${mmss(s)} 남기고 풀었습니다`:'시간이 다 됐습니다');
     if(solved){bd.classList.add('fence-ok');check();say(`완성입니다. ${mmss(s)} 남기고 풀었습니다.`);await ctx.wait(1500)}
     else{st=P.sol.slice();check();say('시간이 다 됐습니다. 정답은 이렇습니다.');
       if(ctx.auto)await ctx.wait(800);else await ctx.input(res=>{ctx.bar.innerHTML='<button class="btn">결과 보기</button>';ctx.bar.firstChild.onclick=()=>res()});}

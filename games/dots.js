@@ -32,10 +32,26 @@ function dtGift(S,l){
 }
 // 성격별 실력: 칸 줍기를 놓칠 확률 · 안전한 선을 못 볼 확률 · 사슬을 셀 줄 아는지
 const DT_SK={calc:[0,0,1],fox:[0,.05,1],safe:[0,0,1],greedy:[0,.05,0],loyal:[0,.05,0],bluff:[.05,.2,0],coward:[.15,0,1]};
-function dtBot(S,type){
-  const R=S.R,[miss,blind,chain]=DT_SK[type]||DT_SK.calc,pick=a=>a[Math.floor(R()*a.length)];
-  const take=dtTakes(S);if(take.length&&R()>=miss)return pick(take);
-  const safe=dtSafe(S);if(safe.length&&R()>=blind)return pick(safe);
+// 일대일 막판(안전한 선이 없을 때) 사슬을 끝까지 세어 보는 성격. 예전엔 아무도 안 세서, 막판을 읽는 사람이 일대일에서 9할 가까이 이겼다(2026-12-06)
+const DT_READ={calc:1,fox:1,safe:1,coward:1};
+// 후보 선마다 끝까지 몇 번 둬 보고(모두 성격대로, 읽기 없이) 내 칸 − 상대 최고 칸 합이 가장 큰 선
+function dtRead(S,cand,K){
+  const me=S.turn;let best=cand[0],bv=-1e9;
+  for(const l of cand){let s=0;
+    for(let k=0;k<K;k++){const T={...S,line:S.line.slice(),own:S.own.slice(),P:S.P.map(p=>({...p})),R:rng(S.moves*131+k)};dtMove(T,l);
+      while(!dtOver(T))dtMove(T,dtBot(T,T.P[T.turn].type,true));
+      s+=T.P[me].boxes-Math.max(...T.P.filter((p,i)=>i!==me).map(p=>p.boxes))}
+    if(s>bv){bv=s;best=l}}
+  return best;
+}
+// plain=true면 읽기 없이(굴려 보기 안에서 쓴다)
+function dtBot(S,type,plain){
+  const R=S.R,[miss,blind,ch]=DT_SK[type]||DT_SK.calc,chain=ch||S.n===2,pick=a=>a[Math.floor(R()*a.length)]; // 일대일에선 모두 짧은 사슬부터 내준다(아니면 사슬 셈만 해도 8할 넘게 이겼다)
+  const take=dtTakes(S),safe=dtSafe(S);
+  if(!plain&&S.n===2&&DT_READ[type]&&!safe.length){const g=dtFree(S).map(l=>[l,dtGift(S,l)]).sort((a,b)=>a[1]-b[1]);
+    const cand=[...new Set([...take.slice(0,2),...g.slice(0,4).map(x=>x[0])])];if(cand.length>1)return dtRead(S,cand,4)}
+  if(take.length&&R()>=miss)return pick(take);
+  if(safe.length&&R()>=blind)return pick(safe);
   const free=dtFree(S);
   if(!chain)return pick(free);
   const g=free.map(l=>[l,dtGift(S,l)]),m=Math.min(...g.map(x=>x[1]));
@@ -66,12 +82,12 @@ LS.register({
     {art:`<div class="dots-demo">${DBOX(['t','l','r','b dots-new'],`<b>${mono(BOTS.find(b=>b.id==='gold'))}</b>`)}</div>`,
      line:'네 번째 변을 그어 칸을 닫은 사람이 그 땅을 가집니다.',memo:'칸을 닫으면 한 번 더 그을 수 있습니다.'},
     {art:`<div class="dots-demo dots-row">${[0,1,2].map(k=>DBOX(k?['t','b']:['t','b','l dots-bad'],`<b style="animation-delay:${1100+k*350}ms">${mono(BOTS.find(b=>b.id==='fox'))}</b>`)).join('')}</div>`,
-     line:'세 번째 변을 그으면 다음 사람이 가져갑니다. 이어진 칸이라면 줄줄이 가져갑니다.',memo:'피할 수 없을 때는 가장 짧은 줄을 내주는 것이 요령입니다.'},
+     line:'칸의 세 번째 변을 그으면 다음 사람이 그 칸을 가져갑니다. 칸이 이어져 있으면 줄줄이 가져갑니다.',memo:'피할 수 없을 때는 가장 짧은 줄을 내주는 것이 요령입니다.'},
     {art:`<div class="tlw"><div class="tl"><span>선 끝</span>›<span>칸 세기</span></div><div class="tlb">칸이 가장 많은 사람이 1위</div></div>`,
      line:'선이 모두 그어지면 끝납니다. 칸을 가장 많이 가진 사람이 1위입니다.',memo:'판 크기는 참가 인원에 맞춰 달라집니다.'},
     {art:`<div class="tlw"><div class="castrow">${CAST.map(p=>mono(p)).join('')}</div><div class="kick">PLAYERS 4</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
   ]},
-  css:`
+  css:`/* 12-06 UI 최적화: 11px 미만 글씨를 11px로 */
 .dots-mini{display:grid;grid-template-columns:repeat(4,10px);gap:34px}
 .dots-mini i{width:10px;height:10px;border-radius:50%;background:var(--gold2);box-shadow:0 0 8px rgba(236,210,154,.5);animation:fin .4s backwards}
 .dots-demo{display:flex;justify-content:center}
@@ -87,7 +103,7 @@ LS.register({
 .dots-dbox b{animation:fin .5s 1s backwards}.dots-dbox b .mono{width:40px;height:40px;font-size:16px}.dots-row .dots-dbox b .mono{width:34px;height:34px;font-size:14px}
 .dots-sc{display:grid;gap:5px;margin-bottom:6px}
 .dots-p{border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:4px 2px;background:rgba(255,255,255,.02);min-width:0;display:grid;grid-template-columns:auto auto;align-items:center;justify-content:center;gap:0 5px}
-.dots-p .nm{grid-column:1/3;text-align:center;font-size:10.5px;font-weight:700;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.dots-p .nm{grid-column:1/3;text-align:center;font-size:11px;font-weight:700;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .dots-p b{font-size:16px;color:var(--gold2)}
 .dots-p.dots-on{border-color:var(--c);box-shadow:0 0 0 1.5px var(--c),0 0 14px -4px var(--c)}
 .dots-bd{position:relative;margin:4px auto 8px;border-radius:14px;transition:box-shadow .3s}
@@ -105,7 +121,9 @@ LS.register({
   async play(ctx){
     const S=dtNew(ctx.R,ctx.players),n=S.n,me=S.P.findIndex(p=>p.me),M=S.P[me];
     const info=i=>ctx.players.find(p=>p.id===S.P[i].id),nm=i=>info(i).name;
-    const ga=i=>i===me?'내가':jo(nm(i),'이','가'); // 나는 '나가' 대신 '내가'
+    const call=i=>{const x=nm(i);return x==='나'?'당신':x}; // 딜러가 부르는 이름(닉네임이 있으면 닉네임)
+    const ga=i=>jo(call(i),'이','가');
+    const line=async(id,t)=>{ctx.say(id,t);await ctx.wait(900+t.length*40)}; // 줄 간격 0.9초 + 글자당 0.04초
     ctx.body.innerHTML=`<div class="dots-sc" style="grid-template-columns:repeat(${n},minmax(0,1fr))"></div><div class="dots-bd"></div>`;
     ctx.body.appendChild(ctx.talk);
     const sc=ctx.body.querySelector('.dots-sc'),bd=ctx.body.querySelector('.dots-bd');
@@ -130,28 +148,29 @@ LS.register({
     drawSc();
     ctx.card({kick:'GAME 09',big:'땅 넓히기',sm:`점과 선 · ${S.W}×${S.H} 칸 · 참가자 ${n}명`});
     await ctx.wait(1900);
-    ctx.say(null,`${S.W*S.H}칸의 땅입니다. ${ga(S.turn)} 먼저 긋습니다.`);
+    await line(null,`${S.W*S.H}칸의 땅입니다. ${ga(S.turn)} 먼저 긋습니다.`);
     let prev=-1,streak=0,told=false;
     while(!dtOver(S)){
       const i=S.turn,p=S.P[i];ctx.pill(`${S.W*S.H-S.own.filter(x=>x>=0).length}칸 남음`);drawSc();
       if(i!==prev){streak=0;prev=i}
       let l;
       if(i===me&&!ctx.auto){
-        if(!told){told=true;ctx.say(null,'당신 차례입니다. 판이 빛나면 내 차례입니다.')}
-        ctx.hint('선을 하나 누르세요. 칸을 닫으면 한 번 더 긋습니다.');
+        if(!told){told=true;ctx.say(null,`${call(me)} 차례입니다. 두 점 사이를 눌러 선을 그으십시오.`)}
+        ctx.hint('선을 하나 누르세요. 칸을 닫으면 한 번 더 그어요.');
         l=await ctx.input(res=>{open(true);bd.onclick=e=>{const t=e.target.closest('.dots-l');if(t&&mine&&!t.disabled){open(false);bd.onclick=null;res(+t.dataset.l)}}});
         ctx.hint('');
-      }else{await ctx.wait(streak?260:i===me?120:420);l=dtBot(S,i===me?'calc':p.type)}
+      }else{if(i===me)await ctx.wait(120);else await ctx.think(p.id,streak?350:undefined);l=dtBot(S,i===me?'calc':p.type)} // 봇 생각 0.7~2초, 이어 줍기는 빠르게
       const safeBefore=dtSafe(S).length,takeBefore=dtTakes(S).length,got=dtMove(S,l);
       paint(l,got);drawSc();
-      if(got.length){streak+=got.length;if(i!==me&&streak>=3&&S.R()<.5&&!dtTakes(S).length)ctx.say(p.id,TAKEL[p.type]||'좋아.')}
-      else{if(streak>=2)ctx.say(null,`${ga(i)} ${streak}칸을 가져갔습니다.`);
-        if(i!==me&&!safeBefore&&!takeBefore&&dtTakes(S).length&&S.R()<.4)ctx.say(p.id,GIVEL[p.type]||'…');}
+      if(got.length){streak+=got.length;if(i!==me&&streak>=3&&Math.random()<.5&&!dtTakes(S).length)await line(p.id,TAKEL[p.type]||'좋아.')}
+      else{if(streak>=3)ctx.flash(`${streak}칸 획득`,i===me?'good':'',call(i));
+        if(streak>=2)await line(null,`${ga(i)} ${streak}칸을 가져갔습니다.`);
+        if(i!==me&&!safeBefore&&!takeBefore&&dtTakes(S).length&&Math.random()<.4)await line(p.id,GIVEL[p.type]||'…');}
     }
     drawSc();
     const order=dtRank(S),top=S.P.find(p=>p.id===order[0]);
-    ctx.say(null,`모든 선이 그어졌습니다. 가장 넓은 땅은 ${top.boxes}칸, ${nm(S.P.indexOf(top))}의 땅입니다.`);
-    if(ctx.auto)await ctx.wait(100);
+    await line(null,`모든 선이 그어졌습니다. 가장 넓은 땅은 ${top.boxes}칸, ${call(S.P.indexOf(top))}의 땅입니다.`);
+    if(ctx.auto)await ctx.wait(1200);
     else await ctx.input(res=>{ctx.bar.innerHTML='<button class="btn">결과 보기</button>';ctx.bar.firstChild.onclick=()=>res()});
     ctx.bar.innerHTML='';
     ctx.done({order,score:Object.fromEntries(S.P.map(p=>[p.id,p.boxes])),unit:'칸',

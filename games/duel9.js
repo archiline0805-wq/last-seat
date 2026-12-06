@@ -83,7 +83,7 @@ const EXPORT={D9_N,D9_SHOW,D9_STY,D9_K,d9New,d9Val,d9Play,d9RankCard,d9Bot,d9Gue
 // CORE END
 
 const LINES={greedy:['큰 상금은 내 거야.','다 이길 거야.'],safe:['작은 건 양보할게요.','아껴 두는 중이에요.'],calc:['남은 카드를 세고 있습니다.','순서대로 갑니다.'],
-  bluff:['이번엔 9 낸다!','내 손에 9가 몇 장인 줄 알아?'],loyal:['상금 숫자만큼 낼게요.','정직하게 갑니다.'],fox:['네가 뭘 낼지 알 것 같은데.','한 끗 차이로 가져갈게.'],coward:['저, 이번엔 작은 거…','큰 건 무서워요…']};
+  bluff:['이번엔 9 낸다!','9는 아직 내 손에 있어.'],loyal:['상금 숫자만큼 낼게요.','정직하게 갑니다.'],fox:['네가 뭘 낼지 알 것 같은데.','한 끗 차이로 가져갈게.'],coward:['저, 이번엔 작은 거…','큰 건 무서워요…']};
 const CARD=(v,c='')=>`<span class="duel9-cd ${c}">${v}</span>`;
 
 LS.register({
@@ -109,7 +109,7 @@ LS.register({
      line:'아홉 판이 끝나면 상금 합이 큰 사람이 이깁니다.'},
     {art:`<div class="tlw"><div class="castrow">${mono(CAST[0])}<span class="duel9-vs">VS</span>${mono(CAST[6])}</div><div class="kick">1 : 1</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
   ]},
-  css:`
+  css:`/* 12-06 UI 최적화: 11px 미만 글씨를 11px로 */
 .duel9-sc{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;margin-bottom:8px}
 .duel9-pl{display:flex;align-items:center;gap:7px;border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:5px 8px;min-width:0}
 .duel9-pl.duel9-me{border-color:rgba(236,210,154,.4)}
@@ -118,14 +118,14 @@ LS.register({
 .duel9-vs{font-size:11px;font-weight:900;color:var(--gold);letter-spacing:.1em}
 .duel9-mid{display:flex;align-items:center;gap:10px;margin-bottom:8px}
 .duel9-pz{flex:none;width:64px;height:76px;border:1px solid var(--gold2);border-radius:10px;display:grid;place-items:center;align-content:center;background:linear-gradient(180deg,#221d12,#121014);box-shadow:0 0 18px rgba(201,164,92,.25)}
-.duel9-pz small{font-size:10.5px;color:var(--mu)}.duel9-pz b{font-size:30px;font-weight:900;color:var(--gold2);line-height:1.1}.duel9-pz i{font-style:normal;font-size:10px;color:var(--gold)}
+.duel9-pz small{font-size:11px;color:var(--mu)}.duel9-pz b{font-size:30px;font-weight:900;color:var(--gold2);line-height:1.1}.duel9-pz i{font-style:normal;font-size:11px;color:var(--gold)}
 .duel9-hs{flex:1;min-width:0;display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:3px}
 .duel9-h{border:1px solid rgba(255,255,255,.08);border-radius:6px;text-align:center;padding:3px 0;font-size:12px;font-weight:800;color:var(--mu);line-height:1.3;min-height:38px}
-.duel9-h small{display:block;font-size:9.5px;font-weight:700}
+.duel9-h small{display:block;font-size:11px;font-weight:700}
 .duel9-h.duel9-w{border-color:var(--grn);color:var(--grn)}.duel9-h.duel9-l{border-color:var(--red);color:var(--red)}.duel9-h.duel9-t{border-color:var(--gold);color:var(--gold)}
 .duel9-h.duel9-now{border-color:var(--gold2);color:var(--gold2)}
 .duel9-op{display:flex;align-items:center;gap:6px;margin-bottom:8px;font-size:11.5px;color:var(--mu)}
-.duel9-op>span:first-child{flex:none;white-space:nowrap;line-height:1.25;max-width:76px;overflow:hidden;text-overflow:ellipsis}.duel9-op small{display:block;font-size:10px}
+.duel9-op>span:first-child{flex:none;white-space:nowrap;line-height:1.25;max-width:76px;overflow:hidden;text-overflow:ellipsis}.duel9-op small{display:block;font-size:11px}
 .duel9-oc{flex:1;display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:3px}
 .duel9-cd{display:grid;place-items:center;height:26px;border:1px solid var(--line);border-radius:6px;font-weight:900;font-size:13px;color:var(--gold2);background:#15151a;animation:fin .4s backwards}
 .duel9-cd.duel9-x{color:var(--red);text-decoration:line-through;border-color:rgba(224,87,77,.5);background:#1a1012}
@@ -162,8 +162,8 @@ LS.register({
     await ctx.wait(1900);
     while(S.round<D9_N){
       const V=d9Val(S),k=S.round+1;
-      ctx.pill(`${k}/${D9_N}판`);drawMid();
-      const dl=`${k}번째 상금은 ${S.prizes[S.round]}입니다.`+(S.carry?` 이월까지 ${V}.`:'');ctx.say(null,dl);
+      ctx.pill(`${k}/${D9_N}판`);drawMid();ctx.picked(null);
+      const dl=`${k}번째 상금은 ${S.prizes[S.round]}점입니다.`+(S.carry?` 이월을 더해 ${V}점.`:'');ctx.say(null,dl);
       // 말 사이엔 읽을 시간(0.9초+글자당 0.04초)
       if(ctx.R()<.4){await ctx.wait(900+40*dl.length);const L=LINES[op.type]||LINES.calc;ctx.say(op.id,L[Math.floor(ctx.R()*L.length)])}
       let mine;
@@ -171,33 +171,41 @@ LS.register({
       else{
         sel=null;
         mine=await ctx.input(res=>{
-          drawHand(true);ctx.hint('낼 카드를 고르세요. 상대는 승패만 압니다.');
+          drawHand(true);ctx.hint('낼 카드를 고르십시오. 상대는 승패만 압니다.');
           ctx.bar.innerHTML='<button class="btn" disabled>카드를 고르세요</button>';const go=ctx.bar.firstChild;
           hand.onclick=e=>{const t=e.target.closest('button');if(!t||t.disabled)return;const v=+t.dataset.v;if(!me.hand.includes(v))return;
             sel=v;drawHand(true);go.disabled=false;go.textContent=`${v} 내기`};
           go.onclick=()=>{if(sel!=null&&me.hand.includes(sel))res(sel)};
         });
         hand.onclick=null;ctx.hint('');
-        // 상대도 바로 내지 않고 잠깐 고민한다(0.7~1.6초)
         ctx.bar.innerHTML=`<button class="btn" disabled>${esc(jo(oi.name,"이","가"))} 고르는 중…</button>`;drawHand(false);
-        await ctx.wait(700+ctx.R()*900);ctx.bar.innerHTML='';
       }
+      // 상대도 바로 내지 않고 잠깐 고민한다(0.7~1.6초, 차례 띠에 '생각 중…') → 둘 다 고르면 공개
+      ctx.picked(me.id);await ctx.think(op.id,700+ctx.R()*900);ctx.picked(op.id);ctx.bar.innerHTML='';
       const r=d9Play(S,mine,d9Bot(S,op));
       sel=null;drawHand(false);drawSc();drawMid();
       await ctx.wait(300);
-      if(r.winner===me.id)ctx.say(null,`내 카드 ${mine}, 당신의 승리입니다. 상금 +${r.V}`);
-      else if(r.winner)ctx.say(null,`내 카드 ${mine}, ${oi.name}의 승리입니다. 상금 +${r.V}`);
-      else ctx.say(null,`같은 수 ${mine}! 상금은 ${S.round<D9_N?'다음 판으로 넘어갑니다':'사라집니다'}.`);
+      ctx.flash(r.winner===me.id?'승리':r.winner?'패배':'무승부',r.winner===me.id?'good':r.winner?'bad':'',r.winner===me.id?`상금 ${r.V}점을 얻었습니다`:r.winner?`${jo(oi.name,'이','가')} 상금 ${r.V}점을 가져갑니다`:S.round<D9_N?'상금은 다음 판으로':'상금이 사라집니다');
+      if(r.winner===me.id)ctx.say(null,`낸 카드 ${mine}, 당신의 승리입니다. 상금 ${r.V}점.`);
+      else if(r.winner)ctx.say(null,`낸 카드 ${mine}, ${oi.name}의 승리입니다. 상금 ${r.V}점.`);
+      else ctx.say(null,`같은 수 ${mine}입니다. 상금은 ${S.round<D9_N?'다음 판으로 넘어갑니다':'사라집니다'}.`);
       if(r.rev){await ctx.wait(1500);
-        if(r.rev[op.id]!=null)ctx.say(null,`공개: ${jo(oi.name,'이','가')} 쓴 카드 중 ${r.rev[op.id]}.`);
-        if(r.rev[me.id]!=null){await ctx.wait(1300);ctx.say(null,`${oi.name}에게도 내 카드 하나가 공개됩니다: ${r.rev[me.id]}.`)}
+        if(r.rev[op.id]!=null)ctx.say(null,`${jo(oi.name,'이','가')} 쓴 카드 하나를 공개합니다. ${r.rev[op.id]}입니다.`);
+        if(r.rev[me.id]!=null){await ctx.wait(1300);ctx.say(null,`당신이 쓴 카드 ${r.rev[me.id]}도 ${oi.name}에게 공개됩니다.`)}
         drawMid();drawHand(false);
       }
       if(ctx.auto)await ctx.wait(120);
-      else await ctx.input(res=>{ctx.bar.innerHTML=`<button class="btn">${S.round<D9_N?'다음 판':'결과 보기'}</button>`;ctx.bar.firstChild.onclick=()=>res()});
+      else if(S.round<D9_N)await ctx.input(res=>{ctx.bar.innerHTML='<button class="btn">다음 판</button>';ctx.bar.firstChild.onclick=()=>res()});
       ctx.bar.innerHTML='';
     }
     const order=d9Rank(S),score={};for(const p of S.P)score[p.id]=p.score;
+    const win=order[0]===me.id;
+    await ctx.wait(1900); // 마지막 판 알림(1.5초)과 대사를 읽은 뒤 최종 결과
+    ctx.turn(null,`${win?mi.name:oi.name} 승리`);
+    ctx.flash(win?'최종 승리':'최종 패배',win?'good':'bad',`상금 ${me.score} 대 ${op.score}`);
+    await ctx.wait(1600);
+    if(!ctx.auto)await ctx.input(res=>{ctx.bar.innerHTML='<button class="btn">결과 보기</button>';ctx.bar.firstChild.onclick=()=>res()});
+    ctx.bar.innerHTML='';
     ctx.done({order,score,unit:'점',mine:[['상금',me.score],['이긴 판',me.won+'판'],['상대 상금',op.score]],note:`${oi.name}의 카드: ${op.used.join(' · ')}`});
   }
 });

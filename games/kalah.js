@@ -39,18 +39,19 @@ function kaNega(b,p,d,a,bt){
     const v=r.end?kaFinal(nb,p):r.extra?kaNega(nb,p,d-1,a,bt):-kaNega(nb,1-p,d-1,-bt,-a);
     if(v>best){best=v;if(v>a){a=v;if(a>=bt)break}}}
   return best}
+// 12-06 가장 좋은 수와 1알 차이 안의 수 중 무작위: 늘 같은 응수면 사람이 이긴 수순을 되풀이할 수 있다
 function kaBot(S,type){
   const R=S.R,p=S.turn,lv=KA_LV[type]||2,mv=shuffle(kaMoves(S.b,p),R);
   if(mv.length===1||(lv===1&&R()<.25))return mv[0]; // 약한 봇의 실수: 아무 구멍
-  const D=KA_DEPTH[lv];let best=mv[0],a=-Infinity;
-  for(const k of mv){const nb=S.b.slice(),r=kaSow(nb,p,k);
-    const v=r.end?kaFinal(nb,p):r.extra?kaNega(nb,p,D-1,a,Infinity):-kaNega(nb,1-p,D-1,-Infinity,-a);
-    if(v>a){a=v;best=k}}
-  return best}
+  const D=KA_DEPTH[lv],vs=[];let a=-Infinity;
+  for(const k of mv){const nb=S.b.slice(),r=kaSow(nb,p,k),lo=a-1.5; // 1알 차이 안이면 정확한 값(점수는 정수라 .5를 둬야 경계값이 안 섞인다)
+    const v=r.end?kaFinal(nb,p):r.extra?kaNega(nb,p,D-1,lo,Infinity):-kaNega(nb,1-p,D-1,-Infinity,-lo);
+    vs.push([k,v]);if(v>a)a=v}
+  const ok=vs.filter(x=>x[1]>=a-1);return ok[Math.floor(R()*ok.length)][0]}
 // 결과: 창고가 많은 쪽 승, 동점이면 후수 승
 function kaWinner(S){const s0=S.b[6],s1=S.b[13];return s0>s1?0:s1>s0?1:S.first^1}
 function kaResult(S){const w=kaWinner(S),score={};score[S.P[0].id]=S.b[6];score[S.P[1].id]=S.b[13];return{order:[S.P[w].id,S.P[w^1].id],score}}
-const EXPORT={KA_SEEDS,KA_LV,KA_DEPTH,kaStore,kaNew,kaSow,kaPlay,kaMoves,kaBot,kaWinner,kaResult};
+const EXPORT={KA_SEEDS,KA_LV,KA_DEPTH,kaStore,kaNew,kaSow,kaPlay,kaMoves,kaNega,kaBot,kaWinner,kaResult};
 // CORE END
 
 const TALK={
@@ -84,10 +85,10 @@ LS.register({
 <li>마지막 씨앗이 <b>내 쪽 빈 구멍</b>에 떨어지고 맞은편에 씨앗이 있으면, 둘 다 잡아 내 창고에 넣어요.</li>
 <li>어느 한쪽 구멍 6개가 모두 비면 끝나요. 남은 씨앗은 각자 창고로 가고, 창고가 많은 쪽이 이겨요. 동점이면 후수가 이겨요.</li>
 <li>상대 실력은 성격 따라 달라요. 계산기·여우는 강함, 황금손·허풍선·의리는 보통, 짠물·토끼는 약함.</li></ol>`,
-  intro:{kick:'FINAL 05',slides:[
-    {art:`<div class="tcard"><div class="kick">FINAL 05</div><div class="tt serif">만칼라</div><div class="ts">FINAL · 1:1 대결</div><div class="ln2"></div></div>`,line:'결승 다섯 번째 보드, 만칼라를 소개하겠습니다.'},
+  intro:{kick:'FINAL 04',slides:[
+    {art:`<div class="tcard"><div class="kick">FINAL 04</div><div class="tt serif">만칼라</div><div class="ts">FINAL · 1:1 대결</div><div class="ln2"></div></div>`,line:'결승 네 번째 보드, 만칼라를 소개하겠습니다.'},
     {art:boardHTML([0,5,5,5,5,4,0,4,4,4,4,4,4,0],DL,{sm:1,cls:{0:'kalah-src',1:'kalah-hot',2:'kalah-hot',3:'kalah-hot',4:'kalah-hot'}}),
-     line:'구멍마다 씨앗 넷. 내 구멍 하나를 골라 씨앗을 모두 집고, 다음 칸부터 한 알씩 뿌립니다.',memo:'왼쪽 줄과 아래 창고가 참가자의 것입니다. 상대 창고는 건너뜁니다.'},
+     line:'구멍마다 씨앗 넷. 내 구멍 하나를 골라 씨앗을 모두 집고, 다음 칸부터 한 알씩 뿌립니다.',memo:'왼쪽 줄과 아래 창고가 당신의 것입니다. 상대 창고는 건너뜁니다.'},
     {art:boardHTML([4,4,0,5,5,5,1,4,4,4,4,4,4,0],DL,{sm:1,cls:{2:'kalah-src',6:'kalah-hot'}}),
      line:'마지막 씨앗이 내 창고에 들어가면, 한 번 더 둡니다.',memo:'창고까지 남은 칸 수와 씨앗 수가 같은 구멍을 찾으십시오.'},
     {art:boardHTML([1,0,6,6,5,5,2,4,5,4,0,7,5,3],DL,{sm:1,cls:{0:'kalah-src',1:'kalah-cap',11:'kalah-cap'}}),
@@ -96,14 +97,14 @@ LS.register({
      line:'한쪽 구멍 여섯 개가 모두 비면 끝납니다. 창고에 씨앗이 더 많은 쪽이 이깁니다.',memo:'남은 씨앗은 각자의 창고로 갑니다. 동점이면 후수가 이깁니다.'},
     {art:`<div class="tlw"><div class="kalah-pile">${beads(24,1,24)}</div><div class="kick">SEEDS 48</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
   ]},
-  css:`
+  css:`/* 12-06 UI 최적화: 11px 미만 글씨를 11px로 */
 .kalah-bd{border-radius:18px;padding:7px;background:linear-gradient(160deg,#5b3e22,#3a2613);border:1px solid rgba(224,193,128,.35);box-shadow:0 12px 30px -12px #000,inset 0 1px 0 rgba(255,255,255,.08);margin-top:6px}
 .kalah-store{display:flex;align-items:center;gap:6px;height:42px;border-radius:21px;padding:0 14px;background:radial-gradient(ellipse at 50% 40%,#1b120a,#2c1d10);box-shadow:inset 0 2px 6px rgba(0,0,0,.7);transition:box-shadow .2s}
 .kalah-store>b{font-size:21px;font-weight:900;color:var(--gold2);min-width:26px;text-align:right}
 .kalah-sl{flex:none;font-size:11px;font-weight:800;color:var(--gold);max-width:44%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kalah-store .kalah-sd{flex:1;justify-content:center;max-height:24px}
 .kalah-store.kalah-on{box-shadow:inset 0 2px 6px rgba(0,0,0,.7),0 0 0 2px var(--gold2),0 0 14px rgba(236,210,154,.4)}
-.kalah-lab{display:flex;justify-content:space-between;font-size:10.5px;font-weight:800;color:var(--gold);padding:3px 10px 2px;letter-spacing:.04em}
+.kalah-lab{display:flex;justify-content:space-between;font-size:11px;font-weight:800;color:var(--gold);padding:3px 10px 2px;letter-spacing:.04em}
 .kalah-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 8px;margin-bottom:5px}
 .kalah-pit{display:flex;align-items:center;gap:6px;height:40px;min-width:0;border:1px solid transparent;border-radius:20px;padding:0 12px;color:var(--tx);background:radial-gradient(ellipse at 50% 40%,#1b120a,#2c1d10);box-shadow:inset 0 2px 6px rgba(0,0,0,.7);transition:border-color .15s,background .15s,box-shadow .15s;font:inherit}
 .kalah-pit>b{flex:none;min-width:18px;font-size:15px;font-weight:900;color:var(--gold2)}
@@ -125,14 +126,17 @@ button.kalah-pit:disabled{cursor:default}
 .kalah-sm .kalah-pit{height:22px;padding:0 6px;gap:3px;border-radius:11px}.kalah-sm .kalah-pit>b{font-size:11px;min-width:10px}
 .kalah-sm .kalah-sd{max-height:16px;gap:1px}.kalah-sm .kalah-sd i{width:5px;height:5px}
 .kalah-pile{display:flex;flex-wrap:wrap;gap:4px;width:150px;justify-content:center}.kalah-pile i{width:16px;height:16px;border-radius:50%;box-shadow:inset -2px -2px 3px rgba(0,0,0,.45),inset 2px 2px 2px rgba(255,255,255,.4);animation:fin .4s backwards}
-@media (max-height:740px){.kalah-pit{height:38px}.kalah-store{height:40px}}`,
+/* 누를 곳 40px 이상: 짧은 폰에서 38→40 */@media (max-height:740px){.kalah-pit{height:40px}.kalah-store{height:40px}}`,
   async play(ctx){
     const me=ctx.players.find(p=>p.me)||ctx.players[0],op=ctx.players.find(p=>p!==me);
     const S=kaNew(ctx.R,[me,op]),lv=KA_LV[op.type]||2,T=TALK[op.type]||TALK.calc,on=esc(op.name);
     const lab=['내 창고',`${on} 창고 · ${KA_LVN[lv]}`,'내 구멍',`${on} 구멍`];
     ctx.body.innerHTML=boardHTML(S.b,lab);ctx.body.appendChild(ctx.talk);
     const bd=ctx.body.querySelector('.kalah-bd'),cells=[];bd.querySelectorAll('[data-c]').forEach(e=>{cells[+e.dataset.c]=e});
-    let V=S.b.slice();
+    let V=S.b.slice(),sayT=0;
+    // 대사는 앞 줄을 읽을 시간(0.9초 + 글자당 0.04초)을 두고, 봇은 차례 띠에 '생각 중…'을 띄운 채 0.7~2초(계산 시간 포함) 뒤에 둔다
+    const say=async(id,t)=>{const w=sayT-Date.now();if(w>0)await ctx.wait(w);ctx.say(id,t);sayT=Date.now()+900+40*t.length};
+    const think=async f=>{const w=ctx.think(op.id);await ctx.wait(30);const m=f();await w;return m};
     const draw=(cls={},can=false)=>{for(let i=0;i<14;i++){const e=cells[i],st=i===6||i===13;
       e.innerHTML=st?storeIn(V,i,lab[i===6?0:1]):pitIn(V,i);
       e.className=(st?'kalah-store'+(i===6?' kalah-mys':'')+(!S.over&&kaStore(S.turn)===i?' kalah-on':''):'kalah-pit'+(i>6?' kalah-opp':''))+(i<6&&can&&V[i]?' kalah-can':'')+(cls[i]?' '+cls[i]:'');
@@ -142,34 +146,38 @@ button.kalah-pit:disabled{cursor:default}
       V[src]=0;draw({[src]:'kalah-src'});await ctx.wait(per);
       for(const i of r.path){V[i]++;draw({[src]:'kalah-src',[i]:'kalah-hot'});await ctx.wait(per)}
       if(r.cap){await ctx.wait(200);draw({[r.cap.at]:'kalah-cap',[r.cap.opp]:'kalah-cap'});
-        ctx.say(null,`잡기! 씨앗 ${r.cap.n}개가 ${r.p===0?'참가자':op.name} 창고로.`);await ctx.wait(700);
+        if(!r.end)ctx.flash('잡기!',r.p===0?'good':'bad',`씨앗 ${r.cap.n}개`); // 끝나는 수면 아래 승패 알림 하나만
+        await say(null,`잡기! 씨앗 ${r.cap.n}개가 ${r.p===0?'당신':op.name} 창고로 갑니다.`);await ctx.wait(700);
         V[kaStore(r.p)]+=r.cap.n;V[r.cap.at]=V[r.cap.opp]=0;draw({[kaStore(r.p)]:'kalah-hot'});await ctx.wait(350)}
-      if(r.end){ctx.say(null,`${!r.end[0]&&!r.end[1]?'양쪽':r.end[0]?op.name+' 쪽':'참가자 쪽'} 구멍이 비었습니다. 남은 씨앗은 각자 창고로.`);await ctx.wait(800)}
+      if(r.end){await say(null,`${!r.end[0]&&!r.end[1]?'양쪽':r.end[0]?op.name+' 쪽':'당신 쪽'} 구멍이 비었습니다. 남은 씨앗은 각자 창고로 갑니다.`);await ctx.wait(800)}
       V=S.b.slice();draw()};
     draw();
-    ctx.card({kick:'FINAL 05',big:'만칼라',sm:`${S.first===0?'내가 먼저 둡니다':jo(op.name,'이','가')+' 먼저 둡니다'} · 씨앗 48개`});
+    ctx.card({kick:'FINAL 04',big:'만칼라',sm:`${S.first===0?'당신이 먼저 둡니다':jo(op.name,'이','가')+' 먼저 둡니다'} · 씨앗 48개`});
     await ctx.wait(1900);
-    ctx.say(null,S.first===0?'참가자가 먼저 둡니다. 왼쪽 줄입니다.':`${jo(op.name,'이','가')} 먼저 둡니다.`);
-    await ctx.wait(500);ctx.say(op.id,T.hi);
-    let spoke=-9,extras=0;
+    await say(null,S.first===0?'당신이 먼저 둡니다. 빛나는 왼쪽 구멍을 누르십시오.':`${jo(op.name,'이','가')} 먼저 둡니다.`);
+    await say(op.id,T.hi);
+    let spoke=-9,extras=0,tip=S.first===0;
     while(!S.over){
       const p=S.turn,mine=p===0;
       ctx.pill(mine?'내 차례':`${op.name} 차례`);
       let k;
-      if(mine&&!ctx.auto)k=await ctx.input(res=>{draw({},true);ctx.hint('씨앗을 뿌릴 내 구멍(왼쪽 줄)을 누르세요.');
+      if(mine&&!ctx.auto&&!tip++)await say(null,'빛나는 왼쪽 구멍을 누르면 씨앗을 뿌립니다.'); // 나중에 둘 때 첫 차례 한 번
+      if(mine&&!ctx.auto)k=await ctx.input(res=>{draw({},true);ctx.hint('뿌릴 내 구멍(왼쪽 줄)을 누르세요.');
         bd.onclick=e=>{const t=e.target.closest('button.kalah-pit');if(!t||t.disabled)return;const k=+t.dataset.c;
           if(!Number.isInteger(k)||k<0||k>5||!S.b[k])return;bd.onclick=null;ctx.hint('');res(k)}});
-      else{draw();await ctx.wait(mine?150:550);k=kaBot(S,mine?'calc':op.type)}
+      else if(mine){draw();await ctx.wait(150);k=kaBot(S,'calc')}
+      else{draw();k=await think(()=>kaBot(S,op.type))}
       const r=kaPlay(S,k);if(!r)continue;
       await anim(r);
       // 한 번 더: 처음엔 딜러가 규칙을 짚고, 그 뒤엔 내 차례일 때만 짧게
-      if(r.extra&&(extras++<1||mine)){ctx.say(null,extras===1?'창고에서 끝나 한 번 더 둡니다.':'한 번 더 두십시오.');await ctx.wait(400)}
-      if(!mine&&(r.cap||r.extra)&&S.moves-spoke>4&&ctx.R()<.55){spoke=S.moves;ctx.say(op.id,r.cap?T.cap:T.extra);await ctx.wait(300)}
+      if(r.extra&&(extras++<1||mine))await say(null,extras===1?'창고에서 끝나 한 번 더 둡니다.':'한 번 더 두십시오.');
+      if(!mine&&(r.cap||r.extra)&&S.moves-spoke>4&&ctx.R()<.55){spoke=S.moves;await say(op.id,r.cap?T.cap:T.extra)}
     }
     ctx.pill('끝');
     const s0=S.b[6],s1=S.b[13],w=kaWinner(S),iWin=w===0;
-    ctx.say(null,s0===s1?`${s0} : ${s1} 동점입니다. 규칙대로 후수 ${w===0?'참가자':op.name}의 승리입니다.`:`최종 ${s0} : ${s1}. ${iWin?'참가자':op.name}의 승리입니다.`);
-    await ctx.wait(500);ctx.say(op.id,iWin?T.lose:T.win);
+    ctx.turn(null,`${iWin?me.name:op.name} 승리`);ctx.flash(iWin?'승리':'패배',iWin?'good':'bad',`창고 ${s0} : ${s1}`);
+    await say(null,s0===s1?`${s0} : ${s1} 동점입니다. 규칙대로 후수 ${w===0?'당신':op.name}의 승리입니다.`:`최종 ${s0} : ${s1}. ${iWin?'당신':op.name}의 승리입니다.`);
+    await say(op.id,iWin?T.lose:T.win);
     if(ctx.auto)await ctx.wait(300);
     else await ctx.input(res=>{ctx.bar.innerHTML='<button class="btn">결과 보기</button>';ctx.bar.firstChild.onclick=()=>res()});
     ctx.bar.innerHTML='';

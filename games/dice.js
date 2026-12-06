@@ -6,16 +6,20 @@ function diNew(R,players){return{R,start:0,bid:null,by:-1,out:[],rounds:0,P:play
 const diAlive=S=>S.P.filter(p=>p.n>0);
 const diTotal=S=>S.P.reduce((a,p)=>a+p.n,0);
 const diNext=(S,i)=>{let j=i;do{j=(j+1)%S.P.length}while(S.P[j].n===0);return j};
-function diRoll(S){for(const p of S.P)p.d=Array.from({length:p.n},()=>1+Math.floor(S.R()*6)).sort((a,b)=>a-b);S.bid=null;S.by=-1;S.turn=S.start;S.rounds++}
+function diRoll(S){for(const p of S.P)p.d=Array.from({length:p.n},()=>1+Math.floor(S.R()*6)).sort((a,b)=>a-b);S.bid=null;S.by=-1;S.turn=S.start;S.rounds++;S.rb=[]}
 const diHas=(d,f)=>d.filter(x=>x===f||x===1).length;
 const diCount=(S,f)=>S.P.reduce((a,p)=>a+diHas(p.d,f),0);
 const diLegal=(S,q,f)=>Number.isInteger(q)&&Number.isInteger(f)&&f>=2&&f<=6&&q>=1&&q<=diTotal(S)&&(!S.bid||q>S.bid.q||(q===S.bid.q&&f>S.bid.f));
 // 모르는 주사위 u개 중 need개 이상이 (그 눈 또는 1)일 확률
 function diProb(u,need){if(need<=0)return 1;if(need>u)return 0;let s=0,c=1;for(let k=0;k<=u;k++){if(k>=need)s+=c*Math.pow(1/3,k)*Math.pow(2/3,u-k);c=c*(u-k)/(k+1)}return s}
+// 이번 라운드에 눈 f를 처음 꺼낸 사람이 남이면(허세 성격은 빼고) 그 사람이 f를 하나쯤 가졌다고 읽는다(대화창에 다 보이는 정보). 따라 부른 사람은 세지 않는다
+// 공개 때 자기가 꺼낸 눈이 하나도 없던 사람(fib)은 기억해 두고 믿지 않는다
+const diSeen=(S,p,f)=>{const x=(S.rb||[]).find(x=>x.f===f);return x&&S.P[x.i].id!==p.id&&S.P[x.i].type!=='bluff'&&!S.P[x.i].fib?1:0};
 // 봇: 지금 선언이 맞을 확률이 성격별 기준보다 낮으면 의심, 아니면 가장 그럴듯한 올리기
+const DI_READ={calc:1,fox:1,loyal:1}; // 남의 선언까지 읽는 성격(나머지는 자기 주사위만 본다)
 const DI_T={greedy:.3,safe:.5,calc:.42,bluff:.32,loyal:.45,fox:.4,coward:.55};
 function diBot(S,p){
-  const R=S.R,T=diTotal(S),U=T-p.n,b=S.bid,P=(q,f)=>diProb(U,q-diHas(p.d,f));
+  const R=S.R,T=diTotal(S),U=T-p.n,b=S.bid,P=(q,f)=>{const m=DI_READ[p.type]?Math.min(diSeen(S,p,f),U):0;return diProb(U-m,q-diHas(p.d,f)-m)};
   if(b){const pt=P(b.q,b.f);if(pt<(DI_T[p.type]||.42)+(R()-.5)*.12)return{call:true}}
   const c=[];
   for(let f=2;f<=6;f++){const exp=diHas(p.d,f)+U/3,lo=b?(f>b.f?b.q:b.q+1):Math.max(1,Math.floor(exp*.6));
@@ -34,8 +38,9 @@ function diAct(S,act){
   const i=S.turn,p=S.P[i],b=S.bid;let a=act||{};
   if(!a.call&&!diLegal(S,a.q,a.f))a=!b?{call:true}:diLegal(S,b.q+1,b.f)?{q:b.q+1,f:b.f}:{call:true};
   if(a.call&&!b)a={q:1,f:p.d.find(x=>x>1)||2};
-  if(!a.call){S.bid={q:a.q,f:a.f};S.by=i;S.turn=diNext(S,i);return{type:'bid',id:p.id,q:a.q,f:a.f}}
+  if(!a.call){S.bid={q:a.q,f:a.f};S.by=i;S.turn=diNext(S,i);(S.rb=S.rb||[]).push({i,f:a.f});return{type:'bid',id:p.id,q:a.q,f:a.f}}
   const cnt=diCount(S,b.f),ok=cnt>=b.q,li=ok?i:S.by,loser=S.P[li];
+  for(let f=2;f<=6;f++){const x=(S.rb||[]).find(x=>x.f===f);if(x&&!diHas(S.P[x.i].d,f))S.P[x.i].fib=(S.P[x.i].fib||0)+1}
   loser.n--;const out=loser.n===0;if(out)S.out.push(loser.id);
   S.start=out?diNext(S,li):li;
   return{type:'call',id:p.id,by:S.P[S.by].id,bid:b,cnt,ok,loser:loser.id,out,dice:S.P.map(x=>({id:x.id,d:x.d.slice()}))};
@@ -44,14 +49,14 @@ const diOver=S=>diAlive(S).length<=1;
 function diRank(S){return[...diAlive(S).map(p=>p.id),...S.out.slice().reverse()]}
 // 봇끼리(또는 나 포함) 끝까지: pick(S,p)가 있으면 그 사람 수는 pick으로
 function diFinish(S,pick){let g=0;while(!diOver(S)&&g++<5000){diRoll(S);let r;do{const p=S.P[S.turn];r=diAct(S,pick&&p.me?pick(S,p):diBot(S,p))}while(r.type!=='call')}}
-const EXPORT={DI_DICE,diNew,diAlive,diTotal,diRoll,diHas,diCount,diLegal,diProb,diBot,diAct,diOver,diRank,diFinish};
+const EXPORT={DI_DICE,diNew,diAlive,diTotal,diRoll,diHas,diCount,diLegal,diProb,diSeen,diBot,diAct,diOver,diRank,diFinish};
 // CORE END
 
 const FN={2:'2가',3:'3이',4:'4가',5:'5가',6:'6이'},FW={2:'2와',3:'3과',4:'4와',5:'5와',6:'6과'};
 const PIP={1:[[12,12]],2:[[7,7],[17,17]],3:[[7,7],[12,12],[17,17]],4:[[7,7],[17,7],[7,17],[17,17]],5:[[7,7],[17,7],[12,12],[7,17],[17,17]],6:[[7,6],[17,6],[7,12],[17,12],[7,18],[17,18]]};
 const DIE=(v,cls='')=>`<svg class="dice-d${v===1?' dice-one':''}${cls}" viewBox="0 0 24 24" role="img" aria-label="${v||'숨김'}"><rect x="1.5" y="1.5" width="21" height="21" rx="5"/>${v?(PIP[v]).map(([x,y])=>`<circle cx="${x}" cy="${y}" r="2.2"/>`).join(''):'<text x="12" y="16.5">?</text>'}</svg>`;
 const BIDTXT=b=>`${FN[b.f]} ${b.q}개 이상`;
-const LINES={greedy:['크게 간다.','올려, 올려!'],safe:['이 정도는 확실해요.','무리 안 해요.'],calc:['확률상 아직 괜찮습니다.','기대값 근처입니다.'],
+const LINES={greedy:['크게 간다.','올려, 올려!'],safe:['이 정도는 확실해요.','무리 안 해요.'],calc:['확률상 아직 괜찮습니다.','평균만큼만 부릅니다.'],
   bluff:['내 컵 안은 그 눈 천지야.','믿어 봐, 진짜야.'],loyal:['제 주사위만큼만요.','정직하게 올릴게요.'],fox:['다음 사람이 곤란하겠네.','슬쩍 하나만.'],coward:['저, 저는 하나만요…','의심만 안 받으면 돼요.']};
 
 LS.register({
@@ -77,7 +82,7 @@ LS.register({
     {art:`<div class="tlw"><div class="castrow">${CAST.map(p=>mono(p)).join('')}</div><div class="kick">PLAYERS 8</div></div>`,
      line:'그럼, 게임을 시작하겠습니다.'},
   ]},
-  css:`
+  css:`/* 12-06 UI 최적화: 11px 미만 글씨를 11px로 */
 .dice-d{width:26px;height:26px;flex:none;display:block}
 .dice-d rect{fill:#efe4c8;stroke:none}.dice-d circle{fill:#1a140a}
 .dice-d.dice-one rect{fill:var(--gold2)}.dice-d.dice-one circle{fill:var(--crim)}
@@ -97,7 +102,7 @@ LS.register({
 .dice-bid b{display:block;font-size:17px;font-weight:900;color:var(--gold2);line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dice-bid small{display:block;font-size:11px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dice-mine{flex:none;text-align:center}
-.dice-mine small{display:block;font-size:10.5px;color:var(--mu);margin-bottom:3px}
+.dice-mine small{display:block;font-size:11px;color:var(--mu);margin-bottom:3px}
 .dice-mine .dice-row{gap:4px}
 .dice-ps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px}
 .dice-p{border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:5px 3px;text-align:center;background:rgba(255,255,255,.02);position:relative;min-height:62px}
@@ -108,7 +113,7 @@ LS.register({
 .dice-p.dice-me{border-color:rgba(236,210,154,.35)}
 .dice-p.dice-out{opacity:.35}
 .dice-p.dice-lose{border-color:var(--crim);background:rgba(210,58,72,.14)}
-.dice-p .dice-tag{position:absolute;top:-8px;right:2px;font-size:10.5px;font-weight:900;background:#3a3830;color:var(--gold2);border-radius:6px;padding:1px 4px;line-height:14px;white-space:nowrap;display:flex;align-items:center;gap:1px}
+.dice-p .dice-tag{position:absolute;top:-8px;right:2px;font-size:11px;font-weight:900;background:#3a3830;color:var(--gold2);border-radius:6px;padding:1px 4px;line-height:14px;white-space:nowrap;display:flex;align-items:center;gap:1px}
 .dice-p .dice-tag .dice-d{width:12px;height:12px}
 .dice-pick{display:grid;gap:6px;margin-top:8px}
 .dice-q{display:flex;align-items:center;justify-content:center;gap:12px}
@@ -135,8 +140,11 @@ LS.register({
     const drawPs=(o={})=>{ps.innerHTML=S.P.map((p,i)=>{const q=info(p.id),out=p.n===0&&o.lose!==p.id;
       let cls='dice-p'+(p.me?' dice-me':'')+(out?' dice-out':'')+(o.turn===i?' dice-turn':'')+(o.lose===p.id?' dice-lose':'');
       const dice=o.reveal?(o.reveal.find(x=>x.id===p.id).d).map(v=>DIE(v,v===o.f||v===1?' dice-hit':' dice-dim')).join(''):Array.from({length:p.n},()=>DIE(0)).join('');
-      return`<div class="${cls}">${lastBy[p.id]&&!o.reveal?`<span class="dice-tag">${lastBy[p.id]}</span>`:''}${mono(q,1)}<div class="nm">${esc(q.name)}</div><div class="dice-row">${out?'<span class="mu" style="font-size:10.5px">탈락</span>':dice}</div></div>`}).join('')};
-    const say=(id,t)=>ctx.say(id,t);
+      return`<div class="${cls}">${lastBy[p.id]&&!o.reveal?`<span class="dice-tag">${lastBy[p.id]}</span>`:''}${mono(q,1)}<div class="nm">${esc(q.name)}</div><div class="dice-row">${out?'<span class="mu" style="font-size:11px">탈락</span>':dice}</div></div>`}).join('')};
+    const NM=id=>{const n=info(id).name;return id==='me'&&n==='나'?'당신':n}; // 내 이름은 닉네임(없으면 '당신')
+    // 말 한 줄은 읽을 틈(0.9초 + 글자당 0.04초)을 남기고, 다음 봇은 그 틈과 생각 시간(0.7~1.7초) 중 긴 쪽만큼 생각한다(얼굴 불 + 'OO이 생각 중…')
+    let read=0;const say=(id,t)=>{ctx.say(id,t);read=900+40*t.length},
+      think=id=>{const w=Math.max(read,700+Math.floor(ctx.R()*1000));read=0;return id?ctx.think(id,w):ctx.wait(w)},line=(id,t)=>{say(id,t);return think()};
     ctx.card({kick:'GAME 08',big:'주사위 거짓말',sm:`주사위 ${DI_DICE}개씩 · 1은 만능 · 마지막 한 명까지`});
     await ctx.wait(1900);
     S.start=S.P.indexOf(me);
@@ -149,7 +157,7 @@ LS.register({
       diRoll(S);lastBy={};st.rounds++;
       ctx.pill(`${diAlive(S).length}명 · 주사위 ${diTotal(S)}개`);
       drawBid();drawMine();drawPs({turn:S.turn});
-      say(null,`${S.rounds}라운드. 모두 굴렸습니다. ${S.P[S.turn].me?'참가자님':info(S.P[S.turn].id).name} 차례부터 선언합니다.`);
+      say(null,`${S.rounds}라운드입니다. ${jo(NM(S.P[S.turn].id),'이','가')} 먼저 선언합니다.`);
       let r;
       do{
         const i=S.turn,p=S.P[i];drawPs({turn:i});
@@ -162,15 +170,15 @@ LS.register({
             const draw=()=>{const ok=diLegal(S,q,f),pt=diProb(T-me.n,q-diHas(me.d,f));
               pick.innerHTML=`<div class="dice-q"><button data-d="-1" aria-label="1개 줄이기" ${q<=1?'disabled':''}>−</button><div><b>${q}개</b><small>이상</small></div><button data-d="1" aria-label="1개 늘리기" ${q>=T?'disabled':''}>+</button></div>
                 <div class="dice-f">${[2,3,4,5,6].map(x=>`<button data-f="${x}" aria-pressed="${x===f}" aria-label="눈 ${x}">${DIE(x)}</button>`).join('')}</div>
-                <div class="dice-pr">${ok?`내 주사위로 보면 맞을 확률 약 ${Math.round(pt*100)}%`:'지금 선언보다 높게 올려야 합니다'}</div>`;
+                <div class="dice-pr">${ok?`${b?'':'모두의 주사위를 합쳐 셉니다 · '}내 주사위로 보면 맞을 확률 약 ${Math.round(pt*100)}%`:'지금 선언보다 높게 올려야 합니다'}</div>`;
               ctx.bar.innerHTML=`<button class="btn ghost" ${b?'':'disabled'}>의심!</button><button class="btn" ${ok?'':'disabled'}>${FN[f]} ${q}개</button>`;
               const [cb,bb]=ctx.bar.children;cb.onclick=()=>res({call:true});bb.onclick=()=>res({q,f})};
             pick.onclick=e=>{const t=e.target.closest('button');if(!t||t.disabled)return;
               if(t.dataset.d)q=Math.max(1,Math.min(T,q+(+t.dataset.d)));else if(t.dataset.f)f=+t.dataset.f;draw()};
-            draw();ctx.hint(b?`${BIDTXT(b)}보다 높게 올리거나, 의심하세요.`:'첫 선언입니다. 전체 주사위를 두고 말하세요.');
+            draw();ctx.hint(b?`올릴지 의심할지 고르세요. 지금 선언은 ${BIDTXT(b)}.`:'첫 선언을 고르세요. 모두의 주사위를 두고 말합니다.');
           });
           pick.innerHTML='';ctx.bar.innerHTML='';ctx.hint('');
-        }else{await ctx.wait(p.me?150:550);act=p.me?diBot(S,{...p,type:'calc'}):diBot(S,p)}
+        }else{if(p.me)await ctx.wait(150);else await think(p.id);act=p.me?diBot(S,{...p,type:'calc'}):diBot(S,p)}
         r=diAct(S,act);
         if(r.type==='bid'){lastBy[r.id]=`${DIE(r.f)}×${r.q}`;if(p.me)st.bids++;
           const fl=!p.me&&S.R()<.25?' '+(LINES[p.type]||['…'])[Math.floor(S.R()*2)]:'';
@@ -179,14 +187,14 @@ LS.register({
       // 의심 → 공개
       const caller=info(r.id),bidder=info(r.by),loser=info(r.loser);
       if(r.id==='me'){st.calls++;if(!r.ok)st.good++}
-      say(r.id,r.id==='me'?'의심합니다!':S.R()<.5?'거짓말이지?':'의심!');
       drawPs({turn:S.P.findIndex(p=>p.id===r.id)});
-      await ctx.wait(700);
+      await line(r.id,r.id==='me'?'의심합니다!':S.R()<.5?'거짓말이지?':'의심!');
       drawPs({reveal:r.dice,f:r.bid.f,lose:r.loser});drawMine(r.bid.f);
-      say(null,`공개합니다. ${FW[r.bid.f]} 1을 세면 모두 ${r.cnt}개. ${r.ok?'선언이 맞았습니다':'선언이 틀렸습니다'}.`);
-      await ctx.wait(800);
-      say(null,r.loser==='me'?'주사위 하나를 잃으셨습니다.'+(r.out?' 탈락입니다.':''):`${jo(loser.name,'이','가')} 주사위 하나를 잃습니다.`+(r.out?` ${jo(loser.name,'은','는')} 탈락입니다.`:''));
-      if(r.out&&r.loser!=='me'){await ctx.wait(400);say(r.loser,BYE[r.loser]||'여기까지네.')}
+      if(r.out)ctx.out(r.loser);ctx.turn(null,`${NM(r.loser)} 주사위 −1`);
+      // 공개 순간: 큰 알림 하나 + 딜러 한 줄(센 개수 · 누가 잃는지)
+      ctx.flash(r.out?'탈락':r.ok?'선언 성공':'거짓 선언',r.loser==='me'?'bad':r.id==='me'||r.by==='me'?'good':'',r.out?`${NM(r.loser)} · 주사위를 모두 잃었습니다`:`${FW[r.bid.f]} 1은 모두 ${r.cnt}개`);
+      await line(null,`${FW[r.bid.f]} 1은 모두 ${r.cnt}개! `+(r.loser==='me'?'주사위를 하나 잃으셨습니다.':`${jo(loser.name,'이','가')} 주사위 하나를 잃습니다.`)+(r.out?' 탈락입니다.':''));
+      if(r.out&&r.loser!=='me')await line(r.loser,BYE[r.loser]||'여기까지네.');
       if(ctx.auto)await ctx.wait(150);
       else if(!diOver(S)&&me.n>0)await ctx.input(res=>{ctx.bar.innerHTML='<button class="btn">다음 라운드</button>';ctx.bar.firstChild.onclick=()=>res()});
       ctx.bar.innerHTML='';

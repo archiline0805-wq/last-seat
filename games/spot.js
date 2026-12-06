@@ -108,24 +108,28 @@ LS.register({
 .spot-pic{display:block;width:100%;max-width:calc((100vh - 214px)*.8);margin:0 auto 8px;padding:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#000;line-height:0;cursor:crosshair}
 .spot-pic svg{display:block;width:100%;height:auto}
 .spot-done .spot-pic{border-color:var(--grn)}
+.spot-hot .spot-pic{animation:spot-hot 1s infinite}
+@keyframes spot-hot{50%{border-color:var(--red);box-shadow:0 0 0 2px var(--red)}}
 .spot-hint{animation:spot-blink .45s infinite alternate}
 @keyframes spot-blink{to{opacity:.15}}`,
   async play(ctx){
     const P=spNew(ctx.R);let left=SP_T,hints=1,lock=true,over=false,fin=null,hintJ=-1,wrong=0;const xs=[];
     ctx.body.innerHTML=`<div class="spot-hd"><span class="spot-msg"></span><span class="spot-dots"></span></div><div class="spot-pics">${[P.A,P.B].map((O,p)=>`<button class="spot-pic" aria-label="${p?'아래':'위'} 그림">${scene(O)}</button>`).join('')}</div>`;
     const q=s=>ctx.body.querySelector(s),mk=[...ctx.body.querySelectorAll('.spot-mk')];
-    const tick=()=>ctx.pill(`${P.found.length}/${SP_N} · ${mmss(left)}`);
+    // 마지막 10초는 그림 테두리가 빨갛게 깜빡임(헛손질 −5초로 들어와도)
+    const tick=()=>{ctx.pill(`${P.found.length}/${SP_N} · ${mmss(left)}`);const h=left<=10&&!over,pics=q('.spot-pics');
+      if(h&&!pics.classList.contains('spot-hot')&&left>0)msg('10초 남았습니다.',1);pics.classList.toggle('spot-hot',h)};
     const msg=(t,bad)=>{const m=q('.spot-msg');m.textContent=t;m.classList.toggle('spot-bad',!!bad)};
     const draw=()=>{q('.spot-dots').innerHTML=P.diffs.map((d,j)=>`<i class="${P.found.includes(j)?'spot-got':''}"></i>`).join('');
       const s=P.found.map(j=>ring(P.diffs[j],'#5bbf8a')).join('')+(hintJ>=0&&!P.found.includes(hintJ)?ring(P.diffs[hintJ],'#ecd29a','spot-hint'):'')+xs.map(cross).join('');
       for(const g of mk)g.innerHTML=s;
       const hb=ctx.bar.firstChild;if(hb){hb.disabled=lock||!hints;hb.textContent=hints?'힌트 1':'힌트 끝'}};
-    const lose=()=>{if(over)return;over=true;lock=true;draw();fin(false)};
+    const lose=()=>{if(over)return;over=true;lock=true;tick();draw();ctx.flash('실패','bad','시간이 다 됐습니다');fin(false)};
     const tapAt=async(x,y)=>{if(lock)return;const t=spTap(P,x,y);
       if(t.r==='hit'){if(t.j===hintJ)hintJ=-1;tick();draw();
-        if(P.found.length===SP_N){lock=true;over=true;ctx.body.classList.add('spot-done');draw();msg('다섯 곳을 모두 찾았습니다!');fin(true)}
+        if(P.found.length===SP_N){lock=true;over=true;tick();q('.spot-pics').classList.add('spot-done');draw();msg('다섯 곳을 모두 찾았습니다!');ctx.flash('성공','good',`${mmss(left)} 남기고 찾았습니다`);fin(true)}
         else msg(`찾았습니다. ${SP_N-P.found.length}곳 남았습니다.`)}
-      else if(t.r==='miss'){wrong++;left=Math.max(0,left-SP_PEN);tick();xs.push([x,y]);draw();msg(`거기는 같습니다. −${SP_PEN}초`,1);
+      else if(t.r==='miss'){wrong++;left=Math.max(0,left-SP_PEN);tick();xs.push([x,y]);draw();msg(`거기는 같습니다. ${SP_PEN}초 감점.`,1);
         if(left<=0)return lose();
         await ctx.wait(700);xs.shift();if(!over)draw()}};
     const useHint=async()=>{if(lock||!hints)return;hints=0;hintJ=P.diffs.findIndex((d,j)=>!P.found.includes(j));draw();msg('힌트입니다. 빛나는 곳을 보십시오.');

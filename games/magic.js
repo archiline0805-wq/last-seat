@@ -87,11 +87,13 @@ LS.register({
 .magic-h.magic-hl{animation:magic-glow 1.2s 2}
 .magic-s{display:grid;place-items:center;font-size:12px;font-weight:800;color:var(--mu);min-width:0}
 .magic-s.magic-ok{color:var(--grn)}.magic-s.magic-bad{color:var(--red)}
-.magic-tray{display:grid;gap:5px;justify-content:center;margin-top:12px}
+/* 320폭에서 숫자 조각이 37px로 좁아졌음 → 40px 아래로는 안 줄고 다음 줄로 넘김(그리드 대신 줄바꿈 flex) */.magic-tray{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin-top:12px}.magic-tray .magic-t{flex:1 1 40px;max-width:46px}
 .magic-t{height:44px;border-radius:10px;border:1px solid var(--gold);background:#17150f;color:var(--gold2);font-size:18px;font-weight:900;min-width:0;padding:0}
 .magic-t:disabled{opacity:.18}
 .magic-talk{margin-top:12px}.magic-talk .talk{height:auto;min-height:56px;justify-content:center}.magic-talk .ln:not(:last-child){display:none}
 .magic-clear .magic-h,.magic-clear .magic-g{border-color:var(--grn)}
+.magic-bd.magic-hot{border-radius:12px;animation:magic-hot 1s infinite}
+@keyframes magic-hot{50%{box-shadow:0 0 0 2px var(--red),0 0 18px rgba(224,87,77,.45)}}
 @keyframes magic-glow{50%{box-shadow:0 0 0 3px var(--grn),0 0 18px var(--grn)}}`,
   async play(ctx){
     const S=mgNew(ctx.R),N=S.st.length;let left=MG_T,sel=-1,hints=1,lock=true,over=false,fin=null,warned=false;
@@ -121,6 +123,8 @@ LS.register({
       if(S.g.some(v=>v==null)){warned=false;return}
       if(!mgSolved(S.g,stg())){if(!warned){warned=true;ctx.say(null,'합이 맞지 않는 줄이 있습니다. 빨간 줄을 고치십시오.')}return}
       lock=true;sel=-1;draw();bd.classList.add('magic-clear');
+      bd.classList.toggle('magic-hot',S.k+1<N&&left<=10);
+      ctx.flash(S.k+1<N?'정답':'성공','good',S.k+1<N?'다음은 4×4':`${mmss(left)} 남기고 풀었습니다`);
       ctx.say(null,S.k+1<N?'정답입니다. 다음은 4×4입니다.':'정답입니다!');
       await ctx.wait(1600);bd.classList.remove('magic-clear');
       if(mgNext(S)){lock=false;warned=false;sel=holes()[0];tick();draw();ctx.say(null,`${S.k+1}단계, 목표 합은 ${stg().target}입니다.`)}
@@ -140,7 +144,9 @@ LS.register({
     await ctx.wait(1900);
     lock=false;sel=holes()[0];draw();ctx.say(null,`1단계, 목표 합은 ${stg().target}입니다. 아래 숫자를 눌러 빈칸을 채우십시오.`);
     const ok=await new Promise(res=>{fin=res;
-      (async()=>{while(!over){await ctx.wait(1000);if(over)return;left--;tick();if(left<=0){over=true;lock=true;draw();res(false)}}})();
+      (async()=>{while(!over){await ctx.wait(1000);if(over)return;left--;tick();
+        if(left===10){bd.classList.add('magic-hot');ctx.say(null,'10초 남았습니다.')} // 마지막 10초는 판이 빨갛게 깜빡임
+        if(left<=0){over=true;lock=true;draw();res(false)}}})();
       if(ctx.auto)(async()=>{ // 자동 시험: 1단계는 두 숫자를 바꿔 넣어 틀려 본 뒤 고치고, 2단계는 힌트를 쓰고 푼다
         const step=()=>ctx.wait(300),s0=S.st[0],v=s0.holes.map(i=>s0.sol[i]);[v[0],v[1]]=[v[1],v[0]];
         for(let j=0;j<v.length;j++){await step();tapCell(s0.holes[j]);tapTile(v[j])}
@@ -151,7 +157,8 @@ LS.register({
         const s1=S.st[1];for(const i of s1.holes){if(over||S.k>1)break;if(S.g[i]===s1.sol[i])continue;await step();tapCell(i);tapTile(s1.sol[i])}
       })();
     });
-    ctx.bar.innerHTML='';
+    ctx.bar.innerHTML='';bd.classList.remove('magic-hot');
+    if(!ok)ctx.flash('실패','bad','시간이 다 됐습니다');
     ctx.say(null,ok?'두 판을 모두 풀었습니다. 재도전 성공입니다.':'시간이 다 됐습니다.');
     await ctx.wait(1300);
     ctx.done({order:['me'],solved:ok,score:{me:ok?left:0},unit:'초',

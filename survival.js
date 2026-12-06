@@ -1,17 +1,31 @@
-// 서바이벌 「여섯 밤」: 아침 잭팟 → 낮 메인 게임 → 밤 지목 1:1 벼랑 끝 → 탈락(나는 재도전 한 번) → 둘 남으면 결승 3판 2선승
+// 서바이벌 「여섯 밤」: 아침 공동 금고 → 낮 메인 게임 → 저녁 투표 → 밤 지목 → 1:1 벼랑 끝 → 탈락(빈 의자 표, 나는 재도전 한 번)
+// 셋 남은 아침엔 나눠 앉기 찬반, 둘 남으면 배심원 표를 받고 결승 세 판 중 두 판. 치워진 의자의 칩은 우승 상금으로 쌓인다.
 // index.html의 공용 값·함수(BOTS, CAST, GAMES, PLAN, INTRO, startGame, openIntro, titleCard, openDlg, sayTo, mono, esc …)를 쓴다.
 // index.html 본 스크립트보다 먼저 읽히므로, 읽힐 때는 함수만 만들고 아무것도 부르지 않는다.
 
 // CORE START — 화면과 상관없는 규칙(시험 sim/survival.test.js가 이 구간을 읽는다). 공용: rng, shuffle, BOTS
-const SV_START=5,SV_JP=2,SV_SHIELD=6,SV_BET=2,SV_REWARD=[4,2,1];
+const SV_START=5,SV_JP=2,SV_SHIELD=8,SV_BET=2,SV_REWARD=[4,2,1],SV_GHOST=2,SV_RAND=.25;
 const SV_JP_P={loyal:.9,coward:.7,calc:.5,bluff:.5,greedy:.35,fox:.3,safe:.25};
 const SV_BUY_P={coward:.8,safe:.6,calc:.5,loyal:.3};
+const SV_SPLIT_P={coward:.9,loyal:.8,safe:.7,bluff:.4,fox:.3,greedy:.1};
+// 게임 배치표 — 서바이벌에 나올 게임은 여기 한곳만 고치면 된다(GAMES에 아직 없거나 인원이 안 맞는 게임은 저절로 빠짐 — 새로 만드는 중인 pass21·rps·bomb·tug·bid4·seize·liar·scale 포함)
+// main: [최소 인원, 게임들] 묶음 중 남은 인원이 처음 맞는 것(7명 이상 눈치·경매, 5~6명 추리·투표, 4명 이하 수읽기)
+const SV_SET={
+  main:[[7,['chair','auction','dutch','bridge','market','race','bluff','dice','masque']],[5,['cards3','vault','council','masque','dots']],[0,['dots','bluff','dice','bridge','auction']]],
+  cliff:['chicken','duel9','holdem','buzzer','pass21','rps','bomb','tug'], // 밤 1:1 벼랑 끝(지목당한 사람이 2개 중 고름)
+  puzzle:['magic','link','knight','fence','tangram','liar','scale'],      // 재도전 방
+  final:['tiger','mill','umul','kalah','bid4','seize'],                   // 결승 보드(배심원 표를 더 받은 쪽이 3개 중 첫 판을 고름)
+};
+const svSet=(cat,n)=>cat==='main'?SV_SET.main.find(([m])=>n>=m)[1]:SV_SET[cat];
 const svIds=()=>['me',...BOTS.map(b=>b.id)];
 const svType=id=>(BOTS.find(b=>b.id===id)||{}).type||'calc';
-function svNew(){return{v:1,day:1,phase:'day',ps:svIds().map(id=>({id,chips:SV_START,alive:true,out:0,shield:false,firsts:0})),outs:[],retry:false,back:false,used:{main:[],cliff:[]},seen:[],grudge:{}}}
+function svNew(){return{v:2,day:1,phase:'day',ps:svIds().map(id=>({id,chips:SV_START,alive:true,out:0,shield:false,firsts:0,buys:0,lastBuy:0})),
+  outs:[],retry:false,back:false,used:{main:[],cliff:[]},seen:[],ghost:{},idol:null,streak:{},split:false}}
 const svP=(st,id)=>st.ps.find(p=>p.id===id);
 const svAlive=st=>st.ps.filter(p=>p.alive);
-// 아침 잭팟: 넣은 사람이 절반 이상이면 (넣은 칩×3)을 모두가 똑같이 나눔, 모자라면 넣은 칩은 사라짐
+// 우승 상금 = 치워진 의자들의 칩(탈락자는 칩이 그대로 멈춰 있다)
+const svPot=st=>st.ps.reduce((s,p)=>s+(p.alive?0:p.chips),0);
+// 아침 공동 금고: 넣은 사람이 절반 이상이면 (넣은 칩×3)을 모두가 똑같이 나눔, 모자라면 넣은 칩은 사라짐
 function svJackpot(st,puts){
   const al=svAlive(st),n=al.length,need=Math.ceil(n/2),ok=puts.length>=need,each=ok?Math.floor(puts.length*SV_JP*3/n):0;
   for(const id of puts)svP(st,id).chips-=SV_JP;
@@ -19,51 +33,115 @@ function svJackpot(st,puts){
   return{ok,need,each,n};
 }
 function svJpBot(st,id,R){return svP(st,id).chips>=SV_JP&&R()<(SV_JP_P[svType(id)]||.5)}
-// 잭팟이 깨지면, 넣었던 의리·여우는 안 넣은 사람 하나를 기억했다가 밤에 지목한다
-function svGrudge(st,puts,ok,R){if(ok)return;const free=svAlive(st).map(p=>p.id).filter(id=>!puts.includes(id));
-  for(const id of puts)if(id!=='me'&&['loyal','fox'].includes(svType(id))&&free.length)st.grudge[id]=free[Math.floor(R()*free.length)]}
+// 숨은 방패: 금고가 성공하면 넣은 사람 중 1명이 몰래 받는다. 판에 1개만, 4명 이상 남았을 때만
+function svIdolDraw(st,puts,ok,R){if(!ok||st.idol||!puts.length||svAlive(st).length<4)return null;return st.idol=puts[Math.floor(R()*puts.length)]}
+function svCanIdol(st,id,nom){return st.idol===id&&svAlive(st).length>3&&svCands(st,nom).some(x=>x!==id)}
+function svUseIdol(st,id){st.idol=null;svP(st,id).shield=true}
+const svIdolBot=(st,id,rank)=>svType(id)==='coward'||rank===0;
 // 낮 메인 게임 순위 → 칩(1·2·3등 +4·+2·+1, 꼴찌는 0), 1등은 오늘 밤 방패
 function svMain(st,order){const gains={};
   order.forEach((id,i)=>{const g=i===order.length-1?0:(SV_REWARD[i]||0);svP(st,id).chips+=g;gains[id]=g});
   const f=svP(st,order[0]);f.shield=true;f.firsts++;return gains}
-// 방패 사기: 칩 6개. 사고 나서도 지목당할 수 있는 사람이 한 명은 남아야 한다
-function svCanBuy(st,nom,id){const p=svP(st,id);return p.alive&&id!==nom&&!p.shield&&p.chips>=SV_SHIELD&&svAlive(st).some(q=>q.id!==nom&&q.id!==id&&!q.shield)}
-function svBuy(st,id){const p=svP(st,id);p.chips-=SV_SHIELD;p.shield=true}
+// 방패 사기: 값은 살 때마다 3씩 오름(6→9→12), 이틀 연속은 못 삼. 사고 나서도 지목당할 수 있는 사람이 한 명은 남아야 한다
+const svPrice=(st,id)=>SV_SHIELD+3*svP(st,id).buys;
+function svCanBuy(st,nom,id){const p=svP(st,id);return p.alive&&id!==nom&&!p.shield&&!(p.lastBuy&&p.lastBuy===st.day-1)&&p.chips>=svPrice(st,id)&&svAlive(st).some(q=>q.id!==nom&&q.id!==id&&!q.shield)}
+function svBuy(st,id){const p=svP(st,id);p.chips-=svPrice(st,id);p.buys++;p.lastBuy=st.day;p.shield=true}
 function svBuyBot(st,nom,id,order,R){if(!svCanBuy(st,nom,id))return false;const low=order.indexOf(id)>=order.length/2;return R()<(SV_BUY_P[svType(id)]||.2)*(low?1:.3)}
 function svCands(st,nom){return svAlive(st).filter(p=>p.id!==nom&&!p.shield).map(p=>p.id)}
-// 봇 지목: 원한 먼저, 아니면 성격대로(욕심=칩 많은 사람, 계산=오늘 꼴찌 바로 위, 여우=가장 위협적인 사람, 짠돌이·의리=칩 적은 사람, 나머지=무작위)
-function svNominate(st,nom,order,R){
-  const c=svCands(st,nom),g=st.grudge[nom];
-  if(g&&c.includes(g)&&R()<.7)return g;
-  const lo=f=>c.slice().sort((a,b)=>f(a)-f(b))[0],ch=id=>svP(st,id).chips;
-  switch(svType(nom)){
-    case'greedy':return lo(id=>-ch(id));
-    case'calc':return lo(id=>-order.indexOf(id));
-    case'fox':return lo(id=>-(ch(id)+svP(st,id).firsts*3));
-    case'safe':case'loyal':return lo(ch);
-    default:return c[Math.floor(R()*c.length)];
+// 저녁 표를 받을 수 있는 사람: 방패 없는 사람(꼴찌 빼고). 이틀 연속 후보였던 사람은 하루 쉰다(모자라면 다시 넣음)
+function svTargets(st,nom){const c=svCands(st,nom),f=c.filter(id=>(st.streak[id]||0)<2);return f.length>=2?f:c}
+// 봇 저녁 표: 25%는 무작위, 아니면 성격대로(같으면 무작위 — '나'를 따로 보지 않음)
+function svVoteBot(st,id,nom,order,puts,hint,R){
+  const T=shuffle(svTargets(st,nom).filter(x=>x!==id),R);if(!T.length)return null;
+  if(R()<SV_RAND)return T[0];
+  const top=f=>T.reduce((a,b)=>f(b)>f(a)?b:a),ch=x=>svP(st,x).chips;
+  switch(svType(id)){
+    case'greedy':return top(ch);                       // 칩 많은 사람
+    case'safe':return top(x=>-ch(x));                  // 칩 적은 사람
+    case'calc':return top(x=>order.indexOf(x));        // 오늘 순위 낮은 사람
+    case'fox':return top(x=>svP(st,x).firsts);         // 1등 많이 한 사람
+    case'loyal':return T.find(x=>!puts.includes(x))||T[0]; // 금고에 안 넣은 사람
+    default:return hint&&T.includes(hint.shown)?hint.shown:T[0]; // 허세·겁쟁이: 속마음에 나온 사람을 따라감
   }
 }
-function svOut(st,id){const p=svP(st,id);p.alive=false;p.out=st.day;st.outs.push(id);for(const q of st.ps)q.shield=false}
-// 화면 없이 하루: mainFn(ids)→순위 배열, duelFn(a,b)→이긴 id
-function svSimDay(st,R,mainFn,duelFn){
-  const ids=svAlive(st).map(p=>p.id),puts=ids.filter(id=>svJpBot(st,id,R)),jp=svJackpot(st,puts);svGrudge(st,puts,jp.ok,R);
-  const order=mainFn(ids);svMain(st,order);const nom=order[order.length-1];
-  for(const id of shuffle(ids.slice(),R))if(svBuyBot(st,nom,id,order,R))svBuy(st,id);
-  const t=svNominate(st,nom,order,R),w=duelFn(nom,t);svOut(st,w===nom?t:nom);st.day++;
-  return{order,nom,t,w};
+// 속마음: 봇 1명이 오늘 표를 누구에게 줄지. 여우·허세는 30% 거짓
+function svHint(st,nom,order,puts,R){
+  const bots=svAlive(st).filter(p=>p.id!=='me').map(p=>p.id);if(!bots.length)return null;
+  const id=bots[Math.floor(R()*bots.length)],real=svVoteBot(st,id,nom,order,puts,null,R);if(!real)return null;
+  const T=svTargets(st,nom).filter(x=>x!==id&&x!==real),lie=['fox','bluff'].includes(svType(id))&&T.length&&R()<.3;
+  return{id,real,shown:lie?T[Math.floor(R()*T.length)]:real,lie:!!lie}}
+// 모두 1표(mine(st,T)=내 표). 속마음을 말한 봇은 진짜 표대로
+function svVotes(st,nom,order,puts,hint,R,mine){const v={},T=svTargets(st,nom);
+  for(const p of svAlive(st)){const t=p.id==='me'&&mine?mine(st,T.filter(x=>x!=='me')):hint&&p.id===hint.id?hint.real:svVoteBot(st,p.id,nom,order,puts,hint,R);
+    if(t&&t!==p.id&&T.includes(t))v[p.id]=t}
+  return v}
+// 표 + 빈 의자 표(한 사람에게 2장까지) → 순위. 같으면 추첨
+function svTally(st,nom,order,votes,R){const T=svTargets(st,nom),cnt={},gh={};
+  for(const t of T){cnt[t]=0;gh[t]=0}
+  for(const t of Object.values(votes))if(T.includes(t))cnt[t]++;
+  for(const[o,t]of Object.entries(st.ghost))if(T.includes(t)&&!svP(st,o).alive&&gh[t]<SV_GHOST)gh[t]++;
+  const rank=shuffle(T.slice(),R).sort((a,b)=>cnt[b]+gh[b]-cnt[a]-gh[a]);
+  return{cnt,gh,rank}}
+// 봇 지목(후보 c 중에서, 표 규칙과 같은 기준): 욕심=칩 많은 사람, 계산=오늘 순위 낮은 사람, 여우=1등 많이 한 사람, 짠돌이=칩 적은 사람, 의리=표를 더 받은 사람(투표 없는 밤엔 칩 적은 사람), 나머지=무작위
+function svNominate(st,nom,order,R,c=svCands(st,nom),puts=[],ranked=false){
+  const c0=c[0];c=shuffle(c.slice(),R);const top=f=>c.reduce((a,b)=>f(b)>f(a)?b:a),ch=id=>svP(st,id).chips;
+  switch(svType(nom)){
+    case'greedy':return top(ch);
+    case'calc':return top(id=>order.indexOf(id));
+    case'fox':return top(id=>svP(st,id).firsts);
+    case'safe':return top(id=>-ch(id));
+    case'loyal':return ranked?c0:top(id=>-ch(id));
+    default:return c[0];
+  }
 }
-// 결승: 먼저 2승(비긴 판은 세지 않음, 최대 5판). 그래도 같으면 칩 많은 쪽
-function svFinal(st,a,b,gameFn){let wa=0,wb=0;
+// 표 순위에서 후보 둘: 1·2위가 숨은 방패를 꺼내면(use(id,순위)→true) 방패가 되고 다음 사람이 올라온다. 이어서 후보가 된 날을 센다
+function svPickCands(st,nom,rank,use){const rk=rank.slice(),i=rk.slice(0,2).findIndex((id,r)=>svCanIdol(st,id,nom)&&use(id,r));let idol=null;
+  if(i>=0){idol=rk[i];svUseIdol(st,idol);rk.splice(i,1)}
+  const c=rk.slice(0,2);for(const p of svAlive(st))st.streak[p.id]=c.includes(p.id)?(st.streak[p.id]||0)+1:0;
+  return{c,idol}}
+// 저녁·밤: 5명 이상이면 투표(1·2위가 후보), 4명 이하면 꼴찌가 바로 지목. 후보가 숨은 방패를 꺼내면 다음 사람이 올라온다
+function svEvening(st,nom,order,puts,R,my={}){
+  const vote=svAlive(st).length>=5,use=(id,r)=>svCanIdol(st,id,nom)&&(id==='me'&&my.idol?my.idol(st,r):svIdolBot(st,id,r));
+  let hint=null,votes={},tl=null,idol=null,c;
+  if(vote){hint=svHint(st,nom,order,puts,R);votes=svVotes(st,nom,order,puts,hint,R,my.vote);tl=svTally(st,nom,order,votes,R);({c,idol}=svPickCands(st,nom,tl.rank,use))}
+  else c=svCands(st,nom);
+  let t=svNominate(st,nom,order,R,c,puts,vote);
+  if(!vote&&use(t,0)){idol=t;svUseIdol(st,t);c=svCands(st,nom);t=svNominate(st,nom,order,R,c,puts)}
+  return{t,c,hint,votes,tl,idol,vote}}
+// 빈 의자 표: 탈락자가 남은 1명에게. 60%는 자기를 이긴 사람, 30%는 자기에게 표를 준 사람, 10%는 무작위
+function svGhostBot(st,id,w,votes,R){const al=svAlive(st).map(p=>p.id);if(!al.length)return null;
+  const r=R(),vs=Object.keys(votes||{}).filter(x=>votes[x]===id&&al.includes(x));
+  if(r<.6&&al.includes(w))return w;if(r<.9&&vs.length)return vs[Math.floor(R()*vs.length)];return al[Math.floor(R()*al.length)]}
+function svGhostSet(st,lo,t){const p=t&&svP(st,t);if(p&&p.alive&&t!==lo)st.ghost[lo]=t}
+function svOut(st,id){const p=svP(st,id);p.alive=false;p.out=st.day;st.outs.push(id);if(st.idol===id)st.idol=null;for(const q of st.ps)q.shield=false}
+// 나눠 앉기(셋 남은 아침): 셋 다 찬성하면 공동 우승. 계산왕은 칩이 가장 적을 때만 찬성 쪽
+function svSplitBot(st,id,R){const t=svType(id),mine=svP(st,id).chips,p=t==='calc'?(svAlive(st).every(q=>q.chips>=mine)?.8:.2):(SV_SPLIT_P[t]??.5);return R()<p}
+// 화면 없이 하루: mainFn(ids)→순위, duelFn(a,b)→이긴 id. my={put,buy,vote,idol,split,ghost}='나'의 고정 전략(없으면 봇처럼)
+function svSimDay(st,R,mainFn,duelFn,my={}){
+  const ids=svAlive(st).map(p=>p.id),n=ids.length;let puts=[],yes=null;
+  if(n===3&&!st.split){st.split=true;yes=ids.filter(id=>id==='me'&&my.split?my.split(st):svSplitBot(st,id,R)).length;if(yes===3)return{co:true,yes}}
+  else{puts=ids.filter(id=>svP(st,id).chips>=SV_JP&&(id==='me'&&my.put?my.put(st):svJpBot(st,id,R)));svIdolDraw(st,puts,svJackpot(st,puts).ok,R)}
+  const order=mainFn(ids);svMain(st,order);const nom=order[n-1];
+  for(const id of shuffle(ids.slice(),R))if(id==='me'&&my.buy?svCanBuy(st,nom,id)&&my.buy(st):svBuyBot(st,nom,id,order,R))svBuy(st,id);
+  const ev=svEvening(st,nom,order,puts,R,my),w=duelFn(nom,ev.t),lo=w===nom?ev.t:nom;
+  svOut(st,lo);svGhostSet(st,lo,lo==='me'&&my.ghost?my.ghost(st,w):svGhostBot(st,lo,w,ev.votes,R));st.day++;
+  return{order,nom,w,lo,puts,yes,...ev};
+}
+// 배심원: 탈락자 모두가 결승 두 사람 중 1명에게. 빈 의자 표를 남긴 사람에게는 주지 않는다. 많이 받은 쪽(같으면 칩 많은 쪽)이 유리
+function svJury(st,a,b,R){const v={[a]:0,[b]:0},by={};
+  for(const p of st.ps)if(!p.alive){const g=st.ghost[p.id],t=g===a?b:g===b?a:R()<.5?a:b;by[p.id]=t;v[t]++}
+  return{v,by,fav:v[a]!==v[b]?(v[a]>v[b]?a:b):(svP(st,a).chips>=svP(st,b).chips?a:b)}}
+// 결승: 먼저 2승(비긴 판은 세지 않음, 최대 5판). 그래도 같으면 배심원이 고른 쪽
+function svFinal(st,a,b,gameFn,fav){let wa=0,wb=0;
   for(let k=0;k<5&&wa<2&&wb<2;k++){const w=gameFn(k);if(w===a)wa++;else if(w===b)wb++}
-  return wa!==wb?(wa>wb?a:b):(svP(st,a).chips>=svP(st,b).chips?a:b)}
+  return wa!==wb?(wa>wb?a:b):fav||(svP(st,a).chips>=svP(st,b).chips?a:b)}
 function svRanking(st){return[...svAlive(st).map(p=>p.id),...st.outs.slice().reverse()]}
-const EXPORT={SV_START,SV_JP,SV_SHIELD,svNew,svP,svAlive,svJackpot,svJpBot,svGrudge,svMain,svCanBuy,svBuy,svBuyBot,svCands,svNominate,svOut,svSimDay,svFinal,svRanking};
+const EXPORT={SV_START,SV_JP,SV_SHIELD,SV_GHOST,SV_SET,svSet,svNew,svP,svAlive,svPot,svJackpot,svJpBot,svIdolDraw,svCanIdol,svUseIdol,svMain,svPrice,svCanBuy,svBuy,svBuyBot,svCands,svTargets,svVoteBot,svHint,svVotes,svTally,svNominate,svPickCands,svEvening,svGhostBot,svGhostSet,svOut,svSplitBot,svSimDay,svJury,svFinal,svRanking};
 // CORE END
 
 const SURV=(()=>{
 const KEY='lastseat_surv',RKEY='lastseat_surv_rec';
-let st=null,run={dead:true},el=null;
+let st=null,run={dead:true},el=null,hot=[],splitting=false;
 const info=id=>CAST.find(c=>c.id===id);
 const nm=id=>info(id).name;
 const who=id=>id==='me'?'당신':nm(id);
@@ -71,68 +149,123 @@ const PL=id=>{const c=info(id);return{id,name:c.name,c:c.c,type:c.type||null,me:
 const alive=()=>svAlive(st);
 const q=s=>el.querySelector(s);
 const ms=n=>AUTO?(SLOW?250:20):n;
+const one=a=>a[Math.floor(Math.random()*a.length)];
 
 // ── 저장(하루 아침과 결승 시작 때). 읽을 때는 늘 검사 ──
+function raw(){try{return JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){return null}}
 function load(){try{
-  const o=JSON.parse(localStorage.getItem(KEY)||'null'),ids=svIds(),gid=PLAN.map(x=>x.id),isN=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;
-  if(!o||o.v!==1||!isN(o.day,1,30)||!['day','final'].includes(o.phase)||!Array.isArray(o.ps)||o.ps.length!==ids.length)return null;
-  const ps=o.ps.map((p,i)=>p&&p.id===ids[i]&&isN(p.chips,0,999)&&typeof p.alive==='boolean'&&isN(p.out,0,30)&&isN(p.firsts,0,30)?{id:p.id,chips:p.chips,alive:p.alive,out:p.out,shield:false,firsts:p.firsts}:null);
+  const o=raw(),ids=svIds(),gid=PLAN.map(x=>x.id),isN=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b,obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
+  if(!o||o.v!==2||!isN(o.day,1,30)||!['day','final'].includes(o.phase)||!Array.isArray(o.ps)||o.ps.length!==ids.length)return null;
+  const ps=o.ps.map((p,i)=>p&&p.id===ids[i]&&isN(p.chips,0,999)&&typeof p.alive==='boolean'&&isN(p.out,0,30)&&isN(p.firsts,0,30)&&isN(p.buys,0,30)&&isN(p.lastBuy,0,30)
+    ?{id:p.id,chips:p.chips,alive:p.alive,out:p.out,shield:false,firsts:p.firsts,buys:p.buys,lastBuy:p.lastBuy}:null);
   if(ps.includes(null)||!ps[0].alive||ps.filter(p=>p.alive).length<2)return null;
-  const outs=(Array.isArray(o.outs)?o.outs:[]).filter((id,i,a)=>ids.includes(id)&&a.indexOf(id)===i&&!ps.find(p=>p.id===id).alive);
+  const live=id=>ps.find(p=>p.id===id).alive;
+  const outs=(Array.isArray(o.outs)?o.outs:[]).filter((id,i,a)=>ids.includes(id)&&a.indexOf(id)===i&&!live(id));
   if(outs.length!==ps.filter(p=>!p.alive).length)return null;
-  const L=a=>(Array.isArray(a)?a:[]).filter(id=>gid.includes(id)).slice(-30);
-  const grudge={};if(o.grudge&&typeof o.grudge==='object')for(const[k,v]of Object.entries(o.grudge))if(ids.includes(k)&&ids.includes(v))grudge[k]=v;
-  return{v:1,day:o.day,phase:o.phase,ps,outs,retry:o.retry===true,back:false,used:{main:L(o.used&&o.used.main),cliff:L(o.used&&o.used.cliff)},seen:L(o.seen),grudge};
+  const L=a=>(Array.isArray(a)?a:[]).filter(id=>gid.includes(id)).slice(-30),ghost={},streak={};
+  for(const[k,v]of Object.entries(obj(o.ghost)))if(ids.includes(k)&&ids.includes(v)&&k!==v&&!live(k))ghost[k]=v;
+  for(const[k,v]of Object.entries(obj(o.streak)))if(ids.includes(k)&&isN(v,0,30))streak[k]=v;
+  return{v:2,day:o.day,phase:o.phase,ps,outs,retry:o.retry===true,back:false,used:{main:L(o.used&&o.used.main),cliff:L(o.used&&o.used.cliff)},seen:L(o.seen),
+    ghost,idol:ids.includes(o.idol)&&live(o.idol)?o.idol:null,streak,split:o.split===true};
 }catch(e){return null}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
 function clear(){try{localStorage.removeItem(KEY)}catch(e){}}
 function rec(){try{const r=JSON.parse(localStorage.getItem(RKEY)||'{}'),ok=v=>Number.isInteger(v)&&v>=0&&v<1e6;
-  return{p:ok(r.p)?r.p:0,w:ok(r.w)?r.w:0,b:ok(r.b)&&r.b<=8?r.b:0}}catch(e){return{p:0,w:0,b:0}}}
+  return{p:ok(r.p)?r.p:0,w:ok(r.w)?r.w:0,c:ok(r.c)?r.c:0,b:ok(r.b)&&r.b<=8?r.b:0}}catch(e){return{p:0,w:0,c:0,b:0}}}
 
 // ── 로비 카드(로비에 올 때마다 다시 그림; 진행 중이던 흐름은 여기서 멈추고 저장된 아침부터 이어 함) ──
 function card(){
   run.dead=true;
   const box=document.getElementById('svcard');if(!box)return;css();
-  const s=load(),r=rec();
+  const s=load(),r=rec(),old=!s&&!!raw();
   box.innerHTML=`<div class="gm feat"><div class="t"><span class="no">SURVIVAL</span><b>여섯 밤의 서바이벌</b>
-<div class="d">아침엔 공동 금고, 낮엔 메인 게임, 밤엔 꼴찌가 지목한 1:1 벼랑 끝 승부. 마지막 둘은 결승 세 판.</div>
-${r.p?`<div class="d">내 기록 ${r.p}판 · 우승 ${r.w}번 · 최고 ${r.b}위</div>`:''}</div>
-<div class="sv-btns">${s?`<button class="btn" data-sv="resume">이어 하기 · ${s.phase==='final'?'결승':s.day+'일째 아침'}</button><button class="btn ghost" data-sv="new">새로 시작</button>`:`<button class="btn" data-sv="new">서바이벌 시작</button>`}</div></div>`;
+<div class="d">아침엔 공동 금고, 낮엔 메인 게임, 저녁엔 투표, 밤엔 1:1 벼랑 끝. 떠난 사람은 빈 의자 표를 남기고, 마지막 둘은 배심원 앞에서 결승을 치릅니다.</div>
+${r.p?`<div class="d">내 기록 ${r.p}판 · 우승 ${r.w}번${r.c?` · 공동 우승 ${r.c}번`:''} · 최고 ${r.b}위</div>`:''}
+${old?'<div class="d sv-old">규칙이 바뀌어 예전에 저장된 판은 이어 할 수 없습니다. 새로 시작해 주십시오.</div>':''}</div>
+<div class="sv-btns">${s?`<button class="btn cta" data-sv="resume">이어 하기 · ${s.phase==='final'?'결승':s.day+'일째 아침'}</button><button class="btn ghost" data-sv="new">새로 시작</button>`:`<button class="btn cta" data-sv="new">${old?'새로 시작':'서바이벌 입장'}</button>`}</div></div>`;
 }
 
-// ── 화면 ──
-const CSS=`.sv-btns{display:flex;gap:8px}.sv-btns .btn{flex:1;font-size:15px;padding:13px 8px}
-.sv-tl{display:flex;gap:4px;margin-top:10px}.sv-st{flex:1;text-align:center;font-size:12px;padding:5px 2px;border:1px solid var(--line);border-radius:8px;color:var(--mu);line-height:1.3}
-.sv-st small{display:block;font-size:10px;letter-spacing:.08em}.sv-st.on{color:#1a140a;background:linear-gradient(180deg,#e6c47f,#b38a45);border-color:transparent;font-weight:800}
+// ── 화면(공용 .btn .box .stc .flash .mono .frame을 쓰고, 여기만의 모양은 sv-) ──
+// 12-06 UI 최적화: 11px 미만 글씨(.sv-air·.sv-st small 9.5px)를 11px로
+const CSS=`.sv-btns{display:flex;gap:8px}.sv-btns .btn{flex:1;font-size:15px;padding:13px 8px}.sv-old{color:#f3c9ce}
+.sv-hud{display:flex;align-items:center;gap:8px;margin:-2px 0 8px;min-height:24px}
+.sv-air{display:flex;align-items:center;gap:6px;flex:none;font-size:11px;font-weight:800;letter-spacing:.26em;color:#f3c9ce;padding:3px 7px 3px 6px;border:1px solid rgba(210,43,63,.45);border-radius:3px;background:rgba(210,43,63,.08)}
+.sv-air i{width:6px;height:6px;border-radius:50%;background:var(--crim);box-shadow:0 0 8px var(--crim);animation:blink 1.6s infinite}
+.sv-now{flex:1;min-width:0;font-size:11.5px;color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+.sv-pot{flex:none;font-size:11.5px;color:var(--mu);font-weight:700}.sv-pot b{font-size:16px;color:var(--gold2);font-variant-numeric:tabular-nums;margin:0 2px}
+.sv-tl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}.sv-tl.fin{grid-template-columns:1fr}
+.sv-st{position:relative;text-align:center;font-size:12.5px;font-weight:800;padding:5px 1px 6px;border-radius:4px;color:#6f695e;background:rgba(255,255,255,.02);border:1px solid rgba(203,165,94,.1);line-height:1.25;white-space:nowrap;overflow:hidden}
+.sv-st small{display:block;font-size:11px;font-weight:700;opacity:.85;overflow:hidden;text-overflow:ellipsis}
+.sv-st.done{color:#a08a5c;border-color:rgba(203,165,94,.22)}
+.sv-st.on{color:#1b1407;background:linear-gradient(180deg,#f6e3b2,#dcb974 45%,#b58c45);border-color:transparent;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 8px 18px -10px rgba(214,170,92,.8)}
+.sv-st.on::after{content:"";position:absolute;top:4px;right:4px;width:5px;height:5px;border-radius:50%;background:var(--crim);box-shadow:0 0 6px var(--crim);animation:blink 1.6s infinite}
 .sv-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0}
-.sv-p{position:relative;border:1px solid var(--line);border-radius:10px;padding:7px 2px 5px;text-align:center;font-size:11.5px;background:var(--card);min-width:0}
-.sv-p b{display:block;font-size:12px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sv-p span{color:var(--gold2)}
-.sv-p .mono{margin:0 auto}.sv-talk{height:auto;min-height:112px}.sv-p.me{border-color:var(--gold)}.sv-p.out{opacity:.38}.sv-p.out span{color:var(--red)}.sv-sh{position:absolute;top:2px;right:3px;font-style:normal;font-size:12px}
+.sv-p{position:relative;border:1px solid rgba(203,165,94,.16);border-radius:5px;padding:7px 2px 5px;text-align:center;font-size:11.5px;background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.01));min-width:0;transition:border-color .25s,box-shadow .25s}
+.sv-p b{display:block;font-size:12px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sv-p span{color:var(--gold2);font-variant-numeric:tabular-nums}
+.sv-p .mono{margin:0 auto}.sv-p.me{border-color:rgba(203,165,94,.5);background:radial-gradient(100% 80% at 50% 0%,rgba(214,170,92,.12),transparent 70%)}
+.sv-p.out{opacity:.36;filter:grayscale(.6)}.sv-p.out span{color:var(--red)}
+.sv-p.hot{border-color:var(--crim);box-shadow:0 0 18px -6px var(--crim),inset 0 0 0 1px rgba(210,43,63,.4)}
+.sv-sh{position:absolute;top:2px;right:3px;font-style:normal;font-size:12px}.sv-sh.sv-hid{opacity:.7;filter:drop-shadow(0 0 3px var(--gold));outline:1px dashed rgba(203,165,94,.7);outline-offset:1px;border-radius:3px}
+.sv-gd{position:absolute;top:5px;left:5px;display:flex;gap:2px}.sv-gd i{width:6px;height:6px;border-radius:50%;border:1.5px solid var(--crim);box-shadow:0 0 5px rgba(210,43,63,.6)}
+.sv-talk{height:auto;min-height:112px}
 .box .sv-opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.box .sv-opts .btn{margin-top:0;padding:10px 6px}
 .sv-sub{display:block;font-size:11px;font-weight:600;opacity:.75;margin-top:2px}.box .sv-ms{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}
-.sv-big{font-size:30px;font-weight:900;color:var(--gold2);text-align:center;margin:8px 0}.box .row b.sv-g{color:var(--gold2)}
-@media (max-height:700px){.sv-grid{gap:4px;margin:8px 0}.sv-p{padding:5px 2px 4px}.sv-tl{margin-top:8px}}`;
+.sv-big{font-size:28px;font-weight:900;color:var(--gold2);text-align:center;margin:8px 0;font-variant-numeric:tabular-nums}.sv-big.sm{font-size:18px}.box .row b.sv-g{color:var(--gold2)}
+.sv-idol,.sv-ghost{margin:10px 0 4px;padding:8px 10px;border-radius:4px;font-size:13px;line-height:1.5}
+.sv-idol{border:1px dashed rgba(203,165,94,.55);background:rgba(214,170,92,.07);color:var(--tx)}
+.sv-ghost{display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid rgba(210,43,63,.45);background:rgba(210,43,63,.08);color:#f3c9ce}
+.sv-potl{font-size:12px;margin-top:8px}
+.sv-vt{display:flex;flex-direction:column;gap:4px;margin:10px 0 6px}
+.sv-vr{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid rgba(255,255,255,.07);border-radius:4px;background:rgba(0,0,0,.25);font-size:13.5px;transition:border-color .2s,background .2s,box-shadow .2s}
+.sv-vr .n{flex:none;max-width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sv-pips{flex:1;display:flex;flex-wrap:wrap;gap:3px;justify-content:flex-end}
+.sv-pips i{width:9px;height:9px;border-radius:50%;background:var(--gold2);box-shadow:0 0 6px rgba(241,219,166,.6);animation:fin .3s}
+.sv-pips i.g{background:transparent;border:1.5px solid var(--crim);box-shadow:0 0 6px rgba(210,43,63,.6)}
+.sv-vr b{width:16px;text-align:right;color:var(--gold2);font-variant-numeric:tabular-nums}
+.sv-vr.sv-hit{background:rgba(214,170,92,.14)}
+.sv-vr.sv-c{border-color:rgba(241,219,166,.7);background:rgba(214,170,92,.1)}
+.sv-vr.sv-mec{border-color:var(--crim);background:rgba(210,43,63,.16);box-shadow:0 0 18px -6px var(--crim)}
+.sv-cur{min-height:26px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px;text-align:center}
+.sv-red{color:#ffb3bc}
+.sv-sp{display:flex;justify-content:center;gap:10px;margin:14px 0 6px}
+.sv-cd{width:72px;height:88px;display:grid;place-items:center;border-radius:5px;border:1px solid rgba(203,165,94,.35);background:linear-gradient(160deg,#1c1a20,#0c0c10);font-size:22px;font-weight:900;color:var(--gold);transition:transform .3s}
+.sv-cd.y{color:#1b1407;background:linear-gradient(180deg,#f6e3b2,#b58c45);font-size:16px;animation:fin .3s}.sv-cd.n{color:#ffd9dd;border-color:var(--crim);background:rgba(210,43,63,.2);font-size:16px;animation:fin .3s}
+.sv-jury{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 6px}
+.sv-js{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;border:1px solid rgba(203,165,94,.2);border-radius:5px;background:rgba(0,0,0,.25);min-width:0}
+.sv-js b{font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sv-js em{font-style:normal;font-size:26px;font-weight:900;color:var(--gold2)}
+.sv-jm{display:flex;flex-wrap:wrap;justify-content:center;gap:3px;min-height:20px}.sv-js.on{border-color:var(--gold2);box-shadow:0 0 20px -8px var(--gold)}
+@media (max-width:359px){.sv-tw{display:none}}
+@media (max-height:700px){.sv-grid{gap:4px;margin:8px 0}.sv-p{padding:5px 2px 4px}.sv-hud{margin-bottom:6px}.sv-vr{padding:4px 8px}}`;
 let cssOn=false;
 function css(){if(cssOn)return;cssOn=true;const s=document.createElement('style');s.textContent=CSS;document.head.appendChild(s)}
 function dom(){
   css();if(el)return;
   el=document.createElement('section');el.id='surv';el.className='screen';el.hidden=true;
-  el.innerHTML=`<div class="top"><button class="ib" data-sv="quit" aria-label="나가기">←</button><div class="ttl">여섯 밤의 서바이벌</div><span class="pill sv-pill"></span><button class="ib" data-sv="rules" aria-label="규칙">?</button></div>
+  el.innerHTML=`<div class="top"><button class="ib" data-sv="quit" aria-label="나가기">←</button><div class="ttl">여섯 밤<span class="sv-tw">의 서바이벌</span></div><span class="pill sv-pill"></span><button class="ib" data-sv="rules" aria-label="규칙">?</button></div>
+<div class="sv-hud"><span class="sv-air"><i></i>ON AIR</span><span class="sv-now"></span><span class="sv-pot">상금 <b>0</b>칩</span></div>
 <div class="sv-tl"></div><div class="sv-grid"></div><div class="talk sv-talk" aria-live="polite"></div><div class="hint sv-hint"></div><div class="bar sv-bar"></div>`;
   document.querySelector('main').appendChild(el);
 }
-const STEPS=[['jp','아침','잭팟'],['main','낮','메인 게임'],['night','밤','지목'],['cliff','밤','벼랑 끝']];
-let STEP='jp';
+const STEPS=[['am','아침'],['day','낮'],['pm','저녁'],['night','밤'],['cliff','벼랑 끝']];
+let STEP='am';
 function render(step){
   if(step)STEP=step;
-  const fin=st.phase==='final';
-  q('.sv-pill').textContent=fin?'결승':`DAY ${st.day} · ${alive().length}명`;
-  q('.sv-tl').innerHTML=fin?`<div class="sv-st on"><small>FINAL</small>결승 · 세 판 중 두 판</div>`:STEPS.map(([k,a,b])=>`<div class="sv-st${k===STEP?' on':''}"><small>${a}</small>${b}</div>`).join('');
-  q('.sv-grid').innerHTML=st.ps.map(p=>{const c=info(p.id);
-    return`<div class="sv-p${p.alive?'':' out'}${p.id==='me'?' me':''}">${mono(c)}<b>${esc(c.name)}</b><span>${p.alive?p.chips+'칩':'OUT '+p.out+'일'}</span>${p.alive&&p.shield?'<i class="sv-sh" title="방패">🛡</i>':''}</div>`}).join('');
+  const fin=st.phase==='final',n=alive().length,cur=STEPS.findIndex(s=>s[0]===STEP),
+    SUB={am:splitting?'나눠 앉기':'금고',day:'메인 게임',pm:n>=5?'투표':'방패',night:'지목',cliff:'1:1'};
+  q('.sv-pill').textContent=fin?'결승':`DAY ${st.day} · ${n}명`;
+  q('.sv-pot b').textContent=svPot(st);
+  q('.sv-now').textContent=st.idol==='me'?'숨은 방패 · 내 손에':st.idol?'숨은 방패 · 누군가의 손에':'';
+  const tl=q('.sv-tl');tl.classList.toggle('fin',fin);
+  tl.innerHTML=fin?'<div class="sv-st on"><small>FINAL</small>결승 · 세 판 중 두 판</div>':STEPS.map(([k,a],i)=>`<div class="sv-st${i===cur?' on':i<cur?' done':''}"><small>${SUB[k]}</small>${a}</div>`).join('');
+  const gh={};for(const[o,t]of Object.entries(st.ghost))if(!svP(st,o).alive)gh[t]=(gh[t]||0)+1;
+  q('.sv-grid').innerHTML=st.ps.map(p=>{const c=info(p.id),me=p.id==='me',g=p.alive?Math.min(gh[p.id]||0,SV_GHOST):0;
+    return`<div class="sv-p${p.alive?'':' out'}${me?' me frame':''}${hot.includes(p.id)?' hot':''}">${mono(c)}<b>${esc(c.name)}</b><span>${p.alive?p.chips+'칩':'OUT · '+p.out+'일'}</span>`+
+      (g?`<em class="sv-gd" title="빈 의자 표 ${g}장">${'<i></i>'.repeat(g)}</em>`:'')+
+      (p.alive&&p.shield?'<i class="sv-sh" title="방패">🛡</i>':me&&st.idol==='me'?'<i class="sv-sh sv-hid" title="숨은 방패">🛡</i>':'')+'</div>'}).join('');
 }
 function say(id,t){if(!run.dead)sayTo(q('.sv-talk'),st.ps.map(p=>PL(p.id)),id,t)}
 function wait(n){const R=run;return new Promise(r=>setTimeout(()=>{if(!R.dead)r()},ms(n)))}
+function flash(t,kind,sub){if(run.dead||AUTO)return;const f=document.createElement('div');f.className='flash'+(kind?' '+kind:'');f.innerHTML=`<b>${esc(t)}</b>${sub?`<small>${esc(sub)}</small>`:''}`;document.body.appendChild(f);setTimeout(()=>f.remove(),1500)}
 // 아래 단추 하나 누를 때까지(자동 시험은 알아서 누름)
 function next(label,hint){const R=run;return new Promise(res=>{if(R.dead)return;
   show('surv');const b=document.createElement('button');b.className='btn';b.textContent=label;q('.sv-hint').textContent=hint||'';
@@ -145,23 +278,28 @@ function ask(html,opts,auto,cls){const R=run;return new Promise(res=>{if(R.dead)
   const btns=[...document.querySelectorAll('#box [data-svo]')];
   btns.forEach(b=>b.onclick=()=>{closeDlg();if(!R.dead)res(opts[+b.dataset.svo].v)});
   if(AUTO)setTimeout(()=>{const i=opts.findIndex(o=>o.v===auto);btns[Math.max(0,i)].click()},SLOW?900:20)})}
+// 연출이 끝난 창(.sv-cta 자리)에 단추를 달고 누를 때까지
+function btn(label){const R=run;return new Promise(res=>{if(R.dead)return;
+  const b=document.createElement('button');b.className='btn';b.textContent=label;b.onclick=()=>{closeDlg();if(!R.dead)res()};
+  document.querySelector('#box .sv-cta').replaceChildren(b);b.focus({preventScroll:true});if(AUTO)setTimeout(()=>b.click(),SLOW?900:20)})}
 const ok1=(t='계속')=>[{t,v:1}];
 const ms1=ids=>`<div class="sv-ms">${ids.map(id=>mono(info(id),1)).join('')||'<span class="mu">없음</span>'}</div>`;
 
-// ── 게임 돌리기 ──
+// ── 게임 돌리기(나올 게임은 CORE의 SV_SET 배치표) ──
 function fits(g,n){const r=Array.isArray(g.range)?g.range:[g.players,g.players];return n>=r[0]&&n<=r[1]}
 const T=id=>GAMES[id]?GAMES[id].title:PLAN.find(x=>x.id===id).t;
+const D=id=>PLAN.find(x=>x.id===id).d;
 // 마지막 의자(chair)는 GAMES가 아니라 index.html의 start()로 돈다: 3~8명이면 한 바퀴(세 라운드)를 메인 게임으로
-function pick(cat,n){
-  const okIds=PLAN.filter(x=>x.cat===cat&&(x.id==='chair'?n>=3&&n<=8:GAMES[x.id]&&fits(GAMES[x.id],n))).map(x=>x.id);if(!okIds.length)return null;
-  const u=st.used[cat]||(st.used[cat]=[]);let c=okIds.filter(id=>!u.includes(id));if(!c.length){c=okIds;u.length=0}
-  const id=c[Math.floor(Math.random()*c.length)];u.push(id);return id}
+const okGame=(id,n)=>id==='chair'?n>=3&&n<=8:!!GAMES[id]&&fits(GAMES[id],n);
+// 배치표에서 지금 인원에 맞고 이번 판에 아직 안 나온 게임(다 나왔으면 처음부터). 하나도 없으면 빈 배열(메인=추첨, 벼랑 끝=결승 보드→동전)
+function pool(cat,n){const u=st.used[cat]||(st.used[cat]=[]),ok=svSet(cat,n).filter(id=>okGame(id,n));
+  let c=ok.filter(id=>!u.includes(id));if(!c.length){c=ok.slice();u.length=0}return shuffle(c,Math.random)}
+function pick(cat,n){const id=pool(cat,n)[0];if(id)st.used[cat].push(id);return id||null}
 function norm(order,ids){const o=(Array.isArray(order)?order:[]).filter((id,i,a)=>ids.includes(id)&&a.indexOf(id)===i);for(const id of ids)if(!o.includes(id))o.push(id);return o}
 // 내가 하는 판: 이번 서바이벌에서 처음 나온 게임이면 딜러 소개부터
 function play(id,ids){const R=run;return new Promise(res=>{
   const then=r=>{if(!R.dead)res(r||{})},go=()=>{if(R.dead)return;if(id==='chair')start({ids,then});else startGame(id,{players:['me',...ids.filter(x=>x!=='me')].map(PL),then})};
   if(AUTO||st.seen.includes(id)||!INTRO[id])go();else{st.seen.push(id);openIntro('start',id,go)}})}
-// 봇끼리 하는 판: 게임의 sim으로
 // 마지막 의자 한 바퀴를 봇끼리(index.html CORE 함수)
 function simChair(ids){const S=newGame(Math.random,null,ids);for(let r=0;r<ROUNDS;r++){startRound(S);playRound(S)}
   return shuffle(S.P.slice(),Math.random).sort((a,b)=>b.stage-a.stage).map(p=>p.id)}
@@ -171,119 +309,241 @@ function simRes(id,ids){if(id==='chair')return{order:simChair(ids)};
   catch(e){console.error('sim 실패',id,e);return{order:shuffle(ids.slice(),Math.random)}}}
 const simGame=(id,ids)=>simRes(id,ids).order;
 const coin=(a,b)=>Math.random()<.5?a:b;
-function duelId(){return pick('cliff',2)||pick('final',2)}
-function finals(){const f=shuffle(PLAN.filter(x=>x.cat==='final'&&GAMES[x.id]&&fits(GAMES[x.id],2)).map(x=>x.id),Math.random);
-  return f.length?f:shuffle(PLAN.filter(x=>x.cat==='cliff'&&GAMES[x.id]&&fits(GAMES[x.id],2)).map(x=>x.id),Math.random)}
+// 벼랑 끝 후보 2개(없으면 결승 보드 1개)
+function cliffPair(){const p=pool('cliff',2);return p.length?p.slice(0,2):pool('final',2).slice(0,1)}
+function finals(){const f=shuffle(svSet('final').filter(id=>okGame(id,2)),Math.random);return f.length?f:shuffle(svSet('cliff').filter(id=>okGame(id,2)),Math.random)}
 
-// ── 하루 ──
-function comeback(){if(!st.back)return;const m=svP(st,'me');m.alive=true;m.out=0;st.outs=st.outs.filter(id=>id!=='me');st.back=false;
-  say(null,'재도전에 성공한 당신의 의자가 다시 놓였습니다.')}
+// ── 대사(봇은 성격대로 15자 안팎, 딜러는 하십시오체) ──
 const JP_LINE={loyal:()=>'다 같이 넣어요. 저는 넣습니다.',fox:()=>'저도 넣을게요. 믿으세요.',greedy:p=>p?'이번만 넣어 준다.':'남 좋은 일은 안 해.',
   safe:()=>'칩은 아껴야죠.',calc:()=>'절반만 넘으면 모두 이득입니다.',bluff:()=>'난 무조건 넣어!',coward:p=>p?'넣을게요… 다들 넣는 거죠?':'저, 저는 이번엔…'};
+const HINT={greedy:[t=>`${t} 칩이 제일 탐나.`,t=>`칩 많은 ${t}부터 치워야지.`],
+  safe:[t=>`${jo(t,'이','가')} 제일 약해 보여요.`,t=>`조용히 ${t} 쪽에 쓸게요.`],
+  calc:[t=>`오늘 순위로는 ${t}입니다.`,t=>`확률상 ${t} 쪽이 맞습니다.`],
+  fox:[t=>`${t}, 너무 잘나가.`,t=>`${jo(t,'을','를')} 끌어내려야지.`],
+  loyal:[t=>`${t}, 이번엔 안 봐줘요.`,t=>`원칙대로 ${t}에게 씁니다.`],
+  bluff:[t=>`다들 ${t} 찍어! 내 말 믿어.`,t=>`${t}? 오늘로 끝이지.`],
+  coward:[t=>`저… ${t} 쪽으로 할래요.`,t=>`다들 ${jo(t,'이라면','라면')}… 저도요.`]};
+const VOTE_LINE={greedy:'칩 많은 게 죄지.',safe:'미안해요, 안전하게 갔어요.',calc:'숫자는 거짓말을 안 합니다.',bluff:'거 봐, 내 말 맞지!',loyal:'원칙대로 했습니다.',fox:'미안, 견제는 기본이야.',coward:'다들 그쪽이라서…'};
+const NOM_LINE={greedy:t=>`${t}, 칩 좀 내놔 봐.`,calc:t=>`${t} 쪽이 확률상 낫습니다.`,fox:t=>`${t}, 네가 제일 무서워.`,
+  safe:t=>`${t}… 미안해요.`,loyal:t=>`${t}, 정정당당하게 해요.`,bluff:t=>`${t}! 나와! 한 방이면 끝나.`,coward:t=>`저… ${t}… 고를게요.`};
+const GHOST_LINE={greedy:t=>`${t}, 이 빚은 갚는다.`,safe:t=>`${t}, 조심하세요.`,calc:t=>`${t}, 계산은 안 끝났어요.`,bluff:t=>`${t}! 두고 보자!`,
+  loyal:t=>`${t}, 잊지 않을게요.`,fox:t=>`다음은 ${t} 차례야.`,coward:t=>`${t}… 미워할 거예요.`};
+const SPLIT_LINE={greedy:'나눠? 난 혼자 다 가져.',safe:'셋이 나누면 확실하죠.',calc:'칩부터 세 보겠습니다.',bluff:'나눠도 좋고, 이겨도 좋고!',
+  loyal:'셋이 같이 내려가요.',fox:'좋아, 나누자. 진심이야.',coward:'나눠요… 제발요.'};
+
+// ── 하루 ──
+function comeback(){if(!st.back)return;const m=svP(st,'me');m.alive=true;m.out=0;st.outs=st.outs.filter(id=>id!=='me');delete st.ghost.me;st.back=false;
+  say(null,'재도전에 성공한 당신의 의자가 다시 놓였습니다. 남긴 빈 의자 표는 거둬들입니다.')}
 async function jackpot(){
-  const R=run,al=alive(),n=al.length,need=Math.ceil(n/2),me=svP(st,'me');render('jp');
-  say(null,`공동 금고입니다. ${need}명 이상이 칩 ${SV_JP}개씩 넣으면 금고가 세 배가 되어 모두가 나눠 갖습니다.`);
+  const R=run,al=alive(),n=al.length,need=Math.ceil(n/2),me=svP(st,'me');render('am');
+  say(null,`공동 금고입니다. ${need}명 이상이 칩 ${SV_JP}개씩 넣으면 금고가 세 배가 됩니다.`);
   const plan={};for(const p of al)if(p.id!=='me')plan[p.id]=svJpBot(st,p.id,Math.random);
-  for(const p of shuffle(al.filter(p=>p.id!=='me'),Math.random).slice(0,3)){await wait(600);say(p.id,JP_LINE[svType(p.id)](plan[p.id]))}
+  for(const p of shuffle(al.filter(p=>p.id!=='me'),Math.random).slice(0,3)){await wait(700);say(p.id,JP_LINE[svType(p.id)](plan[p.id]))}
   await wait(500);
-  const mine=me.chips>=SV_JP?await ask(`<div class="kick">MORNING · JACKPOT</div><h3>공동 금고에 넣을까요?</h3>
-<p class="mu">넣은 사람이 <b>${need}명 이상</b>이면 (넣은 칩 × 3)을 ${n}명이 똑같이 나눕니다. 안 넣은 사람도 받습니다.<br>모자라면 넣은 칩은 사라집니다. 지금 ${me.chips}칩.</p>`,
+  const mine=me.chips>=SV_JP?await ask(`<div class="kick">MORNING</div><h3>공동 금고에 넣을까요?</h3>
+<p class="mu">넣은 사람이 <b>${need}명 이상</b>이면 (넣은 칩 × 3)을 ${n}명이 똑같이 나눕니다. 안 넣은 사람도 받습니다. 모자라면 넣은 칩은 사라집니다.${n>=4?'<br>성공하면 넣은 사람 가운데 한 명이 <b>숨은 방패</b>를 몰래 받습니다.':''}<br>지금 칩 ${me.chips}개.</p>`,
     [{t:`넣는다 (칩 ${SV_JP}개)`,v:1},{t:'안 넣는다',v:0,ghost:1}],Math.random()<.5?1:0):0;
-  if(R.dead)return;
-  const puts=al.map(p=>p.id).filter(id=>id==='me'?mine:plan[id]),jp=svJackpot(st,puts);svGrudge(st,puts,jp.ok,Math.random);render('jp');
+  if(R.dead)return null;
+  const puts=al.map(p=>p.id).filter(id=>id==='me'?mine:plan[id]),jp=svJackpot(st,puts),idol=svIdolDraw(st,puts,jp.ok,Math.random);render('am');
   const liars=al.filter(p=>p.id!=='me'&&['fox','bluff'].includes(svType(p.id))&&!plan[p.id]).map(p=>p.id);
-  await ask(`<div class="kick">JACKPOT</div><h3>${jp.ok?'금고가 세 배가 되었습니다':'금고가 깨졌습니다'}</h3>
+  await ask(`<div class="kick">MORNING · RESULT</div><h3>${jp.ok?'금고가 세 배가 되었습니다':'금고가 깨졌습니다'}</h3>
 <div class="mu">넣은 사람 ${puts.length}명 / 필요 ${need}명</div>${ms1(puts)}
-<div class="sv-big">${jp.ok?`모두 +${jp.each}칩`:`넣은 칩 사라짐`}</div>
-${liars.length?`<div class="mu" style="font-size:12.5px">넣겠다던 ${liars.map(nm).join(', ')}의 칩은 금고에 없었습니다.</div>`:''}`,ok1('낮으로'),1);
-  say(null,jp.ok?`잭팟 성공. 모두 ${jp.each}칩씩 받았습니다.`:`잭팟 실패. 넣은 사람만 칩을 잃었습니다.`);
+<div class="sv-big${jp.ok?'':' sm'}">${jp.ok?`모두 +${jp.each}칩`:'넣은 칩은 사라졌습니다'}</div>
+${idol?`<div class="sv-idol">${idol==='me'?'금고에서 <b>숨은 방패</b>가 나왔습니다. <b>당신이</b> 받았습니다. 다른 사람은 모릅니다.':'넣은 사람 가운데 누군가 <b>숨은 방패</b>를 받았습니다.'}</div>`:''}
+${liars.length?`<div class="mu" style="font-size:12.5px">넣겠다던 ${esc(liars.map(nm).join(', '))}의 칩은 금고에 없었습니다.</div>`:''}`,ok1('낮으로'),1);
+  say(null,jp.ok?`모두 칩 ${jp.each}개씩 받았습니다.`:'넣은 사람만 칩을 잃었습니다.');
+  return puts;
+}
+// 셋 남은 아침: 금고 대신 나눠 앉기. 찬반 숫자만 공개
+async function splitVote(){
+  const R=run,ids=alive().map(p=>p.id),pot=svPot(st),each=Math.floor(pot/3);render('am');
+  say(null,'세 분이 남았습니다. 오늘 아침은 금고 대신 나눠 앉기 투표입니다.');
+  for(const id of ids.filter(x=>x!=='me')){await wait(800);say(id,SPLIT_LINE[svType(id)])}
+  await wait(500);
+  const mine=await ask(`<div class="kick">MORNING · SPLIT</div><h3>셋이 나눠 앉을까요?</h3>
+<p class="mu">셋 다 찬성하면 여기서 끝나고 <b>공동 우승</b>입니다. 우승 상금 칩 ${pot}개를 나눠 <b>칩 ${each}개씩</b> 갖습니다.<br>한 명이라도 반대하면 계속합니다. 누가 반대했는지는 밝히지 않습니다.</p>`,
+    [{t:'찬성',v:1},{t:'반대',v:0,ghost:1}],svSplitBot(st,'me',Math.random)?1:0);
+  if(R.dead)return null;
+  st.split=true;
+  const yes=ids.filter(id=>id==='me'?mine:svSplitBot(st,id,Math.random)).length,cards=shuffle([0,1,2].map(i=>i<yes),Math.random),co=yes===3;
+  openDlg(`<div class="kick">SPLIT · RESULT</div><h3>찬반을 공개합니다</h3><div class="sv-sp">${cards.map(()=>'<div class="sv-cd">?</div>').join('')}</div><div class="sv-cur mu">&nbsp;</div><div class="sv-cta"></div>`);
+  const cds=[...document.querySelectorAll('#box .sv-cd')];
+  for(let i=0;i<3;i++){await wait(800);if(R.dead)return null;cds[i].textContent=cards[i]?'찬성':'반대';cds[i].classList.add(cards[i]?'y':'n')}
+  document.querySelector('#box .sv-cur').innerHTML=co?'<b>셋 다 찬성.</b>&nbsp;공동 우승입니다.':`찬성 ${yes} · 반대 ${3-yes}. 서바이벌은 계속됩니다.`;
+  await wait(1300);if(R.dead)return null;await btn(co?'결과 보기':'낮으로');
+  if(co){result(true);return true}
+  say(null,`나눠 앉기는 무산되었습니다. 찬성 ${yes}, 반대 ${3-yes}.`);return false;
 }
 async function mainGame(){
-  const R=run,ids=alive().map(p=>p.id),n=ids.length,id=pick('main',n);render('main');
+  const R=run,ids=alive().map(p=>p.id),n=ids.length,id=pick('main',n);render('day');
   let order;
   if(!id){order=shuffle(ids.slice(),Math.random);say(null,'오늘은 메인 게임 대신 추첨으로 순위를 정합니다.');await wait(900)}
   else{say(null,`오늘의 메인 게임은 「${T(id)}」입니다. 1등은 오늘 밤 방패를 받습니다.`);
     await next('메인 게임 시작',`${T(id)} · ${n}명`);if(R.dead)return;
     const r=await play(id,ids);if(R.dead)return;order=norm(r.order,ids)}
-  const gains=svMain(st,order);show('surv');render('main');
+  const gains=svMain(st,order);show('surv');render('day');
   const nom=order[order.length-1];
-  await ask(`<div class="kick">MAIN MATCH · RESULT</div><h3>${id?esc(T(id)):'추첨'} 결과</h3><div class="rows">${order.map((x,i)=>
+  await ask(`<div class="kick">MAIN GAME · RESULT</div><h3>${id?esc(T(id)):'추첨'} 결과</h3><div class="rows">${order.map((x,i)=>
     `<div class="row">${i+1}. ${mono(info(x),1)}<span class="n">${esc(nm(x))}${i===0?' 🛡':''}</span><b class="sv-g">${gains[x]?'+'+gains[x]+'칩':''}</b></div>`).join('')}</div>
-<div class="mu" style="font-size:12.5px">1등 ${esc(jo(who(order[0]),'은','는'))} 오늘 밤 지목되지 않습니다. 꼴찌 ${esc(jo(who(nom),'이','가'))} 1:1 상대를 지목합니다.</div>`,ok1('밤으로'),1);
+<div class="mu" style="font-size:12.5px">1등 ${esc(jo(who(order[0]),'은','는'))} 오늘 밤 방패를 받습니다. 꼴찌 ${esc(jo(who(nom),'이','가'))} 오늘 밤 지목합니다.</div>`,ok1('저녁으로'),1);
   return order;
 }
-const NOM_LINE={greedy:t=>`${t}, 칩 좀 내놔 봐.`,calc:t=>`확률상 ${t} 쪽이 해볼 만합니다.`,fox:t=>`미안해, ${t}. 네가 제일 무서워.`,
-  safe:t=>`${t}… 미안해요.`,loyal:t=>`${t}, 정정당당하게 해요.`,bluff:t=>`${t}! 나와! 한 방이면 끝나.`,coward:t=>`저, 저는… ${t}… 고를게요.`};
-const BYE2={me:'다음엔 꼭 마지막 의자에.'};
-async function night(order){
-  const R=run,nom=order[order.length-1],me=svP(st,'me');render('night');
-  titleCard({kick:'NIGHT',big:'지목의 밤',sm:`${who(nom)}의 지목 · 1:1 벼랑 끝`});
-  say(null,`밤이 되었습니다. 꼴찌 ${jo(who(nom),'이','가')} 방패 없는 한 사람을 지목합니다.`);
+// 저녁 투표 개표: 한 표씩 공개(0.5~0.8초), 빈 의자 표, 1·2위 표시. 내 이름이 후보권이면 빨갛게
+async function count(tg,votes,tl){const R=run;
+  openDlg(`<div class="kick">EVENING · COUNT</div><h3>저녁 투표 개표</h3>
+<div class="sv-vt">${tg.map(id=>`<div class="sv-vr" data-v="${id}">${mono(info(id),1)}<span class="n">${esc(nm(id))}</span><span class="sv-pips"></span><b>0</b></div>`).join('')}</div>
+<div class="sv-cur mu">${Object.keys(votes).length}표를 하나씩 공개합니다</div><div class="sv-cta"></div>`);
+  const box=document.getElementById('box'),row=id=>box.querySelector(`[data-v="${id}"]`),cur=box.querySelector('.sv-cur'),n={};
+  const add=(id,g)=>{const r=row(id);n[id]=(n[id]||0)+1;r.querySelector('.sv-pips').insertAdjacentHTML('beforeend',g?'<i class="g"></i>':'<i></i>');r.querySelector('b').textContent=n[id];
+    r.classList.remove('sv-hit');void r.offsetWidth;r.classList.add('sv-hit');
+    if(tg.includes('me'))row('me').classList.toggle('sv-mec',!!n.me&&tg.filter(x=>x!=='me'&&(n[x]||0)>n.me).length<2)};
+  for(const[v,t]of shuffle(Object.entries(votes),Math.random)){await wait(500+Math.random()*300);if(R.dead)return;add(t);cur.innerHTML=`${mono(info(v),1)}<span>${esc(who(v))} → <b>${esc(who(t))}</b></span>`}
+  for(const t of tg)for(let k=0;k<tl.gh[t];k++){await wait(650);if(R.dead)return;add(t,1);cur.innerHTML=`<span class="sv-red">빈 의자 표 +1 → <b>${esc(who(t))}</b></span>`}
+  const top=tl.rank.slice(0,2);
+  tl.rank.forEach((id,i)=>{const r=row(id);r.style.order=i;r.classList.remove('sv-mec','sv-hit');if(i<2)r.classList.add(id==='me'?'sv-mec':'sv-c')});
+  cur.innerHTML=top.includes('me')?'<b class="sv-red">당신의 이름이 후보에 올랐습니다</b>':`후보 <b>${top.map(id=>esc(who(id))).join(' · ')}</b>`;
+  await wait(1300);if(R.dead)return;await btn('계속');
+}
+async function evening(order,puts){
+  const R=run,nom=order[order.length-1],me=svP(st,'me'),n=alive().length,vote=n>=5;hot=[];render('pm');
+  titleCard({kick:'EVENING',big:'저녁',sm:vote?'투표로 오늘 밤 후보 둘을 가립니다':'남은 사람이 적어 투표 없이 진행합니다'});
+  say(null,vote?'저녁입니다. 투표 전에 방패를 살 수 있습니다.':'저녁입니다. 오늘은 꼴찌가 투표 없이 바로 지목합니다.');
   await wait(1900);
-  if(me.alive&&svCanBuy(st,nom,'me')){
-    const b=await ask(`<div class="kick">NIGHT · SHIELD</div><h3>방패를 살까요?</h3><p class="mu">칩 ${SV_SHIELD}개를 내면 오늘 밤 지목되지 않습니다. 지금 ${me.chips}칩.</p>`,
-      [{t:`산다 (칩 ${SV_SHIELD}개)`,v:1},{t:'안 산다',v:0,ghost:1}],0);
-    if(R.dead)return;if(b){svBuy(st,'me');say('me','방패를 사겠습니다.');render()}
+  if(me.alive&&svCanBuy(st,nom,'me')){const pr=svPrice(st,'me');
+    const b=await ask(`<div class="kick">EVENING · SHIELD</div><h3>방패를 살까요?</h3><p class="mu">칩 ${pr}개를 내면 오늘 밤 표도 지목도 받지 않습니다. 지금 칩 ${me.chips}개.<br>방패 값은 살 때마다 칩 3개씩 오르고, 이틀 연속으로는 살 수 없습니다.</p>`,
+      [{t:`산다 (칩 ${pr}개)`,v:1},{t:'안 산다',v:0,ghost:1}],0);
+    if(R.dead)return null;if(b){svBuy(st,'me');say('me','방패를 사겠습니다.');render()}}
+  for(const p of shuffle(alive().filter(p=>p.id!=='me'),Math.random))if(svBuyBot(st,nom,p.id,order,Math.random)){svBuy(st,p.id);render();say(p.id,'방패, 제가 사겠습니다.');await wait(700)}
+  if(!vote)return{vote:false,votes:{},c:svCands(st,nom),puts};
+  const hint=svHint(st,nom,order,puts,Math.random);
+  if(hint){say(null,`${nm(hint.id)}의 속마음을 엿보겠습니다.`);await wait(1000);say(hint.id,one(HINT[svType(hint.id)])(who(hint.shown)));await wait(1600)}
+  const tg=svTargets(st,nom),mt=tg.filter(x=>x!=='me'),rest=svCands(st,nom).filter(x=>!tg.includes(x));
+  let mine=null;
+  if(mt.length){mine=await ask(`<div class="kick">EVENING · VOTE</div><h3>누구의 의자가 위태로울까요?</h3>
+<p class="mu">한 사람에게 몰래 한 표를 줍니다. 빈 의자 표까지 더해 <b>1·2위</b>가 오늘 밤 후보가 됩니다. 방패가 있는 사람과 꼴찌는 표를 받지 않습니다.${rest.length?`<br>이틀 연속 후보였던 ${esc(jo(rest.map(who).join(', '),'은','는'))} 오늘 쉽니다.`:''}</p>`,
+    mt.map(id=>({t:nm(id),sub:`칩 ${svP(st,id).chips}개`,v:id})),svVoteBot(st,'me',nom,order,puts,hint,Math.random));if(R.dead)return null}
+  const votes=svVotes(st,nom,order,puts,hint,Math.random,()=>mine),tl=svTally(st,nom,order,votes,Math.random);
+  await count(tg,votes,tl);if(R.dead)return null;
+  const top=tl.rank.slice(0,2);let myUse=false;
+  if(top.includes('me')&&svCanIdol(st,'me',nom)){const r=top.indexOf('me');
+    myUse=await ask(`<div class="kick">NIGHT · HIDDEN SHIELD</div><h3>숨은 방패를 꺼낼까요?</h3><p class="mu">지금 표 ${r+1}위입니다. 꺼내면 오늘 밤 지목되지 않고, 다음 순위가 후보에 오릅니다. 꺼내는 순간 모두가 알게 되고 숨은 방패는 사라집니다.</p>`,
+      [{t:'꺼낸다',v:1},{t:'아껴 둔다',v:0,ghost:1}],svIdolBot(st,'me',r)?1:0);if(R.dead)return null}
+  const{c,idol}=svPickCands(st,nom,tl.rank,(id,r)=>id==='me'?!!myUse:svIdolBot(st,id,r));
+  if(idol){render();flash('숨은 방패','good',`${who(idol)} · 후보에서 빠집니다`);say(idol,idol==='me'?'숨은 방패를 꺼내겠습니다.':'숨은 방패, 여기 있습니다.');await wait(1000);
+    say(null,`${jo(who(idol),'이','가')} 숨은 방패를 꺼냈습니다. 다음 순위가 후보에 오릅니다.`);await wait(1600)}
+  hot=c;render();
+  say(null,c.length>1?`오늘 밤 후보는 ${jo(who(c[0]),'과','와')} ${who(c[1])}입니다.`:`오늘 밤 후보는 ${who(c[0])}입니다.`);
+  if(c.includes('me'))flash('후보','bad','당신의 이름이 올랐습니다');
+  const vs=Object.keys(votes).filter(x=>x!=='me'&&votes[x]===c[0]);if(vs.length){await wait(900);const v=one(vs);say(v,VOTE_LINE[svType(v)])}
+  await wait(1400);
+  return{vote:true,votes,c,puts};
+}
+async function night(order,ev){
+  const R=run,nom=order[order.length-1],me=svP(st,'me');let c=ev.c;render('night');
+  titleCard({kick:'NIGHT',big:'지목의 밤',sm:`${who(nom)}의 지목 · 1:1 벼랑 끝`});
+  say(null,`밤입니다. 꼴찌 ${jo(who(nom),'이','가')} ${ev.vote?'후보 가운데':'방패 없는'} 한 사람을 지목합니다.`);
+  await wait(1900);
+  const choose=async c=>{if(nom==='me'){const v=await ask(`<div class="kick">NIGHT · NOMINATE</div><h3>누구와 붙을까요?</h3><p class="mu">이긴 사람은 남고 진 사람의 의자가 치워집니다. 지목당한 사람이 벼랑 끝 게임을 고릅니다.</p>`,
+      c.map(id=>({t:nm(id),sub:`칩 ${svP(st,id).chips}개`,v:id})),svNominate(st,'me',order,Math.random,c,ev.puts,ev.vote&&c===ev.c));if(!R.dead)say('me',`${nm(v)}, 나와 주세요.`);return v}
+    const v=svNominate(st,nom,order,Math.random,c,ev.puts,ev.vote&&c===ev.c);await wait(700);say(nom,NOM_LINE[svType(nom)](who(v)));return v};
+  let t=await choose(c);if(R.dead)return;
+  // 투표 없는 밤: 지목당한 사람이 숨은 방패를 꺼내면 꼴찌가 다시 지목
+  if(!ev.vote&&svCanIdol(st,t,nom)){
+    const u=t==='me'?await ask(`<div class="kick">NIGHT · HIDDEN SHIELD</div><h3>숨은 방패를 꺼낼까요?</h3><p class="mu">꺼내면 오늘 밤 지목을 피하고, ${esc(jo(who(nom),'이','가'))} 다시 지목합니다. 꺼내는 순간 모두가 알게 됩니다.</p>`,
+      [{t:'꺼낸다',v:1},{t:'아껴 둔다',v:0,ghost:1}],1):svIdolBot(st,t,0);
+    if(R.dead)return;
+    if(u){svUseIdol(st,t);render();flash('숨은 방패','good',`${who(t)} · 지목을 피합니다`);say(t,t==='me'?'숨은 방패를 꺼내겠습니다.':'숨은 방패, 여기 있습니다.');await wait(1600);
+      c=svCands(st,nom);t=await choose(c);if(R.dead)return}}
+  hot=[t];render('cliff');
+  const pair=cliffPair();let gid=pair[0]||null;
+  if(pair.length>1){
+    if(t==='me')gid=await ask(`<div class="kick">NIGHT · GAME PICK</div><h3>어떤 게임으로 붙을까요?</h3><p class="mu">지목당한 사람이 벼랑 끝 게임 두 개 중 하나를 고릅니다.</p>`,
+      pair.map(id=>({t:T(id),sub:D(id),v:id})),pair[0]);
+    else{await wait(700);gid=one(pair)}
+    if(R.dead)return;
   }
-  for(const p of shuffle(alive().filter(p=>p.id!=='me'),Math.random))if(svBuyBot(st,nom,p.id,order,Math.random)){svBuy(st,p.id);render();say(p.id,'방패, 제가 사겠습니다.');await wait(500)}
-  let t;
-  if(nom==='me'){const c=svCands(st,'me');
-    t=await ask(`<div class="kick">NIGHT · NOMINATE</div><h3>누구와 붙을까요?</h3><p class="mu">이긴 사람은 남고 진 사람의 의자가 치워집니다. 방패가 있는 사람은 고를 수 없습니다.</p>`,
-      c.map(id=>({t:nm(id),sub:`${svP(st,id).chips}칩`,v:id})),svNominate(st,'me',order,Math.random));
-    if(R.dead)return;say('me',`${nm(t)}, 나와 주세요.`);
-  }else{t=svNominate(st,nom,order,Math.random);await wait(500);say(nom,NOM_LINE[svType(nom)](who(t)))}
-  await wait(700);
-  const gid=duelId();render('cliff');
-  say(null,`${jo(who(nom),'과','와')} ${who(t)}, 1:1 벼랑 끝 승부입니다.${gid?` 게임은 「${GAMES[gid].title}」.`:''}`);
+  if(gid)(st.used.cliff=st.used.cliff||[]).push(gid);
+  if(gid)say(null,`${who(t)}의 선택은 「${T(gid)}」입니다.`);
+  await wait(900);say(null,`${jo(who(nom),'과','와')} ${who(t)}, 1:1 벼랑 끝 승부입니다.`);
   let w;
   if(nom==='me'||t==='me'){const opp=nom==='me'?t:nom;
-    await next('벼랑 끝 승부 시작',`나 vs ${nm(opp)}${gid?' · '+GAMES[gid].title:''}`);if(R.dead)return;
+    await next('벼랑 끝 승부 시작',`나 vs ${nm(opp)}${gid?' · '+T(gid):''}`);if(R.dead)return;
     if(gid){const r=await play(gid,['me',opp]);if(R.dead)return;w=norm(r.order,['me',opp])[0]}else w=coin('me',opp);
     show('surv');render('cliff');
   }else{
     let bet=null;
-    if(me.alive&&me.chips>=SV_BET){bet=await ask(`<div class="kick">LOUNGE · BET</div><h3>누가 이길까요?</h3><p class="mu">라운지에서 칩 ${SV_BET}개를 걸 수 있습니다. 맞히면 +${SV_BET}, 틀리면 −${SV_BET}.</p>`,
+    if(me.alive&&me.chips>=SV_BET){bet=await ask(`<div class="kick">LOUNGE · BET</div><h3>누가 이길까요?</h3><p class="mu">라운지에서 칩 ${SV_BET}개를 걸 수 있습니다. 맞히면 칩 ${SV_BET}개를 더 받고, 틀리면 건 칩을 잃습니다.</p>`,
       [{t:nm(nom),sub:'지목한 사람',v:nom},{t:nm(t),sub:'지목당한 사람',v:t},{t:'걸지 않기',v:0,ghost:1}],Math.random()<.5?nom:0);if(R.dead)return}
-    say(null,'라운지에서 승부를 지켜봅니다…');await wait(1600);
+    say(null,'라운지에서 승부를 지켜봅니다.');await wait(1600);
     w=gid?simGame(gid,[nom,t])[0]:coin(nom,t);
-    if(bet){const hit=bet===w;me.chips+=hit?SV_BET:-SV_BET;render();say('me',hit?`맞혔다! +${SV_BET}칩`:`틀렸네… −${SV_BET}칩`)}
+    if(bet){const hit=bet===w;me.chips+=hit?SV_BET:-SV_BET;render();say('me',hit?`맞혔다! 칩 ${SV_BET}개 더.`:`틀렸네… 칩 ${SV_BET}개 잃었다.`)}
   }
-  const lo=w===nom?t:nom;svOut(st,lo);render('cliff');
-  const c=info(lo);
-  await ask(`<div class="kick">ELIMINATED</div><div class="elav" style="--c:${c.c}">${esc(c.name[0])}</div>
-<h3 class="serif">${lo==='me'?'당신의 의자가 치워졌습니다':esc(c.name)+' 탈락'}</h3><div class="sub">${esc(jo(who(w),'이','가'))} 벼랑 끝 승부에서 이겼습니다 · 남은 의자 ${alive().length}개</div>
-${lo==='me'?'':`<p class="say">“${esc(BYE[lo]||BYE2.me)}”</p>`}`,ok1(lo==='me'?'계속':'다음으로'),1,'el');
+  const lo=w===nom?t:nom;svOut(st,lo);hot=[];
+  let g=null;if(lo!=='me'){g=svGhostBot(st,lo,w,ev.votes,Math.random);svGhostSet(st,lo,g)}
+  render('cliff');
+  const c2=info(lo);
+  await ask(`<div class="kick">ELIMINATED</div><div class="elav" style="--c:${c2.c}">${esc(c2.name[0])}</div>
+<h3 class="serif">${lo==='me'?'당신의 의자가 치워졌습니다':esc(c2.name)+' 탈락'}</h3><div class="sub">${esc(jo(who(w),'이','가'))} 벼랑 끝 승부에서 이겼습니다 · 남은 의자 ${alive().length}개</div>
+${lo==='me'?'':`<p class="say">“${esc(BYE[lo]||'')}”</p>`}
+${g?`<div class="sv-ghost">빈 의자 표 → ${mono(info(g),1)}<b>${esc(who(g))}</b></div>`:''}
+<div class="mu sv-potl">치워진 의자의 칩 ${svP(st,lo).chips}개가 우승 상금에 쌓입니다.<br>지금 상금 칩 ${svPot(st)}개</div>`,ok1(lo==='me'?'계속':'다음으로'),1,'el');
   if(R.dead)return;
-  if(lo==='me'&&!(await retryRoom()))return'over';
+  if(g)say(lo,GHOST_LINE[svType(lo)](who(g)));
+  if(lo==='me'){
+    const al=alive().map(p=>p.id);
+    const gt=await ask(`<div class="kick">EMPTY CHAIR</div><h3>빈 의자 표를 남기십시오</h3><p class="mu">고른 사람은 앞으로 매일 저녁 투표에서 1표를 더 받습니다(한 사람에게 빈 의자 표는 2장까지). 결승에서 당신은 이 사람에게 배심원 표를 주지 않습니다.</p>`,
+      al.map(id=>({t:nm(id),sub:`칩 ${svP(st,id).chips}개`,v:id})),svGhostBot(st,'me',w,ev.votes,Math.random));
+    if(R.dead)return;svGhostSet(st,'me',gt);render();say(null,`당신의 빈 의자 표는 ${who(gt)}에게 남았습니다.`);
+    if(!(await retryRoom()))return'over';
+  }
   return'ok';
 }
 async function retryRoom(){
   const R=run;if(st.retry)return false;
   const id=pick('puzzle',1);if(!id)return false;
-  const go=await ask(`<div class="kick">RETRY ROOM</div><h3>재도전 방</h3><p class="mu">「${esc(GAMES[id].title)}」을 제한 시간 안에 풀면 다음 날 아침 다시 돌아옵니다. 서바이벌에서 단 한 번뿐입니다.</p>`,
+  const go=await ask(`<div class="kick">RETRY ROOM</div><h3>재도전 방</h3><p class="mu">제한 시간 안에 「${esc(T(id))}」 퍼즐을 풀면 다음 날 아침 다시 돌아옵니다. 서바이벌에서 단 한 번뿐입니다.</p>`,
     [{t:'도전하기',v:1},{t:'포기하기',v:0,ghost:1}],1);
   if(R.dead||!go)return false;st.retry=true;
   const r=await play(id,['me']);if(R.dead)return false;show('surv');render();
-  if(r.solved){st.back=true;await ask(`<div class="kick">CLEAR</div><h3>재도전 성공</h3><p class="mu">다음 날 아침, 당신의 의자가 다시 놓입니다.</p>`,ok1('다음 날로'),1);return!R.dead}
+  if(r.solved){st.back=true;await ask(`<div class="kick">CLEAR</div><h3>재도전 성공</h3><p class="mu">다음 날 아침, 당신의 의자가 다시 놓입니다. 남긴 빈 의자 표는 거둬들입니다.</p>`,ok1('다음 날로'),1);return!R.dead}
   await ask(`<div class="kick">FAILED</div><h3>재도전 실패</h3><p class="mu">남은 승부는 라운지 밖에서 지켜봅니다.</p>`,ok1('결과까지 보기'),1);
   return false;
 }
 // 내가 빠진 뒤: 남은 날과 결승을 봇끼리 빠르게
 function finishRest(){
-  while(alive().length>2)svSimDay(st,Math.random,ids=>{const id=pick('main',ids.length);return id?simGame(id,ids):shuffle(ids.slice(),Math.random)},
-    (a,b)=>{const id=duelId();return id?simGame(id,[a,b])[0]:coin(a,b)});
-  const[a,b]=alive().map(p=>p.id),fs=finals(),ch=svFinal(st,a,b,k=>{if(!fs.length)return coin(a,b);const r=simRes(fs[k%fs.length],[a,b]);return r.draw?null:r.order[0]});
+  const mainFn=ids=>{const id=pick('main',ids.length);return id?simGame(id,ids):shuffle(ids.slice(),Math.random)},
+    duelFn=(a,b)=>{const id=pick('cliff',2);return id?simGame(id,[a,b])[0]:coin(a,b)};
+  while(alive().length>2)if(svSimDay(st,Math.random,mainFn,duelFn).co)return result(true);
+  const[a,b]=alive().map(p=>p.id),j=svJury(st,a,b,Math.random),fs=finals(),
+    ch=svFinal(st,a,b,k=>{if(!fs.length)return coin(a,b);const r=simRes(fs[k%fs.length],[a,b]);return r.draw?null:r.order[0]},j.fav);
   svOut(st,ch===a?b:a);result();
 }
+// 결승 배심원: 떠난 사람이 한 명씩 표를 공개
+async function jury(a,b,j){const R=run;
+  openDlg(`<div class="kick">FINAL · JURY</div><h3>배심원 표</h3><p class="mu">떠난 사람들이 결승의 두 사람 중 한 명에게 표를 줍니다. 빈 의자 표를 남긴 상대에게는 주지 않습니다.</p>
+<div class="sv-jury">${[a,b].map(x=>`<div class="sv-js" data-j="${x}">${mono(info(x))}<b>${esc(nm(x))}</b><div class="sv-jm"></div><em>0</em></div>`).join('')}</div><div class="sv-cur mu">&nbsp;</div><div class="sv-cta"></div>`);
+  const box=document.getElementById('box'),cnt={[a]:0,[b]:0};
+  for(const x of shuffle(Object.keys(j.by),Math.random)){await wait(600+Math.random()*200);if(R.dead)return;const t=j.by[x],s=box.querySelector(`[data-j="${t}"]`);cnt[t]++;
+    s.querySelector('.sv-jm').insertAdjacentHTML('beforeend',mono(info(x),1));s.querySelector('em').textContent=cnt[t];box.querySelector('.sv-cur').innerHTML=`${mono(info(x),1)}<span>${esc(nm(x))} → <b>${esc(who(t))}</b></span>`}
+  box.querySelector(`[data-j="${j.fav}"]`).classList.add('on');
+  box.querySelector('.sv-cur').innerHTML=`<span><b>${esc(jo(who(j.fav),'이','가'))}</b> 첫 판 보드를 고르고, 비기면 우승합니다.${cnt[a]===cnt[b]?'<br>표가 같아 칩이 많은 쪽입니다.':''}</span>`;
+  await wait(1300);if(R.dead)return;await btn('계속');
+}
 async function final(){
-  const R=run;comeback();st.phase='final';save();show('surv');render();
-  const[a,b]=alive().map(p=>p.id),opp=a==='me'?b:a,fs=finals();
+  const R=run;comeback();st.phase='final';save();show('surv');hot=[];render();
+  const[a,b]=alive().map(p=>p.id),opp=a==='me'?b:a;
   titleCard({fin:1,kick:'FINAL',big:'결승',sm:`${who(a)} vs ${who(b)} · 세 판 중 두 판`});
-  say(null,`결승입니다. ${jo(who(a),'과','와')} ${who(b)}, 세 판 중 두 판을 먼저 이기면 우승입니다.`);
-  await wait(1400);
+  say(null,`결승입니다. 먼저 배심원 ${st.ps.length-2}명의 표를 공개합니다.`);
+  await wait(1900);
+  const j=svJury(st,a,b,Math.random);await jury(a,b,j);if(R.dead)return;
+  let fs=finals();const opts=fs.slice(0,3);
+  if(opts.length){let first=opts[0];
+    if(opts.length>1){if(j.fav==='me')first=await ask(`<div class="kick">FINAL · BOARD</div><h3>첫 판 보드를 고르십시오</h3><p class="mu">배심원 표를 더 받은 당신이 고릅니다. 다음 판부터는 남은 보드가 차례로 나옵니다.</p>`,
+        opts.map(id=>({t:T(id),sub:D(id),v:id})),opts[0]);else{await wait(800);first=one(opts)}if(R.dead)return}
+    fs=[first,...fs.filter(x=>x!==first)];say(null,`첫 판은 「${T(first)}」입니다.`);await wait(900)}
   let wa=0,wb=0;
   for(let k=0;k<5&&wa<2&&wb<2;k++){const id=fs.length?fs[k%fs.length]:null;
-    await next(`결승 ${k+1}판 시작`,id?GAMES[id].title:'');if(R.dead)return;
+    await next(`결승 ${k+1}판 시작`,id?T(id):'');if(R.dead)return;
     let w=null;
     if(id){const r=await play(id,['me',opp]);if(R.dead)return;w=r.draw?null:norm(r.order,['me',opp])[0]}else w=coin('me',opp);
     if(w===a)wa++;else if(w===b)wb++;show('surv');render();
@@ -291,29 +551,34 @@ async function final(){
 <div class="sv-big">${esc(nm(a))} ${wa} : ${wb} ${esc(nm(b))}</div>`,ok1(wa>=2||wb>=2||k===4?'결과 보기':'다음 판'),1);if(R.dead)return;
     say(null,`${nm(a)} ${wa} : ${wb} ${nm(b)}`);
   }
-  const ch=wa!==wb?(wa>wb?a:b):(svP(st,a).chips>=svP(st,b).chips?a:b);
+  if(wa===wb){say(null,`승부가 나지 않아 배심원 표를 더 받은 ${jo(who(j.fav),'이','가')} 우승합니다.`);await wait(1500);if(R.dead)return}
+  const ch=wa!==wb?(wa>wb?a:b):j.fav;
   svOut(st,ch===a?b:a);result();
 }
-function result(){
+function result(co){
   clear();run.dead=true;LASTID='survival';
-  const rk=svRanking(st),pos=rk.indexOf('me')+1,me=svP(st,'me'),r=rec();
-  r.p++;if(pos===1)r.w++;if(!r.b||pos<r.b)r.b=pos;try{localStorage.setItem(RKEY,JSON.stringify(r))}catch(e){}
-  $('#rk').innerHTML=pos===1?`<div class="cone"></div><div class="bc">${CHAIR}</div><div class="kick">WINNER</div><div class="w serif" style="margin-top:6px">LAST SEAT</div><div class="mu" style="margin-top:8px">여섯 밤을 버틴 단 한 사람, 당신입니다.</div>`:
-    `<div class="kick">SURVIVAL OVER</div><div class="r serif">${pos}위</div><div class="mu">${esc(jo(nm(rk[0]),'이','가'))} 마지막 의자에 앉았습니다.</div>`;
-  $('#final').innerHTML=rk.map((id,i)=>`<div class="row">${i+1}. ${mono(info(id))}<span class="n">${esc(nm(id))}</span><b${i===0?' style="color:var(--gold2)"':''}>${i===0?'우승':i===1?'결승':svP(st,id).out+'일째 탈락'}</b></div>`).join('');
-  $('#mystats').innerHTML=`<div><b>${pos<=2?'결승':me.out+'일'}</b><span>버틴 날</span></div><div><b>${me.chips}</b><span>남은 칩</span></div><div><b>${me.firsts}</b><span>메인 1등</span></div><div><b>${st.retry?'씀':'안 씀'}</b><span>재도전</span></div>`;
+  const rk=svRanking(st),pos=rk.indexOf('me')+1,me=svP(st,'me'),r=rec(),pot=svPot(st),top=co?3:1,won=pos<=top;
+  r.p++;if(won)co?r.c++:r.w++;const best=won?1:pos;if(!r.b||best<r.b)r.b=best;try{localStorage.setItem(RKEY,JSON.stringify(r))}catch(e){}
+  $('#rk').innerHTML=won&&!co?`<div class="cone"></div><div class="bc">${CHAIR}</div><div class="kick">WINNER</div><div class="w serif" style="margin-top:6px">LAST SEAT</div><div class="mu" style="margin-top:8px">여섯 밤을 버틴 단 한 사람, 당신입니다. 우승 상금 칩 ${pot}개.</div>`:
+    won?`<div class="cone"></div><div class="bc">${CHAIR}</div><div class="kick">SHARED SEAT</div><div class="w serif" style="margin-top:6px">공동 우승</div><div class="mu" style="margin-top:8px">셋이 상금을 나눠 앉았습니다. 각 칩 ${Math.floor(pot/3)}개.</div>`:
+    `<div class="kick">SURVIVAL OVER</div><div class="r serif">${pos}위</div><div class="mu">${co?esc(rk.slice(0,3).map(nm).join(', '))+' 셋이 상금을 나눠 앉았습니다.':esc(jo(nm(rk[0]),'이','가'))+' 마지막 의자에 앉았습니다.'}</div>`;
+  $('#final').innerHTML=rk.map((id,i)=>`<div class="row">${i+1}. ${mono(info(id))}<span class="n">${esc(nm(id))}</span><b${i<top?' style="color:var(--gold2)"':''}>${i<top?(co?'공동 우승':'우승'):i===1&&!co?'결승':svP(st,id).out+'일째 탈락'}</b></div>`).join('');
+  $('#mystats').innerHTML=`<div><b>${me.alive?'끝까지':pos===2&&!co?'결승':me.out+'일'}</b><span>버틴 날</span></div><div><b>${me.chips}</b><span>남은 칩</span></div><div><b>${me.firsts}</b><span>메인 1등</span></div><div><b>${st.retry?'씀':'안 씀'}</b><span>재도전</span></div>`;
   show('result');
 }
 async function day(){
-  const R=run;comeback();st.phase='day';save();show('surv');q('.sv-talk').innerHTML='';q('.sv-bar').innerHTML='';
-  const n=alive().length;render('jp');
-  titleCard({kick:'DAY '+st.day,big:st.day+'일째',sm:`남은 사람 ${n}명 · 오늘 밤 한 명이 떠납니다`});
+  const R=run;comeback();st.phase='day';save();show('surv');q('.sv-talk').innerHTML='';q('.sv-bar').innerHTML='';hot=[];
+  const n=alive().length;splitting=n===3&&!st.split;render('am');
+  titleCard({kick:'DAY '+st.day,big:st.day+'일째',sm:splitting?'남은 사람 3명 · 나눠 앉기 투표가 있습니다':`남은 사람 ${n}명 · 오늘 밤 한 명이 떠납니다`});
   say(null,`${st.day}일째 아침입니다. 남은 참가자는 ${n}명입니다.`);
   await wait(1500);
-  await jackpot();if(R.dead)return;
+  let puts=[];
+  if(splitting){const co=await splitVote();splitting=false;if(R.dead||co)return}
+  else{puts=await jackpot();if(R.dead)return}
   const order=await mainGame();if(R.dead)return;
-  const r=await night(order);if(R.dead)return;
-  if(r==='over'){st.day++;say(null,'남은 승부를 진행합니다…');await wait(900);if(!R.dead)finishRest();return}
+  const ev=await evening(order,puts);if(R.dead||!ev)return;
+  const r=await night(order,ev);if(R.dead)return;
+  if(r==='over'){st.day++;say(null,'남은 승부를 진행합니다.');await wait(900);if(!R.dead)finishRest();return}
   st.day++;
   if(alive().length+(st.back?1:0)<=2)return final();
   return day();
@@ -322,29 +587,32 @@ async function day(){
 const INTRO_SV=()=>({kick:'SURVIVAL',slides:[
   {art:`<div class="tcard"><div class="kick">SURVIVAL</div><div class="tt serif">여섯 밤</div><div class="ts">SURVIVAL · 참가자 8인</div><div class="ln2"></div></div>`,
    line:'지금부터 여섯 밤의 서바이벌을 시작합니다.'},
-  {art:`<div class="tlw"><div class="tl"><span>아침</span>›<span>낮</span>›<span>밤</span></div><div class="tlb">= 하루 · 매일 밤 한 명이 떠납니다</div></div>`,
-   line:'하루는 아침, 낮, 밤으로 나뉩니다.',memo:'밤마다 한 사람의 의자가 치워집니다.'},
+  {art:`<div class="tlw"><div class="tl"><span>아침</span>›<span>낮</span>›<span>저녁</span>›<span>밤</span></div><div class="tlb">= 하루 · 매일 밤 한 명이 떠납니다</div></div>`,
+   line:'하루는 아침, 낮, 저녁, 밤으로 흘러갑니다.',memo:'밤마다 한 사람의 의자가 치워집니다.'},
   {art:`<div class="tlw"><div class="castrow">${CAST.slice(0,6).map(p=>mono(p)).join('')}</div><div class="tlb">칩 ${SV_JP}개씩 → 금고 × 3 → 모두 똑같이</div></div>`,
-   line:'아침에는 공동 금고에 칩을 넣을지 몰래 정합니다.',memo:'절반 이상이 넣으면 세 배가 되어 모두 나눠 갖습니다. 모자라면 넣은 칩은 사라집니다.'},
-  {art:`<div class="tlw"><div class="kick">MAIN MATCH</div><div class="tlb">1등 🛡 방패 · 칩 +4 / +2 / +1</div></div>`,
-   line:'낮에는 모두가 메인 게임을 합니다. 1등은 그날 밤 지켜 주는 방패를 받습니다.'},
-  {art:`<div class="tlw"><div class="tl"><span>꼴찌</span>›<span>지목</span>›<span>1:1</span></div><div class="tlb">진 사람의 의자가 치워집니다</div></div>`,
-   line:'밤에는 꼴찌가 방패 없는 한 사람을 지목해 1:1 벼랑 끝 승부를 합니다.',memo:`칩 ${SV_SHIELD}개로 방패를 살 수도 있습니다. 라운지에서는 승부에 칩을 걸 수 있습니다.`},
-  {art:`<div class="win1"><div class="bc">${CHAIR}</div><div class="kick">FINAL · 세 판 중 두 판</div></div>`,
-   line:'마지막 두 사람은 결승에서 세 판 중 두 판을 먼저 이기면 우승입니다.',memo:'탈락해도 한 번은 재도전 방의 퍼즐을 풀고 돌아올 수 있습니다.'},
+   line:'아침에는 공동 금고에 칩을 넣을지 몰래 정합니다.',memo:'절반 이상이 넣으면 세 배로 나눠 갖고, 넣은 사람 중 한 명은 숨은 방패를 받습니다.'},
+  {art:`<div class="tlw"><div class="kick">MAIN GAME</div><div class="tlb">1등 🛡 방패 · 칩 +4 / +2 / +1</div></div>`,
+   line:'낮에는 모두가 메인 게임을 합니다. 1등은 그날 밤 방패를 받습니다.',memo:`칩 ${SV_SHIELD}개부터 방패를 살 수도 있습니다. 살 때마다 값이 오릅니다.`},
+  {art:`<div class="tlw"><div class="tl"><span>투표</span>›<span>후보 둘</span>›<span>지목</span></div><div class="tlb">지목당한 사람이 게임을 고릅니다</div></div>`,
+   line:'저녁에는 모두가 한 표씩 던져 후보 둘을 가립니다.',memo:'밤에는 꼴찌가 후보 중 한 명을 지목하고, 1:1 벼랑 끝 승부에서 진 사람이 떠납니다.'},
+  {art:`<div class="win1"><div class="bc">${CHAIR}</div><div class="kick">EMPTY CHAIR</div></div>`,
+   line:'떠나는 사람은 빈 의자 표를 남깁니다. 그 표는 매일 저녁 투표에 더해집니다.',memo:'치워진 의자의 칩은 우승 상금으로 쌓입니다. 탈락해도 한 번은 재도전 방에서 돌아올 수 있습니다.'},
   {art:`<div class="tlw"><div class="castrow">${CAST.map((p,i)=>mono(p).replace('">',`;animation-delay:${i*80}ms">`)).join('')}</div><div class="kick">PLAYERS 8</div></div>`,
-   line:'그럼, 서바이벌을 시작하겠습니다.'},
+   line:'그럼, 서바이벌을 시작하겠습니다.',memo:'셋이 남으면 상금을 나눌지 투표합니다. 둘이 남으면 배심원 표를 받고 세 판 중 두 판으로 결승을 치릅니다.'},
 ]});
 function rules(){openDlg(`<h3>서바이벌 규칙</h3><ol>
-<li>모두 칩 ${SV_START}개로 시작합니다. 하루는 아침·낮·밤입니다.</li>
-<li><b>아침 잭팟</b>: 칩 ${SV_JP}개를 공동 금고에 넣을지 몰래 정합니다. 절반 이상이 넣으면 (넣은 칩×3)을 모두가 똑같이 나눕니다. 모자라면 넣은 칩은 사라집니다.</li>
-<li><b>낮 메인 게임</b>: 1·2·3등은 칩 +4·+2·+1, 1등은 그날 밤 <b>방패</b>.</li>
-<li><b>밤 지목</b>: 꼴찌가 방패 없는 한 사람을 지목해 1:1 벼랑 끝 승부. 진 사람이 탈락합니다. 칩 ${SV_SHIELD}개로 방패를 살 수 있고, 라운지에서는 칩 ${SV_BET}개를 걸 수 있습니다.</li>
-<li>탈락하면 <b>재도전 방</b>에서 퍼즐을 한 번 풀 수 있습니다. 성공하면 다음 날 돌아옵니다.</li>
-<li>둘이 남으면 <b>결승</b>: 세 판 중 두 판을 먼저 이기면 우승, <b>LAST SEAT</b>.</li></ol>
+<li>모두 칩 ${SV_START}개로 시작합니다. 하루는 아침·낮·저녁·밤입니다.</li>
+<li><b>아침 공동 금고</b>: 칩 ${SV_JP}개를 넣을지 몰래 정합니다. 절반 이상이 넣으면 (넣은 칩×3)을 모두가 똑같이 나누고, 넣은 사람 중 한 명이 <b>숨은 방패</b>를 받습니다. 모자라면 넣은 칩은 사라집니다.</li>
+<li><b>낮 메인 게임</b>: 1·2·3등은 칩 4·2·1개, 1등은 그날 밤 <b>방패</b>. 방패는 칩 ${SV_SHIELD}개부터 살 수 있고, 살 때마다 3개씩 비싸지며 이틀 연속은 안 됩니다.</li>
+<li><b>저녁 투표</b>(5명 이상): 방패 없는 사람에게 한 표씩. 빈 의자 표를 더해 1·2위가 후보입니다. 후보가 숨은 방패를 꺼내면 다음 순위가 올라옵니다. 이틀 연속 후보였던 사람은 하루 쉽니다.</li>
+<li><b>밤</b>: 꼴찌가 후보 중 한 명을 지목하고(4명 이하면 투표 없이), 지목당한 사람이 게임을 골라 1:1 벼랑 끝. 진 사람은 떠나며 <b>빈 의자 표</b>를 남기고, 칩은 우승 상금이 됩니다.</li>
+<li><b>셋이 남은 아침</b>: 셋 다 찬성하면 공동 우승(상금을 셋이 나눔). 탈락하면 <b>재도전 방</b>에서 한 번 돌아올 수 있습니다.</li>
+<li><b>결승</b>: 배심원 표를 더 받은 쪽이 첫 판 보드를 고르고, 비기면 이깁니다. 세 판 중 두 판을 먼저 이기면 <b>LAST SEAT</b>.</li></ol>
 <button class="btn" data-close>알겠어요</button><button class="btn ghost" data-intro="survival" style="margin-top:8px">딜러 설명 다시 보기</button>`)}
 async function begin(resume){
   await GREADY;
+  // 게임 파일이 다 붙기 전에 날이 시작되면 '마지막 의자'만 남는다: 목록의 파일이 모두 등록될 때까지 기다림(최대 5초, 그 뒤엔 있는 것만)
+  for(let i=0;i<50&&PLAN.some(x=>x.f&&!GAMES[x.id]);i++)await new Promise(r=>setTimeout(r,100));
   const s=resume?load():null;st=s||svNew();if(!s)clear();
   run={dead:false};const R=run;INTRO.survival=INTRO.survival||INTRO_SV();
   dom();q('.sv-talk').innerHTML='';

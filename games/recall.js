@@ -41,6 +41,10 @@ LS.register({
 .recall-hd b{color:var(--gold2);font-size:15px}
 .recall-lf{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--red);margin-left:5px;vertical-align:-1px;box-shadow:0 0 6px var(--red)}
 .recall-lf.recall-off{background:transparent;border:1px solid #5a5650;box-shadow:none}
+.recall-last{color:var(--red);animation:recall-blink 1s infinite}
+.recall-pad.recall-hot{border-radius:14px;animation:recall-hot 1s infinite}
+@keyframes recall-hot{50%{box-shadow:0 0 0 2px var(--red),0 0 18px rgba(224,87,77,.45)}}
+@keyframes recall-blink{50%{opacity:.45}}
 .recall-msg{text-align:center;font-size:14px;font-weight:800;color:var(--gold2);height:20px}
 .recall-tm{height:4px;border-radius:2px;background:rgba(255,255,255,.08);margin:6px 24px 12px;overflow:hidden}
 .recall-tm i{display:block;height:100%;background:var(--gold);transform-origin:left;animation:recall-shrink linear forwards}
@@ -67,7 +71,7 @@ LS.register({
     const tick=()=>ctx.pill(`${Math.min(S.stage+1,NS)}/${NS} · ${mmss(left)}`);
     const draw=()=>{const st=Math.min(S.stage,NS-1);tick();
       q('.recall-lv').innerHTML=`<b>${st+1}</b>/${NS}단계 · ${RC_LEN[st]}개`;
-      q('.recall-lives').innerHTML='목숨'+Array.from({length:RC_LIVES},(_,i)=>`<i class="recall-lf${i<S.lives?'':' recall-off'}"></i>`).join('');
+      q('.recall-lives').innerHTML=(S.lives?'목숨':'<span class="recall-last">마지막 기회</span>')+Array.from({length:RC_LIVES},(_,i)=>`<i class="recall-lf${i<S.lives?'':' recall-off'}"></i>`).join('');
       let ks,cls;
       if(miss){ks=miss.seq;cls=ks.map((k,i)=>i<miss.pos?'recall-good':i===miss.pos?'recall-bad':'recall-dim');if(miss.pos<ks.length)ks=ks.map((k,i)=>i===miss.pos?miss.k:k)}
       else if(phase==='show'||phase==='peek'){ks=S.seq;cls=[]}
@@ -88,7 +92,9 @@ LS.register({
     draw();tick();
     ctx.card({kick:'PUZZLE 07',big:'순간 기억',sm:'5개 → 6개 → 7개 · 제한 2분'});
     await ctx.wait(1900);
-    (async()=>{while(!over){await ctx.wait(1000);if(over)return;left--;tick();if(left<=0){over=true;phase='wait';draw();if(rsv)rsv('time')}}})();
+    (async()=>{while(!over){await ctx.wait(1000);if(over)return;left--;tick();
+      if(left===10){pad.classList.add('recall-hot');ctx.say(null,'10초 남았습니다.')} // 마지막 10초는 단추 판이 빨갛게 깜빡임
+      if(left<=0){over=true;phase='wait';draw();if(rsv)rsv('time')}}})();
     const autoStage=async()=>{ // 자동 시험: 1단계 첫 판은 세 번째에서 일부러 틀리고, 2단계는 중간에 다시 보기를 쓴다
       const s=S.stage,first=!tried;tried=true;
       for(let i=0;!over&&phase==='in';i++){await ctx.wait(220);if(phase!=='in')break;
@@ -105,10 +111,12 @@ LS.register({
       if(ctx.auto)autoStage();
       r=await new Promise(res=>rsv=res);rsv=null;
       if(r!=='miss'&&r!=='stage')break;
+      ctx.flash(r==='miss'?'틀렸습니다':'정답',r==='miss'?'bad':'good',r==='miss'?(S.lives?`남은 목숨 ${S.lives}개`:'이제 마지막 기회'):`${S.stage+1}단계로`);
       ctx.say(null,r==='miss'?'틀렸습니다. 목숨 하나를 쓰고 새 순서로 다시 합니다.':'정답입니다! 다음 단계로 갑니다.');
       await ctx.wait(r==='miss'?2000:1600);miss=null; // 다음 장면이 대사를 덮기 전 읽을 틈(0.9초+글자당 0.04초)
     }
-    over=true;const ok=r==='clear';
+    over=true;const ok=r==='clear';pad.classList.remove('recall-hot');
+    ctx.flash(ok?'성공':'실패',ok?'good':'bad',ok?`${mmss(left)} 남기고 풀었습니다`:r==='fail'?'목숨을 다 썼습니다':'시간이 다 됐습니다');
     ctx.say(null,ok?'세 단계를 모두 맞혔습니다. 재도전 성공입니다.':r==='fail'?'목숨을 다 썼습니다.':'시간이 다 됐습니다.');
     ctx.bar.innerHTML='';
     await ctx.wait(1500);

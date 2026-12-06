@@ -3,15 +3,18 @@
 // 모두 추 1~5를 하나씩 가지고 4라운드. 매 라운드 추 하나를 몰래 올린다(한 번 쓴 추는 끝). 추 하나는 남는다.
 const BR_ROUNDS=4,BR_PEN=5,BR_W=[1,2,3,4,5],BR_K=2.45;
 function brNew(R,players){
-  return{R,n:players.length,round:0,limit:0,hist:[],P:players.map(p=>({id:p.id,type:p.type||'calc',me:!!p.me,pts:0,fell:0,got:0,left:BR_W.slice()}))};
+  return{R,n:players.length,round:0,limit:0,hist:[],P:players.map(p=>({id:p.id,type:p.type||'calc',me:!!p.me,pts:0,fell:0,got:0,left:BR_W.slice(),hab:[]}))};
 }
 // 한계: 인원 × 2.6 근처에서 라운드마다 ±2 흔들림(라운드 전에 공개)
 function brStart(S){S.limit=Math.round(S.n*BR_K)+Math.floor(S.R()*5)-2;return S.limit}
-// 남의 다음 추: 남은 추 중 하나(성격은 모름 → 고르게)
-const brModel=p=>{const m=[0,0,0,0,0,0];for(const w of p.left)m[w]+=1/p.left.length;return m};
+// 남의 다음 추 어림(공개된 정보만): 늘 남은 것 중 가장 큰(작은) 추를 써 온 버릇이 보이면 그쪽, 봇끼리는 성격대로 기울이고, 사람은 고르게
+const BR_TILT={greedy:w=>w*w,coward:w=>(6-w)**2,safe:w=>6-w};
+function brModel(S,p){const m=[0,0,0,0,0,0],L=p.left,h=p.hab;
+  if(h.length>=2&&h.every(x=>x===h[0])&&h[0]!=='mid'){const t=h[0]==='hi'?Math.max(...L):Math.min(...L);for(const w of L)m[w]=.2/L.length;m[t]+=.8;return m}
+  const f=!p.me&&BR_TILT[p.type]||(()=>1),z=L.reduce((a,w)=>a+f(w),0);for(const w of L)m[w]=f(w)/z;return m}
 // 추 w를 올렸을 때: 안 무너질 확률, 무너지고 내가 가장 무거울 확률(남들 분포를 하나씩 더해 정확히 계산)
 function brOdds(S,id,w){
-  const ms=S.P.filter(p=>p.id!==id).map(brModel);
+  const ms=S.P.filter(p=>p.id!==id).map(q=>brModel(S,q));
   const conv=cap=>{let d=[1];for(const m of ms){const e=new Array(d.length+5).fill(0);d.forEach((x,s)=>{if(x)for(let k=1;k<=cap;k++)e[s+k]+=x*m[k]});d=e}return d};
   const room=S.limit-w,all=conv(5),low=conv(w),sum=(d,f)=>d.reduce((a,x,s)=>a+(f(s)?x:0),0);
   return{ok:sum(all,s=>s<=room),heavy:sum(low,s=>s>room)};
@@ -20,7 +23,7 @@ const brEV=(S,id,w)=>{const o=brOdds(S,id,w);return{ev:w*o.ok-BR_PEN*o.heavy,...
 // 봇: 남은 추마다 기대 점수를 보고 성격대로 고른다
 function brBot(S,p){
   const R=S.R,L=p.left,fair=S.limit/S.n;
-  if(p.type==='loyal')return L.slice().sort((a,b)=>Math.abs(a-fair)-Math.abs(b-fair)||a-b)[0];
+  if(p.type==='loyal'){const o=L.slice().sort((a,b)=>Math.abs(a-fair)-Math.abs(b-fair)||a-b);return o[o.length>1&&R()<.3?1:0]} // 내 몫에 가까운 추(가끔 두 번째)
   if(p.type==='bluff'&&R()<.4)return L[Math.floor(R()*L.length)];
   let b=L[0],bv=-1e9;
   for(const w of L){const o=brEV(S,p.id,w);let u=o.ev;
@@ -28,14 +31,14 @@ function brBot(S,p){
     else if(p.type==='safe')u-=BR_PEN*o.heavy+(w===5?1.5:0);
     else if(p.type==='coward')u=o.heavy<.06?w*o.ok:-10-w;
     else if(p.type==='fox')u+=o.heavy<.15?.5*w:0;
-    u+=(R()-.5)*(p.type==='bluff'?3:p.type==='calc'?.5:1.2);
+    u+=(R()-.5)*(p.type==='bluff'?3:p.type==='calc'?1:1.8); // 값어치가 비슷한 추끼리는 섞는다
     if(u>bv){bv=u;b=w}}
   return b;
 }
 // 남은 추가 아니면 가장 작은 남은 추로
 const brFix=(p,w)=>p.left.includes(+w)?+w:p.left[0];
 function brPlay(S,ws){
-  const w={};for(const p of S.P){w[p.id]=brFix(p,ws[p.id]);p.left.splice(p.left.indexOf(w[p.id]),1)}
+  const w={};for(const p of S.P){w[p.id]=brFix(p,ws[p.id]);p.hab.push(w[p.id]===Math.max(...p.left)?'hi':w[p.id]===Math.min(...p.left)?'lo':'mid');p.left.splice(p.left.indexOf(w[p.id]),1)}
   const vals=Object.values(w),total=vals.reduce((a,b)=>a+b,0),over=total>S.limit,max=Math.max(...vals);
   const heavy=over?S.P.filter(p=>w[p.id]===max).map(p=>p.id):[];
   for(const p of S.P){if(!over){p.pts+=w[p.id];p.got+=w[p.id]}else if(heavy.includes(p.id)){p.pts-=BR_PEN;p.fell++}}
@@ -45,7 +48,7 @@ function brRank(S){return shuffle(S.P.slice(),S.R).sort((a,b)=>b.pts-a.pts||a.fe
 const EXPORT={BR_ROUNDS,BR_PEN,BR_W,brNew,brStart,brBot,brPlay,brRank,brEV};
 // CORE END
 
-const LINES={greedy:['큰 추부터 간다. 버티면 내 거야.','이번엔 무겁게.'],safe:['저는 가볍게 올릴게요.','무너지면 다 손해예요.'],calc:['남은 추를 보면 답이 나옵니다.','합계 기대값은 한계 근처.'],
+const LINES={greedy:['큰 추부터 간다. 버티면 내 거야.','이번엔 무겁게.'],safe:['저는 가볍게 올릴게요.','무너지면 다 손해예요.'],calc:['남은 추를 보면 답이 나옵니다.','합은 한계 바로 아래일 겁니다.'],
   bluff:['5 올린다! …진짜로.','난 깃털만 올렸어.'],loyal:['딱 내 몫만 올릴게요.','다 같이 건너가요.'],fox:['누가 제일 무거울까?','난 두 번째면 충분해.'],coward:['흔들려요… 1만 올릴래요.','무, 무너지면 어떡해요.']};
 const WT=(v,cls='')=>`<span class="bridge-wt${cls}"><i></i><b>${v}</b></span>`;
 // 다리 그림: 합/한계 막대(한계 = 80% 지점)
@@ -63,7 +66,7 @@ LS.register({
 <li>모두 <b>몰래</b> 추 하나를 올리고 한꺼번에 공개해요.</li>
 <li>합이 한계 <b>이하</b>면 다리가 버텨요. 모두 올린 무게만큼 점수.</li>
 <li>합이 한계를 <b>넘으면</b> 무너져요. 아무도 점수가 없고, 가장 무거운 추를 올린 사람(동점이면 모두)은 <b>−${BR_PEN}점</b>.</li>
-<li>남이 쓴 추는 모두 보여요. 끝나면 점수가 가장 많은 사람이 1위.</li></ol>`,
+<li>남이 쓴 추는 모두 보여요. 끝나면 점수가 가장 많은 사람이 1위(같으면 벌점을 덜 받은 사람).</li></ol>`,
   intro:{kick:'GAME 05',slides:[
     {art:`<div class="tcard"><div class="kick">GAME 05</div><div class="tt serif">출렁다리</div><div class="ts">MAIN MATCH · 참가자 8인</div><div class="ln2"></div></div>`,line:'다섯 번째 게임을 소개하겠습니다.'},
     {art:`<div class="bridge-row big">${BR_W.map((v,i)=>WT(v).replace('<span','<span style="animation-delay:'+i*90+'ms"')).join('')}</div>`,
@@ -76,7 +79,7 @@ LS.register({
      line:'한계는 라운드마다 조금씩 다르고, 올리기 전에 알려 드립니다.',memo:'남이 쓴 추도 모두 보입니다. 누가 큰 추를 아껴 두었는지 살피십시오.'},
     {art:`<div class="tlw"><div class="castrow">${CAST.map(p=>mono(p)).join('')}</div><div class="kick">PLAYERS 8</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
   ]},
-  css:`
+  css:`/* 12-06 UI 최적화: 11px 미만 글씨를 11px로 */
 .bridge-deck{border:1px solid var(--line);border-radius:12px;padding:8px 10px 10px;background:linear-gradient(180deg,#16161c,#0e0e12);margin-bottom:8px}
 .bridge-lbl{display:flex;justify-content:space-between;align-items:baseline;font-size:12.5px;color:var(--mu);margin-bottom:6px}
 .bridge-lbl b{font-size:18px;color:var(--gold2);font-weight:900}
@@ -95,7 +98,7 @@ LS.register({
 .bridge-p .nm{font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bridge-p .st{font-size:11px;color:var(--mu)}.bridge-p .st b{color:var(--gold2)}
 .bridge-left{display:flex;justify-content:center;gap:2px;margin-top:2px}
-.bridge-left i{font-style:normal;font-size:9.5px;font-weight:800;width:11px;line-height:12px;border-radius:2px;background:rgba(236,210,154,.18);color:var(--gold2)}
+.bridge-left i{font-style:normal;font-size:11px;font-weight:800;width:11px;line-height:12px;border-radius:2px;background:rgba(236,210,154,.18);color:var(--gold2)}
 .bridge-left i.bridge-used{background:none;color:#4a473f;text-decoration:line-through}
 .bridge-bd{position:absolute;top:-7px;right:3px;font-size:11px;font-weight:900;background:var(--gold2);color:#1a140a;border-radius:6px;padding:0 5px;line-height:16px}
 .bridge-p.bridge-hv{border-color:var(--crim)}.bridge-p.bridge-hv .bridge-bd{background:var(--crim);color:#fff}
@@ -113,12 +116,17 @@ LS.register({
 .bridge-pick button .bridge-wt b{width:34px;height:28px;font-size:16px}
 .bridge-pick button[aria-pressed="true"]{border-color:var(--gold2);box-shadow:0 0 0 2px rgba(236,210,154,.3),0 0 16px rgba(201,164,92,.3)}
 .bridge-pick button:disabled{opacity:.25}
+.bridge-tip{font-size:11.5px;color:var(--mu);text-align:center;margin-top:6px}
 @media (max-height:740px){.bridge-deck{padding:6px 10px 8px;margin-bottom:6px}.bridge-ps{gap:5px;margin-bottom:6px}.bridge-pick{margin-top:6px}}`,
   async play(ctx){
     const S=brNew(ctx.R,ctx.players),me=S.P.find(p=>p.me),info=id=>ctx.players.find(p=>p.id===id);
+    const NM=id=>{const n=info(id).name;return id==='me'&&n==='나'?'당신':n};
+    // 말 한 줄은 0.9초 + 글자당 0.04초 읽을 시간
+    const line=async(id,t)=>{ctx.say(id,t);await ctx.wait(900+40*t.length)};
     ctx.body.innerHTML=`<div class="bridge-top"></div><div class="bridge-ps"></div>`;
     ctx.body.appendChild(ctx.talk);
     const pick=document.createElement('div');pick.className='bridge-pick';ctx.body.appendChild(pick);
+    const tip=document.createElement('div');tip.className='bridge-tip';ctx.body.appendChild(tip);
     const top=ctx.body.querySelector('.bridge-top'),ps=ctx.body.querySelector('.bridge-ps');
     const drawPs=r=>{ps.innerHTML=S.P.map(p=>{const q=info(p.id);let cls='bridge-p'+(p.me?' bridge-me':''),bd='';
       if(r){bd=`<span class="bridge-bd">${r.w[p.id]}</span>`;if(r.heavy.includes(p.id))cls+=' bridge-hv'}
@@ -128,30 +136,33 @@ LS.register({
     await ctx.wait(1900);
     while(S.round<BR_ROUNDS){
       const L=brStart(S),k=S.round+1;
-      ctx.pill(`${k}/${BR_ROUNDS} 라운드`);drawPs();top.innerHTML=DECK(L,null,false,`${k}라운드`);
-      ctx.say(null,`${k}라운드, 다리 한계는 ${L}입니다.`);
+      ctx.pill(`${k}/${BR_ROUNDS} 라운드`);drawPs();top.innerHTML=DECK(L,null,false,`${k}라운드`);ctx.picked(null);
+      await line(null,`${k}라운드, 다리 한계는 ${L}입니다.`);
       const talkers=shuffle(S.P.filter(p=>!p.me),S.R).slice(0,S.R()<.5?1:2);
-      for(const t of talkers){await ctx.wait(450);const l=LINES[t.type]||['…'];ctx.say(t.id,l[Math.floor(S.R()*l.length)])}
+      for(const t of talkers){const l=LINES[t.type]||['…'];await line(t.id,l[Math.floor(S.R()*l.length)])}
+      // 봇 추는 내 추를 보기 전에 정한다(공개된 지난 추만 씀)
+      const ws={};for(const p of S.P)if(!p.me)ws[p.id]=brBot(S,p);
       let mine;
       if(ctx.auto){await ctx.wait(100);mine=brBot(S,{...me,type:'calc'})}
       else mine=await ctx.input(res=>{
         let sel=me.left.includes(3)?3:me.left[Math.floor(me.left.length/2)];
         const draw=()=>{pick.innerHTML=BR_W.map(v=>`<button data-w="${v}" aria-pressed="${v===sel}" ${me.left.includes(v)?'':'disabled'} aria-label="추 ${v}">${WT(v)}</button>`).join('')};
         pick.onclick=e=>{const t=e.target.closest('button');if(!t||t.disabled)return;const v=+t.dataset.w;if(me.left.includes(v)){sel=v;draw()}};
-        draw();ctx.hint(`추 하나를 골라 올리세요. 합이 ${L}보다 크면 무너집니다.`);
+        draw();tip.textContent=`합이 ${L}보다 크면 무너져요 · 가장 무거운 추는 −${BR_PEN}점`;ctx.hint(`추 하나를 골라 올리세요. 합이 ${L}보다 크면 무너집니다.`);
         ctx.bar.innerHTML='<button class="btn">올리기</button>';ctx.bar.firstChild.onclick=()=>res(sel);
       });
-      pick.innerHTML='';ctx.hint('');ctx.bar.innerHTML='';
-      const ws={me:mine};for(const p of S.P)if(!p.me)ws[p.id]=brBot(S,p);
-      ctx.say(null,'모두 올렸습니다. 공개하겠습니다.');
-      await ctx.wait(600);
-      const r=brPlay(S,ws);
-      drawPs(r);top.innerHTML=DECK(L,r.total,r.over,r.over?'무너짐!':'버팀');
+      pick.innerHTML='';tip.textContent='';ctx.hint('');ctx.bar.innerHTML='';
+      ws.me=mine;ctx.picked('me');
+      // 남은 봇이 한 명씩 고르는 모습 → 모두 고르면 공개
+      for(const p of shuffle(S.P.filter(p=>!p.me),ctx.R)){await ctx.think(p.id,600+ctx.R()*400);ctx.picked(p.id)}
       await ctx.wait(500);
-      if(!r.over)ctx.say(null,`합 ${r.total}, 한계 ${L} 이하입니다. 모두 올린 만큼 점수를 받습니다.`);
-      else{const hv=r.heavy.map(id=>info(id).name).join(', ');
-        ctx.say(null,`합 ${r.total}, 다리가 무너졌습니다. 가장 무거운 추(${r.w[r.heavy[0]]})를 올린 ${hv} −${BR_PEN}점.`);
-        const v=r.heavy.find(id=>id!=='me');if(v){await ctx.wait(400);ctx.say(v,S.R()<.5?'내 탓이라고? …맞네.':'이렇게 무너질 줄이야.')}}
+      const r=brPlay(S,ws);
+      drawPs(r);top.innerHTML=DECK(L,r.total,r.over,r.over?'무너짐!':'버팀');ctx.turn(null,`합 ${r.total} · ${r.over?'다리 붕괴':'무사 통과'}`);
+      ctx.flash(r.over?'다리 붕괴':'무사 통과',r.over?'bad':'good',`합 ${r.total} · 한계 ${L}`);await ctx.wait(600);
+      if(!r.over)await line(null,`합 ${r.total}, 한계 ${L} 이하! 모두 올린 만큼 점수를 받습니다.`);
+      else{const hv=r.heavy.map(NM).join(', ');
+        await line(null,`합 ${r.total}, 무너졌습니다! 가장 무거운 추를 올린 ${jo(hv,'이','가')} ${BR_PEN}점을 잃습니다.`);
+        const v=r.heavy.find(id=>id!=='me');if(v)await line(v,S.R()<.5?'내 탓이라고? …맞네.':'이렇게 무너질 줄이야.')}
       if(ctx.auto)await ctx.wait(150);
       else await ctx.input(res=>{ctx.bar.innerHTML=`<button class="btn">${S.round<BR_ROUNDS?'다음 라운드':'결과 보기'}</button>`;ctx.bar.firstChild.onclick=()=>res()});
       ctx.bar.innerHTML='';

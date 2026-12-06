@@ -113,7 +113,7 @@ LS.register({
      line:'모두 의장을 같은 횟수만큼 맡고 나면, 칩이 가장 많은 사람이 1위입니다.',memo:`모두 칩 ${CO_START}개로 시작합니다.`},
     {art:`<div class="tlw"><div class="castrow">${CAST.map(p=>mono(p)).join('')}</div><div class="kick">PLAYERS 8</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
   ]},
-  css:`
+  css:`/* 12-06 UI 최적화: 11px 미만 글씨를 11px로 */
 .council-top{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:7px 10px;margin:2px 0 8px;font-size:13px;min-height:46px}
 .council-top svg{width:22px;height:22px;flex:none}
 .council-top b{color:var(--gold2)}
@@ -128,11 +128,11 @@ button.council-p{border-color:var(--line);background:linear-gradient(180deg,#181
 .council-p .council-c b{color:var(--tx)}
 .council-p .council-g{position:absolute;top:-7px;right:3px;font-size:11px;font-weight:900;background:var(--gold2);color:#1a140a;border-radius:6px;padding:0 5px;line-height:16px}
 .council-p .council-g.council-z{background:#3a3a40;color:var(--mu)}
-.council-p .council-v{position:absolute;top:-7px;left:3px;font-size:10.5px;font-weight:900;border-radius:6px;padding:0 4px;line-height:16px;color:#1a140a}
+.council-p .council-v{position:absolute;top:-7px;left:3px;font-size:11px;font-weight:900;border-radius:6px;padding:0 4px;line-height:16px;color:#1a140a}
 .council-v.council-y{background:var(--grn)}.council-v.council-n{background:var(--red);color:#fff}
 .council-p.council-ch{border-color:var(--gold2);box-shadow:0 0 0 2px rgba(236,210,154,.25)}
 .council-p.council-me{border-color:rgba(236,210,154,.45)}
-.council-p .council-t{display:block;font-size:10px;font-weight:800;color:var(--gold);letter-spacing:.1em}
+.council-p .council-t{display:block;font-size:11px;font-weight:800;color:var(--gold);letter-spacing:.1em}
 .council-demo{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;max-width:320px}
 .council-dp{display:grid;justify-items:center;gap:4px;animation:fin .4s backwards}
 .council-dp .mono{width:42px;height:42px;font-size:17px}
@@ -154,48 +154,55 @@ button.council-p{border-color:var(--line);background:linear-gradient(180deg,#181
       const inner=`${bd}${mono(q,1)}<div class="council-nm">${esc(q.name)}</div><div class="council-c">칩 <b>${p.chips}</b></div>${p===c?'<span class="council-t">의장</span>':''}`;
       return pick&&p!==c?`<button class="${cls}" data-id="${p.id}" aria-label="${esc(q.name)}에게 1칩 더">${inner}</button>`:`<div class="${cls}">${inner}</div>`}).join('')};
     const head=(html,right)=>{top.innerHTML=`${CO_IC}<div>${html}</div><div class="council-r">${right||''}</div>`};
+    const call=id=>{const n=info(id).name;return n==='나'?'당신':n}; // 딜러가 부르는 이름(닉네임 그대로)
+    const line=async(id,t)=>{ctx.say(id,t);await ctx.wait(900+t.length*40)}; // 읽을 틈: 0.9초 + 글자당 0.04초
     draw();
     ctx.card({kick:'GAME 10',big:'의자 회의',sm:`안건 ${S.rounds}개 · 칩 ${CO_START}개로 시작`});
     await ctx.wait(1900);
     while(S.round<S.rounds){
       const c=coChair(S),cq=info(c.id),k=S.round+1;
-      ctx.pill(`${k}/${S.rounds} 안건`);draw();
+      ctx.pill(`${k}/${S.rounds} 안건`);draw();ctx.picked(null);
       head(`의장 <b>${esc(cq.name)}</b> · 나눌 칩 <b>${CO_POT}</b>`,`과반<br><b>${coNeed(S)}</b>명`);
-      ctx.say(null,c.me?`${k}번째 안건. 이번 의장은 당신입니다.`:`${k}번째 안건. 의장은 ${cq.name}입니다.`);
+      await line(null,`${k}번째 안건. 의장은 ${call(c.id)}입니다.`);
       let prop,myVote;
       if(c.me){
         if(ctx.auto){await ctx.wait(100);prop=coPropose(S,me)}
         else prop=await ctx.input(res=>{
           const give={};let left=CO_POT;
-          const redraw=()=>{draw(coFix(S,me,give),null,true);head(`누를 때마다 <b>1칩</b>씩 줍니다`,`내 몫<br><b>${left}</b>`)};
+          const redraw=()=>{draw(coFix(S,me,give),null,true);head(`사람을 누르면 <b>1칩</b>씩 줘요 · 나 포함 <b>${coNeed(S)}</b>명 찬성이면 통과`,`내 몫<br><b>${left}</b>`)};
           ps.onclick=e=>{const t=e.target.closest('button[data-id]');if(!t||left<=0)return;give[t.dataset.id]=(give[t.dataset.id]||0)+1;left--;redraw()};
-          redraw();ctx.hint(`나 포함 ${coNeed(S)}명이 찬성해야 통과합니다.`);
-          ctx.bar.innerHTML='<button class="btn ghost">다시</button><button class="btn">안 내기</button>';
+          redraw();ctx.hint('칩을 나눠 주세요. 사람을 누를 때마다 1칩씩 줘요. 안 준 칩은 내 몫, 너무 짜면 반대가 나와요.');
+          ctx.bar.innerHTML='<button class="btn ghost">다시</button><button class="btn">제안하기</button>';
           ctx.bar.children[0].onclick=()=>{for(const id in give)delete give[id];left=CO_POT;redraw()};
           ctx.bar.children[1].onclick=()=>res(coFix(S,me,give));
         });
         ps.onclick=null;ctx.hint('');ctx.bar.innerHTML='';
       }else{
-        prop=coPropose(S,c);await ctx.wait(600);ctx.say(c.id,CO_SAY.pro[c.type]);draw(prop);
-        head(`의장 <b>${esc(cq.name)}</b>의 안`,`나에게<br><b>${prop.me}</b>칩`);
+        await ctx.think(c.id);prop=coPropose(S,c); // 봇 생각 0.7~2초
+        draw(prop);head(`의장 <b>${esc(cq.name)}</b>의 안 · 찬성할까요?`,`나에게<br><b>${prop.me}</b>칩`);
+        await line(c.id,CO_SAY.pro[c.type]);
         if(ctx.auto){await ctx.wait(100);myVote=coVote(S,me,prop)}
         else myVote=await ctx.input(res=>{
-          ctx.hint('찬성하면 이 안에 한 표를 줍니다. 아무도 내 표를 미리 못 봐요.');
+          ctx.hint('찬반을 고르세요. 투표는 몰래 하고, 끝나면 모두 공개돼요.');
           ctx.bar.innerHTML='<button class="btn ghost">반대</button><button class="btn">찬성</button>';
           ctx.bar.children[0].onclick=()=>res(false);ctx.bar.children[1].onclick=()=>res(true);
         });
         ctx.hint('');ctx.bar.innerHTML='';
       }
-      const votes={};for(const p of S.P)votes[p.id]=p.me?(c.me||myVote):coVote(S,p,prop);
+      // 몰래 투표: 의장(늘 찬성)·나부터 ✓, 남은 봇은 한 명씩 고르는 모습 → 모두 고르면 공개
+      const votes={};ctx.picked(c.id);ctx.picked('me');
+      for(const p of S.P)if(!p.me&&p!==c){await ctx.think(p.id,600+ctx.R()*400);ctx.picked(p.id)}
+      for(const p of S.P)votes[p.id]=p.me?(c.me||myVote):coVote(S,p,prop);
       const r=coPlay(S,prop,votes);
-      draw(r.prop,r);
+      draw(r.prop,r);ctx.turn(null,'투표 공개');
       head(r.pass?'<b>통과</b>':'<b style="color:var(--red)">부결</b>',`찬성<br><b>${r.yes.length}</b>/${S.n}`);
-      await ctx.wait(300);
-      ctx.say(null,r.pass?`찬성 ${r.yes.length}표로 통과입니다. 안대로 나눕니다.`:`찬성 ${r.yes.length}표, 부결입니다. ${c.me?'당신':cq.name}의 칩 ${CO_FINE}개가 사라집니다.`);
+      ctx.flash(r.pass?'통과':'부결',r.pass?'good':'bad',`찬성 ${r.yes.length} · 반대 ${S.n-r.yes.length}`);
+      await ctx.wait(400);
+      await line(null,r.pass?`찬성 ${r.yes.length}표로 통과입니다. 안대로 나눕니다.`:`찬성 ${r.yes.length}표, 부결입니다. ${call(c.id)}의 칩 ${CO_FINE}개가 사라집니다.`);
       // 받고도 반대한 봇이 있으면 그 봇이, 아니면 아무 봇 하나가 한마디
       const bots=S.P.filter(p=>!p.me&&p!==c),traitor=bots.find(p=>!r.yes.includes(p.id)&&r.prop[p.id]>0);
       const t=traitor||bots[Math.floor(S.R()*bots.length)];
-      if(t){await ctx.wait(500);ctx.say(t.id,CO_SAY[r.yes.includes(t.id)?'yes':'no'][t.type])}
+      if(t&&(traitor||S.R()<.5))await line(t.id,CO_SAY[r.yes.includes(t.id)?'yes':'no'][t.type]);
       if(ctx.auto)await ctx.wait(100);
       else await ctx.input(res=>{ctx.bar.innerHTML=`<button class="btn">${S.round<S.rounds?'다음 안건':'결과 보기'}</button>`;ctx.bar.firstChild.onclick=()=>res()});
       ctx.bar.innerHTML='';

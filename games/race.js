@@ -1,57 +1,53 @@
 (()=>{
 // CORE START — 몰래 응원 경주 규칙(화면과 상관없음, sim/race.test.js가 이 구간을 읽는다)
-// 말 6마리가 결승선(12칸)으로 달린다. 각자 응원할 말 2마리를 몰래 정하고, 차례마다 말 카드 3장 중 2장을 내서
-// 한 마리는 +2칸, 한 마리는 −1칸. 끝나면 응원한 말의 등수로 점수(1등 +5, 2등 +2, 꼴찌 −3)
-const RC_H=6,RC_LEN=12,RC_HAND=3,RC_PTS=[5,2,0,0,0,-3];
-const rcCard=S=>Math.floor(S.R()*RC_H);
+// 말 6마리가 결승선(12칸)으로 달린다. 각자 응원할 말 2마리를 몰래 정하고, 차례마다 아무 말 하나 +2칸, 다른 말 하나 −1칸.
+// 끝나면 응원한 말의 등수로 점수(1등 +5, 2등 +2, 꼴찌 −3).
+// (예전엔 말 카드 3장 중 2장을 냈는데 카드 운이 거의 다 정해 읽어도 못 이겼다 → 카드 없이 고르기, 2026-12-06)
+const RC_H=6,RC_LEN=12,RC_PTS=[5,2,0,0,0,-3];
+const rcHorse=S=>Math.floor(S.R()*RC_H);
 function rcNew(R,players){
   const S={R,n:players.length,pos:Array(RC_H).fill(0),at:Array(RC_H).fill(0),tick:0,turn:0,log:[],over:false};
-  S.P=players.map(p=>({id:p.id,type:p.type||'calc',me:!!p.me,hand:[],back:[],pl:Array(RC_H).fill(0),mi:Array(RC_H).fill(0)}));
-  for(const p of S.P)p.hand=Array.from({length:RC_HAND},()=>rcCard(S));
+  S.P=players.map(p=>({id:p.id,type:p.type||'calc',me:!!p.me,back:[],pl:Array(RC_H).fill(0),mi:Array(RC_H).fill(0)}));
   S.turn=Math.floor(R()*S.n);
   return S;
 }
 const rcCur=S=>S.P[S.turn];
-// 응원할 말 고르기: 손에 많은 말일수록(계산이 가장 강하게), 허세는 일부러 손에 없는 말도
-const RC_HK={calc:3,greedy:2,safe:1.5,loyal:1.5,coward:1,fox:1,bluff:.4};
-function rcBotBack(S,p){
-  const w=Array.from({length:RC_H},(_,h)=>1+p.hand.filter(x=>x===h).length*(RC_HK[p.type]||1)),a=pickW(w,S.R);w[a]=0;return[a,pickW(w,S.R)];
-}
+// 응원할 말 고르기: 봇은 아무 두 마리(같은 무게 사이 무작위)
+function rcBotBack(S,p){const a=rcHorse(S);let b=rcHorse(S);while(b===a)b=rcHorse(S);return[a,b]}
 function rcSetBack(S,p,back){
   const b=[...new Set((Array.isArray(back)?back:[]).map(Number).filter(h=>Number.isInteger(h)&&h>=0&&h<RC_H))].slice(0,2);
-  while(b.length<2){const h=rcCard(S);if(!b.includes(h))b.push(h)}
+  while(b.length<2){const h=rcHorse(S);if(!b.includes(h))b.push(h)}
   p.back=b;
 }
 // 말 등수(앞선 칸, 같은 칸이면 먼저 도착한 말이 앞)
 const rcOrder=S=>[...Array(RC_H).keys()].sort((a,b)=>S.pos[b]-S.pos[a]||S.at[a]-S.at[b]||a-b);
 const rcScore=(S,p)=>{const o=rcOrder(S);return p.back.reduce((s,h)=>s+RC_PTS[o.indexOf(h)],0)};
-// q가 말 h를 응원한다고 보이는 정도(공개된 카드 기록으로 어림)
+// q가 말 h를 응원한다고 보이는 정도(공개된 기록으로 어림)
 const rcGuess=(q,h)=>q.pl[h]-q.mi[h]*1.5;
-// 봇 수: 3장 중 (+2 줄 카드, −1 줄 카드) 고르기
+// 봇 수: (+2 줄 말, −1 줄 말). 내 말은 밀고, 남들이 미는(응원하는 듯한) 앞선 말은 끈다.
+// 허세·여우는 가끔 남의 말을 밀어 눈속임, 의리는 같이 민 사람의 말은 안 건드리고, 겁쟁이는 선두를 덜 건드린다
 function rcBotMove(S,p){
   const R=S.R,t=p.type,o=rcOrder(S),mine=h=>p.back.includes(h),lead=Math.max(...S.pos);
   const others=S.P.filter(q=>q!==p),allyOf=h=>others.some(q=>q.pl[p.back[0]]+q.pl[p.back[1]]>0&&rcGuess(q,h)>0);
-  // 남의 말이 얼마나 위협인지: 앞에 있을수록, 남들이 밀어 줄수록
   const threat=h=>{let x=(S.pos[h]+1)/(lead+1)+others.reduce((s,q)=>s+Math.max(0,rcGuess(q,h)),0)*(t==='calc'||t==='fox'?.35:.15);
     if(t==='loyal'&&allyOf(h))x*=.2;if(t==='coward'&&S.pos[h]===lead)x*=.4;return x};
   const val=h=>{if(!mine(h))return -threat(h);const r=o.indexOf(h);
     return 1+(t==='greedy'&&r<2?1:0)+(t==='safe'&&r>=RC_H-2?1.2:0)+(r===RC_H-1?.6:0)};
+  const fake=(t==='bluff'&&R()<.35)||(t==='fox'&&R()<.15); // 이번엔 남의 뒤처진 말을 밀어 눈속임
   let best=null,bv=-1e9;
-  for(let i=0;i<p.hand.length;i++)for(let j=0;j<p.hand.length;j++){if(i===j)continue;
-    const hp=p.hand[i],hm=p.hand[j];let v=2*val(hp)-(S.pos[hm]>0?val(hm):0)+R()*.3;
-    if(t==='bluff'&&!mine(hp)&&o.indexOf(hp)>=3)v+=1.2*R(); // 가끔 엉뚱한 말을 밀어 눈속임
-    if(v>bv){bv=v;best=[i,j]}}
+  for(let hp=0;hp<RC_H;hp++)for(let hm=0;hm<RC_H;hm++){if(hp===hm)continue;
+    let v=(fake&&!mine(hp)?2*(1-S.pos[hp]/(lead+1)):2*val(hp))-(S.pos[hm]>0?val(hm):0)+R()*.3; // 같은 값 사이는 무작위
+    if(v>bv){bv=v;best=[hp,hm]}}
   return best;
 }
-// 한 차례: 손패 칸 번호 i(+2), j(−1)
-function rcPlay(S,i,j){
-  const p=rcCur(S);i=i|0;j=j|0;
-  if(i===j||i<0||j<0||i>=p.hand.length||j>=p.hand.length)throw new Error('잘못된 카드');
-  const hp=p.hand[i],hm=p.hand[j];S.tick++;
+// 한 차례: hp 말 +2칸, hm 말 −1칸(0칸이면 그대로)
+function rcPlay(S,hp,hm){
+  const p=rcCur(S);hp=+hp;hm=+hm;
+  if(hp===hm||!(Number.isInteger(hp)&&Number.isInteger(hm)&&hp>=0&&hm>=0&&hp<RC_H&&hm<RC_H))throw new Error('잘못된 말');
+  S.tick++;
   S.pos[hp]+=2;S.at[hp]=S.tick;
   if(S.pos[hm]>0){S.pos[hm]--;S.at[hm]=S.tick}
   p.pl[hp]++;p.mi[hm]++;
-  p.hand=p.hand.filter((_,k)=>k!==i&&k!==j);while(p.hand.length<RC_HAND)p.hand.push(rcCard(S));
   const r={id:p.id,plus:hp,minus:hm};S.log.push(r);
   if(Math.max(...S.pos)>=RC_LEN)S.over=true;else S.turn=(S.turn+1)%S.n;
   return r;
@@ -62,7 +58,7 @@ function rcSim(R,players){
   while(!S.over){const p=rcCur(S),[i,j]=rcBotMove(S,p);rcPlay(S,i,j)}
   return S;
 }
-const EXPORT={RC_H,RC_LEN,RC_HAND,RC_PTS,rcNew,rcCur,rcBotBack,rcSetBack,rcOrder,rcScore,rcBotMove,rcPlay,rcRank,rcSim};
+const EXPORT={RC_H,RC_LEN,RC_PTS,rcNew,rcCur,rcBotBack,rcSetBack,rcOrder,rcScore,rcGuess,rcBotMove,rcPlay,rcRank,rcSim};
 // CORE END
 
 const RC_NM=['빨강','파랑','노랑','초록','보라','하양'],RC_C=['#e0574d','#5b9bea','#e3c24a','#5bbf8a','#a291f2','#e8e4da'];
@@ -75,7 +71,7 @@ LS.register({
   desc:'응원할 말을 숨기고 밀어 주고 끌어내리기.',
   rules:`<ol><li>말 ${RC_H}마리가 ${RC_LEN}칸 결승선으로 달려요.</li>
 <li>시작할 때 <b>응원할 말 2마리</b>를 몰래 정해요.</li>
-<li>내 차례에 손에 든 말 카드 ${RC_HAND}장 중 2장을 내요. 한 장은 그 말 <b>+2칸</b>, 다른 한 장은 그 말 <b>−1칸</b>. 낸 만큼 새 카드를 받아요.</li>
+<li>내 차례에 아무 말 하나를 <b>+2칸</b>, 다른 말 하나를 <b>−1칸</b> 움직여요(0칸인 말은 그대로).</li>
 <li>누가 어떤 말을 밀고 끌었는지는 모두가 봐요. 응원한 말은 끝까지 비밀이에요.</li>
 <li>한 마리가 결승선에 닿으면 끝. 응원한 말이 <b>1등 +5, 2등 +2, 꼴찌 −3</b>. 같은 칸이면 먼저 온 말이 앞이에요.</li>
 <li>두 말의 점수 합이 가장 큰 사람이 1위예요.</li></ol>`,
@@ -85,19 +81,19 @@ LS.register({
      line:`말 여섯 마리가 ${RC_LEN}칸 결승선을 향해 달립니다.`},
     {art:`<div class="race-demo">${rcTok(1,'race-big')}${rcTok(4,'race-big')}<div class="tlb">몰래 응원 ★★</div></div>`,
      line:'시작할 때 응원할 말 두 마리를 몰래 정합니다.',memo:'누구의 말인지는 끝날 때까지 비밀입니다.'},
-    {art:`<div class="race-demo">${[[0,'+2'],[3,'−1'],[5,'']].map(([h,t],i)=>`<div class="race-cd${t?' race-'+(t==='+2'?'up':'dn'):''}" style="--h:${RC_C[h]};animation-delay:${i*100}ms"><b>${h+1}</b><span>${RC_NM[h]}</span><i>${t||'남김'}</i></div>`).join('')}</div>`,
-     line:'차례마다 말 카드 세 장 중 두 장을 냅니다. 한 장은 그 말 두 칸 앞으로, 한 장은 한 칸 뒤로.',memo:'누가 어떤 말을 밀고 끌었는지는 모두가 봅니다.'},
+    {art:`<div class="race-demo">${[[0,'+2'],[3,'−1']].map(([h,t],i)=>`<div class="race-cd race-${t==='+2'?'up':'dn'}" style="--h:${RC_C[h]};animation-delay:${i*100}ms"><b>${h+1}</b><span>${RC_NM[h]}</span><i>${t}</i></div>`).join('')}</div>`,
+     line:'차례마다 아무 말 하나를 두 칸 앞으로, 다른 말 하나를 한 칸 뒤로 보냅니다.',memo:'누가 어떤 말을 밀고 끌었는지는 모두가 봅니다.'},
     {art:`<div class="tlw"><div class="tl"><span>1등 +5</span><span>2등 +2</span><span>꼴찌 −3</span></div><div class="tlb">응원한 두 마리 점수 합 = 내 점수</div></div>`,
      line:'한 마리가 결승선에 닿으면 끝납니다. 응원한 말이 1등이면 다섯 점, 2등이면 두 점, 꼴찌면 세 점을 잃습니다.'},
     {art:`<div class="annv"><div class="bub">${mono(BOTS.find(b=>b.id==='puff'),1)}<b style="color:${BOTS.find(b=>b.id==='puff').c}">허풍선</b><span>내 말? 글쎄, 이건 아닐걸?</span></div></div>`,
      line:'내 말은 들키지 않게 밀고, 남이 미는 말은 끌어내리십시오.',memo:'일부러 엉뚱한 말을 미는 참가자도 있습니다.'},
     {art:`<div class="tlw"><div class="castrow">${CAST.map(p=>mono(p)).join('')}</div><div class="kick">PLAYERS 8</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
   ]},
-  css:`
+  css:`/* 12-06 UI 최적화: 11px 미만 글씨를 11px로 */
 .race-track{border:1px solid var(--line);border-radius:12px;padding:6px 8px 6px 6px;margin:2px 0 8px;background:rgba(0,0,0,.2)}
 .race-lane{display:flex;align-items:center;gap:6px;height:25px}
 .race-lane+.race-lane{border-top:1px dashed rgba(255,255,255,.06)}
-.race-lb{flex:none;width:30px;font-size:10px;color:var(--mu);text-align:right;white-space:nowrap}
+.race-lb{flex:none;width:30px;font-size:11px;color:var(--mu);text-align:right;white-space:nowrap}
 .race-lb.race-my{color:var(--gold2);font-weight:900}
 .race-run{position:relative;flex:1;height:100%;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(100%/${RC_LEN} - 1px),rgba(255,255,255,.07) calc(100%/${RC_LEN} - 1px),rgba(255,255,255,.07) calc(100%/${RC_LEN}));border-right:2px solid var(--gold)}
 .race-run .race-tok{position:absolute;top:50%;transform:translate(-50%,-50%);transition:left .5s ease}
@@ -106,16 +102,15 @@ LS.register({
 .race-fl{position:absolute;top:50%;font-size:11px;font-weight:900;transform:translate(-50%,-50%);pointer-events:none}
 .race-me{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--mu);margin:0 2px 6px;min-height:20px}
 .race-me b{color:var(--gold2)}
-.race-hand{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
-.race-cd,.race-pk{position:relative;border:1px solid var(--line);border-radius:12px;background:linear-gradient(180deg,#1b1b21,#101014);min-height:58px;display:grid;place-items:center;align-content:center;gap:1px;color:inherit;font:inherit;padding:4px 2px;width:100%;animation:fin .3s backwards}
+.race-hand{display:grid;grid-template-columns:repeat(${RC_H},minmax(0,1fr));gap:5px;margin-top:8px}
+.race-hand .race-cd{min-height:50px;animation:none}
+.race-cd{position:relative;border:1px solid var(--line);border-radius:12px;background:linear-gradient(180deg,#1b1b21,#101014);min-height:58px;display:grid;place-items:center;align-content:center;gap:1px;color:inherit;font:inherit;padding:4px 2px;width:100%;animation:fin .3s backwards}
 .race-cd b{width:24px;height:24px;border-radius:50%;background:var(--h);color:#141414;display:grid;place-items:center;font-size:13px}
 .race-cd span{font-size:11.5px;color:var(--mu)}
 .race-cd i{position:absolute;top:-8px;right:4px;font-style:normal;font-size:12px;font-weight:900;border-radius:6px;padding:0 6px;line-height:18px;background:#3a3a40;color:var(--mu)}
 .race-cd.race-up{border-color:var(--grn);box-shadow:0 0 0 2px rgba(91,191,138,.3)}.race-cd.race-up i{background:var(--grn);color:#1a140a}
 .race-cd.race-dn{border-color:var(--red);box-shadow:0 0 0 2px rgba(224,87,77,.3)}.race-cd.race-dn i{background:var(--red);color:#fff}
-.race-pks{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-top:8px}
-.race-pk{min-height:46px}.race-pk[aria-pressed="true"]{border-color:var(--gold2);box-shadow:0 0 0 2px rgba(236,210,154,.4)}
-.race-pk .race-tok{width:24px;height:24px;font-size:13px}
+.race-cd.race-st{border-color:var(--gold2);box-shadow:0 0 0 2px rgba(236,210,154,.4)}.race-cd.race-st i{background:var(--gold2);color:#1a140a}
 .race-fin{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;margin-top:8px;font-size:12.5px}
 .race-fin div{display:flex;align-items:center;gap:5px;min-width:0}
 .race-fin span.race-n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -128,79 +123,84 @@ LS.register({
 .race-mini .race-ml:nth-child(4) .race-tok{left:calc(6/12*100% - 10px)}.race-mini .race-ml:nth-child(5) .race-tok{left:calc(1/12*100% - 10px)}.race-mini .race-ml:nth-child(6) .race-tok{left:calc(4/12*100% - 10px)}
 .race-demo{display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap;max-width:320px}
 .race-demo .race-cd{width:80px}
-@media (max-height:740px){.race-lane{height:22px}.race-track{margin-bottom:6px}.race-cd{min-height:52px}.race-hand{margin-top:6px}}`,
+@media (max-height:740px){.race-lane{height:22px}.race-track{margin-bottom:6px}.race-hand .race-cd{min-height:44px}.race-hand{margin-top:6px}}`,
   async play(ctx){
     const S=rcNew(ctx.R,ctx.players),me=S.P.find(p=>p.me),info=id=>ctx.players.find(p=>p.id===id);
+    const call=id=>{const n=info(id).name;return n==='나'?'당신':n};
+    const line=async(id,t)=>{ctx.say(id,t);await ctx.wait(900+t.length*40)}; // 줄 간격 0.9초 + 글자당 0.04초
     ctx.body.innerHTML=`<div class="race-track"></div><div class="race-me"></div>`;
     ctx.body.appendChild(ctx.talk);
     const hand=document.createElement('div');ctx.body.appendChild(hand);
     const track=ctx.body.querySelector('.race-track'),meBox=ctx.body.querySelector('.race-me');
     const left=h=>Math.min(S.pos[h],RC_LEN)/RC_LEN*100;
     const drawTrack=(mv)=>{track.innerHTML=[...Array(RC_H).keys()].map(h=>{const my=me.back.includes(h),o=rcOrder(S).indexOf(h);
-      const x=Math.max(4,left(h)),at=x>80?`calc(${x}% - 22px)`:`calc(${x}% + 22px)`; // 토큰 옆에(오른끝이면 왼쪽에)
+      const x=left(h),c=`(100% - 20px)*${x/100} + 10px`,at=x>80?`calc(${c} - 22px)`:`calc(${c} + 22px)`; // 토큰이 칸 밖으로 안 나가게, 표시는 토큰 옆(오른끝이면 왼쪽)
       const fl=!mv?'':mv.plus===h?`<span class="race-fl" style="left:${at};color:var(--grn)">+2</span>`:mv.minus===h&&mv.plus!==h?`<span class="race-fl" style="left:${at};color:var(--red)">−1</span>`:'';
-      return`<div class="race-lane"><span class="race-lb${my?' race-my':''}">${my?'★':''}${o+1}등</span><div class="race-run">${fl}<span class="race-tok" style="--h:${RC_C[h]};left:${Math.max(4,left(h))}%">${h+1}</span></div></div>`}).join('')};
+      return`<div class="race-lane"><span class="race-lb${my?' race-my':''}">${my?'★':''}${o+1}등</span><div class="race-run">${fl}<span class="race-tok" style="--h:${RC_C[h]};left:calc(${c})">${h+1}</span></div></div>`}).join('')};
     const drawMe=()=>{if(!me.back.length){meBox.innerHTML='<span>응원할 말 2마리를 고르세요</span>';return}
       const o=rcOrder(S),pts=me.back.map(h=>RC_PTS[o.indexOf(h)]);
       meBox.innerHTML=`<span>내 응원 ${me.back.map(h=>rcTok(h)).join(' ')}</span><span>지금이면 <b>${fmt(pts[0]+pts[1])}</b>점</span>`};
-    const drawHand=(sel=[],pick)=>{hand.className='race-hand';hand.innerHTML=me.hand.map((h,i)=>{const k=sel.indexOf(i),cls='race-cd'+(k===0?' race-up':k===1?' race-dn':'');
-      const inner=`<b>${h+1}</b><span>${RC_NM[h]}</span>${k>=0?`<i>${k?'−1':'+2'}</i>`:''}`;
-      return pick?`<button class="${cls}" style="--h:${RC_C[h]}" data-i="${i}" aria-label="${RC_NM[h]} 말 카드">${inner}</button>`:`<div class="${cls}" style="--h:${RC_C[h]}">${inner}</div>`}).join('')};
-    drawTrack();drawMe();drawHand();
+    // 말 여섯 마리 판: mk(h)는 붙일 표시(+2·−1·★), on이면 누를 수 있다
+    const drawPick=(mk=()=>'',on=false)=>{hand.className='race-hand';hand.innerHTML=[...Array(RC_H).keys()].map(h=>{const t=mk(h),cls='race-cd'+(t==='+2'?' race-up':t==='−1'?' race-dn':t?' race-st':'');
+      const inner=`<b>${h+1}</b><span>${RC_NM[h]}</span>${t?`<i>${t}</i>`:''}`;
+      return on?`<button class="${cls}" style="--h:${RC_C[h]}" data-h="${h}" aria-pressed="${!!t}" aria-label="${RC_NM[h]} 말${t?' '+t:''}">${inner}</button>`:`<div class="${cls}" style="--h:${RC_C[h]}">${inner}</div>`}).join('')};
+    drawTrack();drawMe();drawPick();
     ctx.card({kick:'GAME 13',big:'몰래 응원 경주',sm:`말 ${RC_H}마리 · ${RC_LEN}칸 결승선`});
     await ctx.wait(1900);
-    // 1) 응원할 말 고르기(봇은 손패를 보고 몰래)
+    // 1) 응원할 말 고르기
     ctx.pill('응원 정하기');
-    ctx.say(null,'손에 든 카드를 보고, 응원할 말 두 마리를 몰래 고르십시오.');
-    let back;
+    ctx.say(null,'응원할 말 두 마리를 몰래 고르십시오. 끝날 때까지 아무도 모릅니다.');
+    let back;ctx.picked(null);
     if(ctx.auto){await ctx.wait(100);back=rcBotBack(S,me)}
     else back=await ctx.input(res=>{const sel=[];
-      const box=document.createElement('div');box.className='race-pks';hand.after(box);
-      const draw=()=>{box.innerHTML=[...Array(RC_H).keys()].map(h=>`<button class="race-pk" data-h="${h}" aria-pressed="${sel.includes(h)}" aria-label="${RC_NM[h]} 말 응원">${rcTok(h)}</button>`).join('');
-        ctx.bar.firstChild.disabled=sel.length<2;ctx.bar.firstChild.textContent=sel.length<2?`응원할 말 ${2-sel.length}마리 더`:'응원 정하기'};
-      box.onclick=e=>{const b=e.target.closest('button[data-h]');if(!b)return;const h=+b.dataset.h,k=sel.indexOf(h);
+      const draw=()=>{drawPick(h=>sel.includes(h)?'★':'',true);const b=ctx.bar.firstChild;b.disabled=sel.length<2;b.textContent=sel.length<2?`응원할 말 ${2-sel.length}마리 더`:'응원 정하기'};
+      hand.onclick=e=>{const b=e.target.closest('button[data-h]');if(!b)return;const h=+b.dataset.h,k=sel.indexOf(h);
         if(k>=0)sel.splice(k,1);else{if(sel.length>=2)sel.shift();sel.push(h)}draw()};
-      ctx.hint('아래 손패에 많은 말을 응원하면 밀어 주기 쉬워요.');
-      ctx.bar.innerHTML='<button class="btn"></button>';ctx.bar.firstChild.onclick=()=>{if(sel.length===2){box.remove();res(sel.slice())}};draw()});
-    ctx.hint('');ctx.bar.innerHTML='';
+      ctx.hint('응원 말을 고르세요. 2마리를 누르면 돼요. 내 말만 대놓고 밀면 남들이 눈치채고 끌어내려요.');
+      ctx.bar.innerHTML='<button class="btn"></button>';ctx.bar.firstChild.onclick=()=>{if(sel.length===2)res(sel.slice())};draw()});
+    hand.onclick=null;ctx.hint('');ctx.bar.innerHTML='';
+    // 다들 몰래 응원 말을 고르는 모습: 나부터 ✓, 봇은 한 명씩
+    ctx.picked('me');for(const p of S.P)if(!p.me){await ctx.think(p.id,600+ctx.R()*400);ctx.picked(p.id)}
+    ctx.picked(null);
     for(const p of S.P)rcSetBack(S,p,p.me?back:rcBotBack(S,p));
-    drawTrack();drawMe();
-    ctx.say(null,'응원이 모두 정해졌습니다. 출발!');
+    drawTrack();drawMe();drawPick();
+    await line(null,'응원이 모두 정해졌습니다. 출발!');
     // 2) 경주
+    let first=true;
     while(!S.over){
       const p=rcCur(S);
       ctx.pill(`선두 ${Math.max(...S.pos)}/${RC_LEN}칸`);
       let mv;
       if(p.me){
-        drawHand([],!ctx.auto);
         if(ctx.auto){await ctx.wait(100);mv=rcBotMove(S,me)}
-        else mv=await ctx.input(res=>{const sel=[];
-          const draw=()=>{drawHand(sel,true);ctx.bar.children[1].disabled=sel.length<2};
-          hand.onclick=e=>{const b=e.target.closest('button[data-i]');if(!b)return;const i=+b.dataset.i,k=sel.indexOf(i);
-            if(k>=0)sel.splice(k,1);else if(sel.length<2)sel.push(i);else sel[1]=i;draw()};
-          ctx.say(null,'당신 차례입니다. 처음 누른 카드는 +2, 다음 카드는 −1.');
-          ctx.hint('처음 누른 카드 = +2칸, 두 번째 = −1칸. 다시 누르면 취소.');
-          ctx.bar.innerHTML='<button class="btn ghost">다시</button><button class="btn">내기</button>';
-          ctx.bar.children[0].onclick=()=>{sel.length=0;draw()};ctx.bar.children[1].onclick=()=>{if(sel.length===2)res(sel.slice())};draw()});
-        hand.onclick=null;ctx.hint('');ctx.bar.innerHTML='';
-      }else{await ctx.wait(650);mv=rcBotMove(S,p)}
+        else mv=await ctx.input(res=>{let pl=null,mi=null;
+          const draw=()=>{drawPick(h=>h===pl?'+2':h===mi?'−1':'',true);const b=ctx.bar.children[1];b.disabled=pl==null||mi==null;
+            b.textContent=pl==null?'+2칸 갈 말 고르기':mi==null?'−1칸 갈 말 고르기':'이대로 움직이기'};
+          hand.onclick=e=>{const b=e.target.closest('button[data-h]');if(!b)return;const h=+b.dataset.h;
+            if(h===pl)pl=null;else if(h===mi)mi=null;else if(pl==null)pl=h;else mi=h;draw()};
+          ctx.say(null,first?`${call(me.id)} 차례입니다. 처음 누른 말은 두 칸 앞으로, 다음 말은 한 칸 뒤로 갑니다.`:`${call(me.id)} 차례입니다.`);
+          ctx.hint('말을 고르세요. 처음 누른 말은 2칸 앞으로, 두 번째 말은 1칸 뒤로(0칸이면 그대로) 가요. 다시 누르면 취소돼요.');
+          ctx.bar.innerHTML='<button class="btn ghost">다시</button><button class="btn"></button>';
+          ctx.bar.children[0].onclick=()=>{pl=mi=null;draw()};ctx.bar.children[1].onclick=()=>{if(pl!=null&&mi!=null)res([pl,mi])};draw()});
+        hand.onclick=null;ctx.hint('');ctx.bar.innerHTML='';first=false;
+      }else{await ctx.think(p.id);mv=rcBotMove(S,p)} // 봇 생각 0.7~2초
       const r=rcPlay(S,mv[0],mv[1]);
-      drawTrack(r);drawMe();drawHand();
-      ctx.say(p.me?'me':p.id,`${RC_NM[r.plus]} +2 · ${RC_NM[r.minus]} −1`+(!p.me&&S.R()<.25?` — ${RC_SAY[p.type]}`:''));
+      drawTrack(r);drawMe();drawPick(h=>h===r.plus?'+2':h===r.minus?'−1':'');
+      await line(p.me?'me':p.id,`${RC_NM[r.plus]} +2칸 · ${RC_NM[r.minus]} −1칸`+(!p.me&&Math.random()<.25?` — ${RC_SAY[p.type]}`:''));
     }
     // 3) 공개
     const o=rcOrder(S);
-    await ctx.wait(400);
-    ctx.say(null,`${RC_NM[o[0]]} 말이 결승선에 닿았습니다! 2등 ${RC_NM[o[1]]}, 꼴찌 ${RC_NM[o[RC_H-1]]}.`);
-    ctx.pill('결승');
+    ctx.pill('결승');ctx.turn(null,'결승');
+    ctx.flash(`${RC_NM[o[0]]} 우승`,me.back.includes(o[0])?'good':me.back.includes(o[RC_H-1])?'bad':'',me.back.includes(o[0])?'내 응원 말이 1등!':'결승선 통과');
+    await line(null,`${RC_NM[o[0]]} 말이 결승선에 닿았습니다! 2등 ${RC_NM[o[1]]}, 꼴찌 ${RC_NM[o[RC_H-1]]}.`);
     hand.className='race-fin';
     hand.innerHTML=S.P.map(p=>`<div>${mono(info(p.id),1)}<span class="race-n">${esc(info(p.id).name)}</span>${p.back.map(h=>rcTok(h)).join('')}<b>${fmt(rcScore(S,p))}</b></div>`).join('');
-    if(ctx.auto)await ctx.wait(200);
-    else await ctx.input(res=>{ctx.hint('모두의 응원 말이 공개됐어요.');ctx.bar.innerHTML='<button class="btn">결과 보기</button>';ctx.bar.firstChild.onclick=()=>res()});
+    if(ctx.auto)await ctx.wait(1200);
+    else await ctx.input(res=>{ctx.hint('결과 보기를 누르세요. 모두의 응원 말이 공개됐어요.');ctx.bar.innerHTML='<button class="btn">결과 보기</button>';ctx.bar.firstChild.onclick=()=>res()});
     ctx.hint('');ctx.bar.innerHTML='';
     const score={};for(const p of S.P)score[p.id]=rcScore(S,p);
     const rk=me.back.map(h=>o.indexOf(h)+1);
-    ctx.done({order:rcRank(S),score,unit:'점',mine:[['점수',fmt(rcScore(S,me))],['응원 말',me.back.map(h=>RC_NM[h]).join('·')],['응원 등수',rk.join('·')+'등'],['내 차례',S.log.filter(x=>x.id==='me').length+'번']]});
+    ctx.done({order:rcRank(S),score,unit:'점',mine:[['점수',fmt(rcScore(S,me))],['응원 말',me.back.map(h=>RC_NM[h]).join('·')],['응원 등수',rk.join('·')+'등'],['내 차례',S.log.filter(x=>x.id===me.id).length+'번']]});
   }
 });
 })();

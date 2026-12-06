@@ -128,7 +128,7 @@ LS.register({
      line:`${BJ_HANDS}판이 끝났을 때 칩이 가장 많은 사람이 이깁니다.`,memo:'칩이 2개보다 적으면 남은 판은 쉬어야 합니다.'},
     {art:`<div class="blackjack-fan">${[C(14,0),C(13,1),C(12,2),C(11,3)].map(c=>CARD(c)).join('')}</div>`,line:'그럼, 게임을 시작하겠습니다.'},
   ]},
-  css:`
+  css:`/* 12-06 UI 최적화: 11px 미만 글씨를 11px로 */
 .blackjack-c{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;flex:none;width:40px;height:56px;border-radius:6px;background:linear-gradient(180deg,#fbf6ea,#e4d9c2);color:#16161b;font-weight:900;line-height:1;box-shadow:0 2px 6px rgba(0,0,0,.55)}
 .blackjack-nw{animation:fin .35s backwards}
 .blackjack-c b{font-size:18px;letter-spacing:-.04em}
@@ -142,7 +142,7 @@ LS.register({
 .blackjack-dl{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:7px 10px;margin:10px 0 8px;background:radial-gradient(ellipse at 50% 0,#22212a,#111116 80%)}
 .blackjack-dl .blackjack-cs{justify-content:flex-start;flex:1}
 .blackjack-tag{flex:none;width:58px;text-align:center}
-.blackjack-tag span{display:inline-block;font-size:10px;font-weight:900;letter-spacing:.1em;color:#1a140a;background:var(--gold);border-radius:4px;padding:0 5px;line-height:17px}
+.blackjack-tag span{display:inline-block;font-size:11px;font-weight:900;letter-spacing:.1em;color:#1a140a;background:var(--gold);border-radius:4px;padding:0 5px;line-height:17px}
 .blackjack-tag b{display:block;font-size:22px;color:var(--gold2);line-height:1.2;margin-top:2px}
 .blackjack-ps{display:grid;gap:6px}
 .blackjack-p{border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:5px 3px 4px;text-align:center;background:rgba(255,255,255,.02);position:relative;min-width:0;transition:border-color .2s}
@@ -151,11 +151,13 @@ LS.register({
 .blackjack-st b{color:var(--gold2)}
 .blackjack-sv{font-size:15px;font-weight:900;color:var(--gold2);line-height:1.2;margin-top:3px;min-height:18px}
 .blackjack-turn{border-color:var(--gold2);box-shadow:0 0 0 2px rgba(236,210,154,.22)}
-.blackjack-bd{position:absolute;top:-8px;right:4px;font-size:10.5px;font-weight:900;border-radius:6px;padding:0 5px;line-height:16px;background:var(--mu);color:#1a140a;white-space:nowrap}
+.blackjack-bd{position:absolute;top:-8px;right:4px;font-size:11px;font-weight:900;border-radius:6px;padding:0 5px;line-height:16px;background:var(--mu);color:#1a140a;white-space:nowrap}
 .blackjack-bd.blackjack-w{background:var(--grn)}.blackjack-bd.blackjack-l{background:var(--red);color:#fff}
 .blackjack-me{display:flex;align-items:center;gap:10px;margin:8px 0;padding:7px 10px;text-align:left;border-color:rgba(236,210,154,.35)}
 .blackjack-me .blackjack-cs{justify-content:flex-start;flex:1;min-width:0}
 .blackjack-me .blackjack-hd{justify-content:flex-start;font-size:12.5px}
+.blackjack-hd span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.blackjack-tip{font-size:11.5px;color:var(--mu);text-align:center;margin-top:6px}
 .blackjack-me .blackjack-st{font-size:12px}
 .blackjack-mi{flex:none;width:96px}
 .blackjack-mi .blackjack-sum{font-size:24px;font-weight:900;color:var(--gold2);line-height:1.1}
@@ -178,7 +180,7 @@ LS.register({
 @media (max-height:740px){.blackjack-dl{margin:8px 0 6px;padding:5px 10px}.blackjack-me{margin:6px 0;padding:5px 10px}.blackjack-chip{width:46px;height:46px}}`,
   async play(ctx){
     const S=bjNew(ctx.R,ctx.players),me=S.P.find(p=>p.me),info=id=>ctx.players.find(p=>p.id===id);
-    const others=S.P.filter(p=>!p.me);
+    const others=S.P.filter(p=>!p.me),NM=id=>{const n=info(id).name;return id==='me'&&n==='나'?'당신':n};
     ctx.body.innerHTML=`<div class="blackjack-dl"></div><div class="blackjack-ps" style="grid-template-columns:repeat(${others.length},minmax(0,1fr))"></div><div class="blackjack-p blackjack-me"></div>`;
     ctx.body.appendChild(ctx.talk);
     const betBox=document.createElement('div');ctx.body.appendChild(betBox);
@@ -186,6 +188,10 @@ LS.register({
     let hide=true,turn=null,fast=false;
     const seen=new Set(),nw=k=>!seen.has(k)&&!!seen.add(k); // 새로 받은 카드만 움직인다
     const W=ms=>fast?null:ctx.wait(ms);
+    // 말 한 줄은 0.9초 + 글자당 0.04초 읽을 시간, 봇은 0.7~2초 고민
+    let read=0;const say=(id,t)=>{ctx.say(id,t);read=900+40*t.length};
+    const think=(span=1300,id)=>{if(fast)return null;const w=Math.max(read,700+Math.floor(ctx.R()*span));read=0;return id?ctx.think(id,w):ctx.wait(w)};
+    const line=(id,t)=>{if(fast)return null;say(id,t);return think(0)};
     const sum=p=>{if(!p.cards.length)return'';const v=bjVal(p.cards);return v.t>21?'버스트':bjNat(p.cards)?'블랙잭':String(v.t)};
     const badge=p=>{if(!p.res)return'';const[t,c]=RES[p.res];return`<span class="blackjack-bd${c?' blackjack-'+c:''}">${t}${p.net?' '+fmt(p.net):''}</span>`};
     const draw=()=>{
@@ -194,34 +200,38 @@ LS.register({
       ps.innerHTML=others.map(p=>{const q=info(p.id);
         return`<div class="blackjack-p${turn===p?' blackjack-turn':''}">${badge(p)}<div class="blackjack-hd">${mono(q,1)}<span>${esc(q.name)}</span></div><div class="blackjack-cs blackjack-s${p.cards.length>4?' blackjack-many':''}">${p.cards.map((c,i)=>CARD(c,1,nw(p.id+i))).join('')}</div><div class="blackjack-sv">${sum(p)}</div><div class="blackjack-st">칩 <b>${p.chips}</b>${p.bet?` · 걸기 ${p.bet}`:''}</div></div>`}).join('');
       mb.className='blackjack-p blackjack-me'+(turn===me?' blackjack-turn':'');
-      mb.innerHTML=`${badge(me)}<div class="blackjack-mi"><div class="blackjack-hd">${mono(info('me'),1)}<span>나</span></div><div class="blackjack-sum">${sum(me)||'–'}</div><div class="blackjack-st">칩 <b>${me.chips}</b>${me.bet?` · 걸기 ${me.bet}`:''}</div></div><div class="blackjack-cs">${me.cards.map((c,i)=>CARD(c,0,nw('me'+i))).join('')}</div>`;
+      mb.innerHTML=`${badge(me)}<div class="blackjack-mi"><div class="blackjack-hd">${mono(info('me'),1)}<span>${esc(info('me').name)}</span></div><div class="blackjack-sum">${sum(me)||'–'}</div><div class="blackjack-st">칩 <b>${me.chips}</b>${me.bet?` · 걸기 ${me.bet}`:''}</div></div><div class="blackjack-cs">${me.cards.map((c,i)=>CARD(c,0,nw('me'+i))).join('')}</div>`;
     };
     draw();
     ctx.card({kick:'CLIFF 03',big:'블랙잭 테이블',sm:`${BJ_HANDS}판 · 칩 ${BJ_START}개로 시작`});
     await ctx.wait(1900);
     while(bjCanPlay(S)){
       const k=S.hand+1;ctx.pill(`${k}/${BJ_HANDS} 판`);hide=true;turn=null;
-      for(const p of S.P){p.cards=[];p.res='';p.bet=0}S.D=[];seen.clear();draw();
-      const bets={};
-      if(me.chips<BJ_BETS[0]){if(!fast){ctx.say(null,'칩이 모자라 남은 판은 쉬십시오. 빠르게 진행합니다.');await ctx.wait(900)}fast=true}
+      for(const p of S.P){p.cards=[];p.res='';p.bet=0}S.D=[];seen.clear();draw();ctx.picked(null);
+      for(const p of S.P)if(p.chips<BJ_BETS[0])ctx.out(p.id);
+      // 봇 걸기는 내 걸기를 보기 전에 정한다
+      const bets={};for(const p of others)bets[p.id]=bjBotBet(S,p);
+      if(me.chips<BJ_BETS[0]){await line(null,'칩이 2개보다 적어 남은 판은 쉽니다. 빠르게 진행합니다.');fast=true}
       else if(ctx.auto){await ctx.wait(100);bets.me=bjBotBet(S,{...me,type:'calc'})}
       else{
         ctx.say(null,`${k}번째 판입니다. 칩을 거십시오.`);
         bets.me=await ctx.input(res=>{
           let b=bjClamp(me,4);
           const paint=()=>{betBox.innerHTML=`<div class="blackjack-bet">${BJ_BETS.map(x=>`<button class="blackjack-chip" data-bet="${x}" aria-pressed="${x===b}"${x>me.chips?' disabled':''} aria-label="${x}칩 걸기">${x}</button>`).join('')}</div>`;
+            betBox.insertAdjacentHTML('beforeend',`<div class="blackjack-tip">이기면 건 만큼 받고 지면 잃어요 · ${BJ_HANDS}판 뒤 칩 1위</div>`);
             ctx.bar.innerHTML=`<button class="btn">${b}칩 걸기</button>`;ctx.bar.firstChild.onclick=()=>res(b)};
           betBox.onclick=e=>{const t=e.target.closest('button');if(!t||t.disabled)return;b=bjClamp(me,+t.dataset.bet);paint()};
-          paint();ctx.hint(`가진 칩 ${me.chips}개. 2~10칩 중 고르세요.`);
+          paint();ctx.hint(`걸 칩을 고르세요. 가진 칩 ${me.chips}개, 2~10칩.`);
         });
         betBox.innerHTML='';ctx.bar.innerHTML='';ctx.hint('');
       }
-      for(const p of others)bets[p.id]=bjBotBet(S,p);
-      bjDeal(S,bets);draw();
+      // 남은 봇이 한 명씩 거는 모습 → 모두 걸면 카드를 나눈다
+      if(bets.me)ctx.picked('me');
+      if(!fast)for(const p of shuffle(others.filter(p=>bets[p.id]>0),ctx.R)){await ctx.think(p.id,600+ctx.R()*400);ctx.picked(p.id)}
+      bjDeal(S,bets);ctx.turn(null,'');draw();
       const talker=others.filter(p=>p.bet)[Math.floor(S.R()*others.length)];
-      if(talker&&!fast)ctx.say(talker.id,LINES.bet[talker.type]||'…');
-      await W(600);
-      if(S.dNat){hide=false;draw();ctx.say(null,'딜러 블랙잭입니다. 바로 정산합니다.');await W(700)}
+      if(talker)await line(talker.id,LINES.bet[talker.type]||'…');else await W(700);
+      if(S.dNat){hide=false;draw();await line(null,'딜러 블랙잭입니다. 바로 정산합니다.')}
       else for(const p of bjIn(S)){
         if(p.done)continue;turn=p;draw();
         while(!p.done){
@@ -231,25 +241,27 @@ LS.register({
             m=await ctx.input(res=>{
               ctx.bar.innerHTML=`<button class="btn ghost" data-m="s">스탠드</button><button class="btn" data-m="h">히트</button><button class="btn ghost" data-m="d"${bjCanDouble(p)?'':' disabled'}>더블</button>`;
               ctx.bar.onclick=e=>{const t=e.target.closest('button');if(t&&!t.disabled&&t.dataset.m)res(t.dataset.m)};
-              ctx.hint(`내 합 ${v.t}${v.soft?' (A를 11로)':''} · 딜러 보이는 카드 ${RK(bjR(S.D[0]))}`);
+              betBox.innerHTML='<div class="blackjack-tip">히트는 한 장 더 · 스탠드는 멈춤 · 더블은 칩 두 배에 한 장만</div>';
+              ctx.hint(`히트·스탠드·더블 중 고르세요. 내 합 ${v.t}${v.soft?'(A를 11로)':''} · 딜러 ${RK(bjR(S.D[0]))}.`);
             });
-            ctx.bar.innerHTML='';ctx.bar.onclick=null;ctx.hint('');
-          }else{await W(p.me?150:650);m=bjBotMove(S,p)}
+            ctx.bar.innerHTML='';ctx.bar.onclick=null;ctx.hint('');betBox.innerHTML='';
+          }else{await(p.me?W(150):think(1300,p.id));m=bjBotMove(S,p)}
           const was=p.bet;bjMove(S,p,m);
-          if(p.me){if(m==='d')ctx.say('me',`더블! ${was}칩을 ${p.bet}칩으로.`)}
-          else if(!fast)ctx.say(p.id,m==='d'&&p.bet>was?LINES.d[p.type]:(LINES[m]||LINES.s)[p.type]||'…');
+          if(p.me){if(m==='d'&&!fast)say('me','더블! 두 배로 갑니다.')}
+          else if(!fast)say(p.id,m==='d'&&p.bet>was?LINES.d[p.type]:(LINES[m]||LINES.s)[p.type]||'…');
           draw();
-          if(bjVal(p.cards).t>21&&!fast){ctx.say(null,`${jo(p.me?'당신':info(p.id).name,'이','가')} 21을 넘었습니다.`);await W(500)}
+          if(bjVal(p.cards).t>21)await line(null,`${jo(NM(p.id),'이','가')} 21을 넘었습니다.`);
         }
       }
-      turn=null;hide=false;draw();await W(600);
-      while(bjDealerHit(S)){draw();await W(650)}
+      turn=null;await think(0);if(!fast)ctx.turn(null,'딜러가 카드를 엽니다');hide=false;draw();await W(700);
+      while(bjDealerHit(S)){draw();await W(700)}
       const d=bjVal(S.D).t;
       bjSettle(S);draw();
       if(!fast){
-        ctx.say(null,S.dNat?'딜러 블랙잭.':d>21?`딜러 ${d}, 버스트입니다.`:`딜러는 ${d}에서 멈춥니다.`);
-        if(me.bet)ctx.say(null,{bj:`블랙잭! ${fmt(me.net)}칩입니다.`,win:`이기셨습니다. ${fmt(me.net)}칩.`,push:'무승부입니다. 건 칩은 그대로.',lose:`지셨습니다. ${me.net}칩.`,bust:`버스트. ${me.net}칩.`}[me.res]);
-        const big=others.filter(p=>p.res==='bj'||p.net>=8)[0];if(big)ctx.say(big.id,big.type==='coward'?'어, 어쩌다 이겼어요…':big.type==='greedy'?'역시 크게 걸어야지.':'좋아요.');
+        if(!S.dNat)await line(null,d>21?`딜러 ${d}, 버스트입니다.`:`딜러는 ${d}에서 멈춥니다.`);
+        if(me.bet){const[t,c]=RES[me.res];ctx.flash(me.res==='win'?'승리':me.res==='lose'?'패배':me.res==='push'?'무승부':t,c==='w'?'good':c==='l'?'bad':'',me.net?`칩 ${fmt(me.net)}`:'건 칩은 그대로');
+          await line(null,{bj:`블랙잭! 칩 ${me.net}개를 받습니다.`,win:`이기셨습니다. 칩 ${me.net}개를 받습니다.`,push:'무승부입니다. 건 칩은 돌려받습니다.',lose:`지셨습니다. 칩 ${-me.net}개를 잃습니다.`,bust:`21을 넘어 칩 ${-me.net}개를 잃습니다.`}[me.res])}
+        const big=others.filter(p=>p.res==='bj'||p.net>=8)[0];if(big)await line(big.id,big.type==='coward'?'어, 어쩌다 이겼어요…':big.type==='greedy'?'역시 크게 걸어야지.':'좋아요.');
       }
       if(fast||ctx.auto)await W(150);
       else await ctx.input(res=>{ctx.bar.innerHTML=`<button class="btn">${bjCanPlay(S)?'다음 판':'결과 보기'}</button>`;ctx.bar.firstChild.onclick=()=>res()});

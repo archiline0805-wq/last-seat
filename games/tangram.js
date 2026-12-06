@@ -85,16 +85,18 @@ LS.register({
     {art:`<div class="tlw"><div class="tl"><span>4:00</span>·<span>힌트 1번</span></div><div class="tlb">시간 안에 그림자를 채우면 재도전 성공</div></div>`,
      line:'그럼, 게임을 시작하겠습니다.',memo:'힌트는 조각 하나를 제자리에 놓아 줍니다.'},
   ]},
-  css:`
+  css:`/* 12-06 UI 최적화: 11px 미만 글씨를 11px로 */
 .tangram-demo{width:min(170px,46vw)}.tangram-demo svg{display:block;width:100%}.tangram-demo.tangram-wide{width:min(230px,62vw)}.tangram-demo.tangram-sm{width:min(150px,40vw)}
 .tangram-fd{display:block;width:min(100%,calc((100svh - 230px) * ${TG_W/TG_H}));margin:2px auto 0;touch-action:none;border:1px solid var(--line);border-radius:12px;background:#101015}
 .tangram-fd polygon[data-i]{cursor:grab}
 .tangram-fd.tangram-ok{border-color:var(--grn);box-shadow:0 0 0 2px rgba(91,191,138,.3),0 0 24px rgba(91,191,138,.25)}
+.tangram-fd.tangram-hot{animation:tangram-hot 1s infinite}
+@keyframes tangram-hot{50%{border-color:var(--red);box-shadow:0 0 0 2px var(--red),0 0 18px rgba(224,87,77,.45)}}
 .tangram-msg{font-size:13px;line-height:1.45;color:var(--gold2);text-align:center;min-height:38px;margin-top:6px;display:flex;align-items:center;justify-content:center;gap:6px}
-.tangram-msg b{flex:none;font-size:10px;font-weight:900;color:#1a140a;background:var(--gold);border-radius:4px;padding:0 5px;line-height:17px}`,
+.tangram-msg b{flex:none;font-size:11px;font-weight:900;color:#1a140a;background:var(--gold);border-radius:4px;padding:0 5px;line-height:17px}`,
   async play(ctx){
     const k=Math.floor(ctx.R()*TG_SHAPES.length),S=tgShape(k,ctx.R()<.5),ox=Math.floor((TG_W-S.w)/2),oy=Math.floor((TG_TOP-S.h)/2);
-    let pc=TG_SET.map((t,i)=>({t,o:HOME[i][0],x:HOME[i][1],y:HOME[i][2]})),zs=[0,1,2,3,4,5,6],sel=-1,drag=null,fin=false,hintUsed=false,win=null;
+    let pc=TG_SET.map((t,i)=>({t,o:HOME[i][0],x:HOME[i][1],y:HOME[i][2]})),zs=[0,1,2,3,4,5,6],sel=-1,drag=null,fin=false,hintUsed=false,win=null,hot=false;
     const grid=[];for(let y=0;y<=TG_TOP;y++)for(let x=0;x<=TG_W;x++)grid.push(`<circle cx="${x}" cy="${y}" r=".045" fill="rgba(236,210,154,.22)"/>`);
     ctx.body.innerHTML=`<svg class="tangram-fd" viewBox="-.15 -.15 ${TG_W+.3} ${TG_H+.3}" role="group" aria-label="칠교 판"><g>${S.sol.map(s=>`<polygon points="${pts(tgPoly(s.t,s.o),s.x+ox,s.y+oy)}" fill="#2f2f39" stroke="#2f2f39" stroke-width=".05" stroke-linejoin="round"/>`).join('')}${grid.join('')}<path d="M.2 ${TG_TOP+.3}H${TG_W-.2}" stroke="rgba(201,164,92,.25)" stroke-width=".03" stroke-dasharray=".15 .15"/></g><g class="tangram-pcs"></g></svg><div class="tangram-msg"></div>`;
     const fd=ctx.body.querySelector('.tangram-fd'),g=fd.querySelector('.tangram-pcs'),msg=ctx.body.querySelector('.tangram-msg');
@@ -136,13 +138,14 @@ LS.register({
     draw(); // 첫 안내('조각을 끌어…')가 첫 조작 전까지 남게, 채움 % 글로 덮지 않음
     const solved=await ctx.input(res=>{
       win=res;
-      (async()=>{while(!fin){ctx.pill(mmss(left()));if(!left()){res(false);return}await ctx.wait(250)}})();
+      (async()=>{while(!fin){ctx.pill(mmss(left()));if(left()<=10&&!hot){hot=true;fd.classList.add('tangram-hot');say('10초 남았습니다.')}if(!left()){res(false);return}await ctx.wait(250)}})(); // 마지막 10초는 판이 빨갛게 깜빡임
       if(ctx.auto)(async()=>{ // 자동 시험: 조각을 하나씩 정답 자리로 옮긴다
         for(const s of S.sol){const p=pc[s.i],x0=p.x,y0=p.y,x1=s.x+ox,y1=s.y+oy;sel=s.i;top(s.i);p.o=s.o;
           for(let f=1;f<=5;f++){p.x=f<5?x0+(x1-x0)*f/5:x1;p.y=f<5?y0+(y1-y0)*f/5:y1;check();await ctx.wait(300)}}
       })();
     });
     fin=true;const s=left(),pct=solved?100:fill();ctx.bar.innerHTML='';sel=-1;
+    fd.classList.remove('tangram-hot');ctx.flash(solved?'성공':'실패',solved?'good':'bad',solved?`${mmss(s)} 남기고 풀었습니다`:'시간이 다 됐습니다');
     if(solved){fd.classList.add('tangram-ok');draw();say(`완성입니다. ${mmss(s)} 남기고 풀었습니다.`);await ctx.wait(1500)}
     else{pc=pc.map((p,j)=>{const t=S.sol.find(x=>x.i===j);return{t:p.t,o:t.o,x:t.x+ox,y:t.y+oy}});draw();say('시간이 다 됐습니다. 정답은 이렇습니다.');
       if(ctx.auto)await ctx.wait(800);else await ctx.input(res=>{ctx.bar.innerHTML='<button class="btn">결과 보기</button>';ctx.bar.firstChild.onclick=()=>res()});}

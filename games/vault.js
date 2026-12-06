@@ -9,7 +9,7 @@ const vaHint=(code,g)=>{let s=0,b=0;for(let k=0;k<3;k++){if(g[k]===code[k])s++;e
 let VA_HT=null; // 번호 쌍마다 힌트(●×4+○)를 미리 계산(처음 쓸 때 한 번)
 const vaH=(a,b)=>{if(!VA_HT){VA_HT=new Uint8Array(VN*VN);for(let i=0;i<VN;i++)for(let j=0;j<VN;j++){const[s,o]=vaHint(VA_CODES[i],VA_CODES[j]);VA_HT[i*VN+j]=s*4+o}}return VA_HT[a*VN+b]};
 const vaOk=g=>typeof g==='string'&&/^\d{3}$/.test(g)&&new Set(g).size===3;
-const VA_MEM={calc:99,fox:99,safe:4,greedy:3,loyal:3,coward:2,bluff:2}; // 기억하는 최근 시도 수(추리 실력)
+const VA_MEM={calc:99,fox:99,safe:4,greedy:4,loyal:4,coward:4,bluff:4}; // 기억하는 최근 시도 수(추리 실력). 2~3이면 다 기억하는 사람이 너무 쉽게 이겼다(2026-12-06)
 function vaNew(R,players,codes={}){
   const all=[...Array(VN).keys()];
   const first=Math.floor(R()*players.length);
@@ -29,19 +29,19 @@ function vaGuess(S,i,t,mem){
   for(let k=0;k<3000;k++){const g=Math.floor(R()*VN);if(last.every(x=>vaH(v.code,x.g)===vaH(g,x.g)))return g}
   return v.cand[Math.floor(R()*v.cand.length)];
 }
-// 어느 금고를 노릴지(성격별)
+// 어느 금고를 노릴지: 후보가 적을수록(곧 열림)·칩 1등일수록·내 금고를 자주 노린 사람일수록 끌린다(모두 공개 정보). 비슷하면 무작위
+// (예전엔 '후보 가장 적은 금고'만 노려서, 사람이 봇 금고만 골고루 줄이면 봇끼리 싸우다 사람 금고가 살아남았다 → 2026-12-06)
+const VA_W={calc:[1,.6,1.2],fox:[1.4,.9,.4],greedy:[.6,1.3,.8],safe:[1,.3,1.4],loyal:[.6,.2,3],coward:[.5,0,.6],bluff:[.5,.5,1]}; // [후보 적음, 칩 1등, 되갚기]
 function vaAim(S,i){
-  const p=S.P[i],R=S.R,ts=shuffle(vaTargets(S,i),R),few=ts.slice().sort((a,b)=>S.P[a].cand.length-S.P[b].cand.length)[0];
-  const rich=ts.slice().sort((a,b)=>S.P[b].chips-S.P[a].chips)[0];
-  let t;
-  switch(p.type){
-    case'fox':t=S.P[few].cand.length<=4?few:rich;break;               // 남이 거의 푼 금고를 낚아채고, 아니면 1등을 노린다
-    case'greedy':t=R()<.4?rich:few;break;
-    case'loyal':t=ts.includes(p.aim)?p.aim:few;break;                    // 한 금고만 끝까지
-    case'coward':t=ts.slice().sort((a,b)=>S.P[a].tries.length-S.P[b].tries.length)[0];break; // 사람 안 몰린 곳
-    case'bluff':t=ts[0];break;
-    default:t=few;
-  }
+  const p=S.P[i],R=S.R,ts=vaTargets(S,i),[a,b,c]=VA_W[p.type]||VA_W.calc,end=vaClosed(S)<=3;
+  const top=Math.max(...ts.map(j=>S.P[j].chips)),hit=j=>p.tries.filter(x=>x.by===j).length;
+  let t=ts[0],bv=-1e9;
+  for(const j of ts){const v=S.P[j];
+    let s=-a*Math.log(v.cand.length)+b*(v.chips>=top?1:0)+c*Math.min(3,hit(j))*.5+R()*.8;
+    if(end&&v.cand.length<=3)s+=3;                              // 막판(닫힌 금고 3개 이하)엔 거의 풀린 금고를 낚아챈다
+    if(p.type==='coward')s-=.3*v.tries.length;                 // 사람 안 몰린 곳
+    if(p.type==='loyal'&&j===p.aim)s+=.8;                       // 한번 노린 금고는 웬만하면 끝까지
+    if(s>bv){bv=s;t=j}}
   p.aim=t;return t;
 }
 function vaTry(S,i,t,g){
@@ -51,7 +51,8 @@ function vaTry(S,i,t,g){
   return{s,b,open:s===3};
 }
 function vaNext(S){S.turn=(S.turn+1)%S.n;if(S.turn===S.first)S.round++}
-function vaEnd(S){for(const p of S.P)if(!p.open)p.chips+=VA_KEEP} // 끝까지 버틴 금고
+// 끝까지 버틴 금고 +4는 남의 금고를 하나라도 연 사람만(예전엔 누구나 받아서, 3명이면 아무것도 안 하고 버티기만 해도 40% 넘게 이겼다 → 2026-12-06)
+function vaEnd(S){for(const p of S.P)if(!p.open&&p.cracks)p.chips+=VA_KEEP} // 끝까지 버틴 금고
 const vaRank=S=>shuffle(S.P.slice(),S.R).sort((a,b)=>b.chips-a.chips||b.cracks-a.cracks).map(p=>p.id);
 function vaTurn(S,i){const t=vaAim(S,i),g=vaGuess(S,i,t);return{t,g,...vaTry(S,i,t,g)}}
 const EXPORT={VA_ROUNDS,VA_START,VA_TAKE,VA_KEEP,VA_CODES,vaHint,vaOk,vaNew,vaTargets,vaOver,vaGuess,vaAim,vaTry,vaNext,vaEnd,vaRank,vaTurn,vaH};
@@ -73,7 +74,7 @@ LS.register({
 <li>내 차례에 남의 금고 하나를 골라 번호를 넣어 봐요. 힌트: <b>●</b> 숫자·자리 모두 맞음, <b>○</b> 숫자만 맞고 자리가 다름.</li>
 <li>누가 어느 금고에 무엇을 넣었는지, 힌트까지 <b>모두에게 공개</b>돼요. 남의 힌트로 내가 열 수도 있어요.</li>
 <li>금고를 열면 주인에게서 <b>칩 ${VA_TAKE}개</b>를 가져와요. 열린 사람도 계속 남의 금고를 노려요.</li>
-<li>${VA_ROUNDS}바퀴가 지나거나 닫힌 금고가 하나만 남으면 끝. 끝까지 버틴 금고는 칩 <b>+${VA_KEEP}</b>. 칩이 가장 많은 사람이 1위예요.</li></ol>`,
+<li>${VA_ROUNDS}바퀴가 지나거나 닫힌 금고가 하나만 남으면 끝. 끝까지 버틴 금고는 칩 <b>+${VA_KEEP}</b>(남의 금고를 <b>하나라도 연 사람만</b>). 칩이 가장 많은 사람이 1위예요.</li></ol>`,
   intro:{kick:'GAME 07',slides:[
     {art:`<div class="tcard"><div class="kick">GAME 07</div><div class="tt serif">비밀 금고</div><div class="ts">MAIN MATCH · 참가자 4인</div><div class="ln2"></div></div>`,line:'일곱 번째 게임을 소개하겠습니다.'},
     {art:`<div class="tlw"><div class="vault-big">${LOCK}</div><div class="vault-dg">${digs('417')}</div></div>`,
@@ -84,11 +85,11 @@ LS.register({
      line:'누가 어느 금고에 무엇을 넣었는지, 힌트까지 모두에게 공개됩니다.',memo:'남이 얻은 힌트로 내가 먼저 열 수도 있습니다.'},
     {art:`<div class="vault-flow">${mono(BOTS.find(b=>b.id==='calc'))}<div><b>칩 ${VA_TAKE}개</b><span>주인 → 연 사람</span></div>${mono(BOTS.find(b=>b.id==='fox'))}</div>`,
      line:`금고를 열면 그 주인에게서 칩 ${VA_TAKE}개를 가져옵니다.`,memo:'금고가 열린 사람도 계속 남의 금고를 노립니다.'},
-    {art:`<div class="tlw"><div class="tl"><span>${VA_ROUNDS}바퀴</span>또는<span>금고 하나 남음</span></div><div class="tlb">끝까지 버틴 금고 +${VA_KEEP} · 칩 1위가 승리</div></div>`,
-     line:`${VA_ROUNDS}바퀴가 지나거나 닫힌 금고가 하나만 남으면 끝납니다. 칩이 가장 많은 사람이 1위입니다.`},
+    {art:`<div class="tlw"><div class="tl"><span>${VA_ROUNDS}바퀴</span>또는<span>금고 하나 남음</span></div><div class="tlb">버틴 금고 +${VA_KEEP}(하나라도 열었으면) · 칩 1위가 승리</div></div>`,
+     line:`${VA_ROUNDS}바퀴가 지나거나 닫힌 금고가 하나만 남으면 끝납니다. 칩이 가장 많은 사람이 1위입니다.`,memo:`끝까지 버틴 금고의 칩 ${VA_KEEP}개는 남의 금고를 하나라도 연 사람만 받습니다.`},
     {art:`<div class="tlw"><div class="castrow">${CAST.map(p=>mono(p)).join('')}</div><div class="kick">PLAYERS 4</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
   ]},
-  css:`
+  css:`/* 12-06 UI 최적화: 11px 미만 글씨를 11px로 */
 .vault-big svg{width:72px;height:72px;filter:drop-shadow(0 0 18px rgba(224,193,128,.45))}
 .vault-dg{display:inline-flex;gap:4px}
 .vault-dg span{display:inline-grid;place-items:center;line-height:1;width:30px;height:36px;border:1px solid var(--line);border-radius:7px;background:#15151a;font-size:20px;font-weight:900;color:var(--gold2);font-variant-numeric:tabular-nums}
@@ -103,7 +104,7 @@ LS.register({
 .vault-v{border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:4px 2px;text-align:center;background:rgba(255,255,255,.02);min-height:40px;min-width:0;color:var(--tx);position:relative}
 .vault-v .mono{margin:0 auto 1px}
 .vault-v .nm{display:block;font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.vault-v .st{display:block;font-size:10.5px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vault-v .st{display:block;font-size:11px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vault-v .st b{color:var(--gold2)}
 .vault-v.vault-view{border-color:var(--gold2);box-shadow:0 0 0 2px rgba(236,210,154,.3)}
 .vault-v.vault-turn::after{content:"";position:absolute;top:4px;right:4px;width:6px;height:6px;border-radius:50%;background:var(--gold2)}
@@ -130,7 +131,9 @@ LS.register({
   async play(ctx){
     const S=vaNew(ctx.R,ctx.players),n=S.n,me=S.P.findIndex(p=>p.me),M=S.P[me];
     const info=i=>ctx.players.find(p=>p.id===S.P[i].id),nm=i=>info(i).name;
-    const ga=i=>i===me?'내가':jo(nm(i),'이','가'); // 나는 '나가' 대신 '내가'
+    const call=i=>{const x=nm(i);return x==='나'?'당신':x}; // 딜러가 부르는 이름(닉네임이 있으면 닉네임)
+    const ga=i=>jo(call(i),'이','가'),whose=t=>call(t)+'의';
+    const line=async(id,t)=>{ctx.say(id,t);await ctx.wait(900+t.length*40)}; // 줄 간격 0.9초 + 글자당 0.04초
     ctx.body.innerHTML=`<div class="vault-vs" style="grid-template-columns:repeat(${n>4?3:n},minmax(0,1fr))"></div><div class="vault-log"></div>`;
     ctx.body.appendChild(ctx.talk);
     const inp=document.createElement('div');inp.className='vault-in';ctx.body.appendChild(inp);
@@ -168,37 +171,41 @@ LS.register({
     ctx.card({kick:'GAME 07',big:'비밀 금고',sm:`숫자 3개 · 참가자 ${n}명 · 칩 ${VA_START}개로 시작`});
     draw();
     await ctx.wait(1900);
-    ctx.pill('번호 정하기');ctx.say(null,'먼저 내 금고 번호를 정하십시오. 같은 숫자는 쓸 수 없습니다.');
-    if(!ctx.auto){const r=await input('set');if(vaOk(r.g))M.code=VA_CODES.indexOf(r.g)}
-    ctx.say('me',`잠갔습니다. ${VA_CODES[M.code]}.`);
-    ctx.say(null,'모든 금고가 잠겼습니다. 시작합니다.');
-    draw();await ctx.wait(700);
+    ctx.pill('번호 정하기');ctx.say(null,'먼저 자기 금고 번호를 정하십시오. 숫자 3개, 같은 숫자는 쓸 수 없습니다.');
+    ctx.picked(null);
+    if(!ctx.auto){ctx.hint('금고 번호를 정하세요. 숫자 3개, 같은 숫자는 두 번 못 써요.');const r=await input('set');ctx.hint('');if(vaOk(r.g))M.code=VA_CODES.indexOf(r.g)}
+    // 다들 몰래 번호를 정하는 모습: 나부터 ✓, 봇은 한 명씩
+    ctx.picked('me');for(const p of S.P)if(!p.me){await ctx.think(p.id,600+ctx.R()*400);ctx.picked(p.id)}
+    ctx.picked(null);draw();await line(null,`모든 금고가 잠겼습니다. ${whose(me)} 번호 ${VA_CODES[M.code]}는 혼자만 보입니다.`);
     // 2) 차례대로 남의 금고에 번호 넣기
+    let first=true;
     while(!vaOver(S)){
       const i=S.turn,p=S.P[i];ctx.pill(`${S.round}/${VA_ROUNDS} 바퀴`);
       let t,g;
       if(i===me){
         if(ctx.auto){await ctx.wait(100);t=vaAim(S,me);g=vaGuess(S,me,t)}
-        else{ctx.say(null,'당신 차례입니다. 노릴 금고를 고르고 번호를 넣으십시오.');const r=await input('try');t=r.t;g=VA_CODES.indexOf(r.g)}
+        else{ctx.say(null,first?`${call(me)} 차례입니다. 노릴 금고를 누르고 숫자 3개를 넣으십시오.`:`${call(me)} 차례입니다.`);
+          ctx.hint('금고와 번호를 고르세요. 남이 넣은 번호와 힌트도 단서예요. 후보가 적은 금고일수록 열기 쉬워요.');
+          const r=await input('try');ctx.hint('');t=r.t;g=VA_CODES.indexOf(r.g);first=false}
         M.aim=t;
       }else{
-        drawVs();await ctx.wait(450);
+        drawVs();await ctx.think(p.id); // 봇 생각 0.7~2초
         t=vaAim(S,i);g=vaGuess(S,i,t);
-        if(S.R()<.3)ctx.say(p.id,TRYL[p.type]||'…');
       }
       ui.view=t;
       const r=vaTry(S,i,t,g);draw();
-      ctx.say(null,`${ga(i)} ${t===me?'내':nm(t)+'의'} 금고에 ${VA_CODES[g]}: ${r.open?'●●● 열렸습니다!':r.s+r.b?'●'.repeat(r.s)+'○'.repeat(r.b):'하나도 없습니다.'}`);
-      if(r.open){await ctx.wait(500);ctx.say(p.id,i===me?'열었다!':CRK[p.type]||'열었다.');
-        if(t!==me)ctx.say(S.P[t].id,LOST[S.P[t].type]||'…');
-        ctx.say(null,`${ga(i)} ${t===me?'내':nm(t)+'의'} 칩 ${VA_TAKE}개를 가져갑니다.`)}
-      await ctx.wait(r.open?900:600);
+      // 한 차례 대사는 3줄까지: (봇 혼잣말) + 결과, 열리면 결과 + 연 사람 + 털린 사람
+      if(!r.open&&i!==me&&Math.random()<.3)await line(p.id,TRYL[p.type]||'…');
+      await line(null,`${ga(i)} ${whose(t)} 금고에 ${VA_CODES[g]} → ${r.open?`●●● 열렸습니다! 칩 ${VA_TAKE}개를 가져갑니다.`:r.s+r.b?'●'.repeat(r.s)+'○'.repeat(r.b):'하나도 없습니다.'}`);
+      if(r.open)ctx.flash('금고 열림',i===me?'good':t===me?'bad':'',`${whose(t)} 금고 · ${call(i)} 칩 ${VA_TAKE}개 획득`);
+      if(r.open){await line(p.id,i===me?'열었다!':CRK[p.type]||'열었다.');
+        if(t!==me)await line(S.P[t].id,LOST[S.P[t].type]||'…');}
       vaNext(S);
     }
     vaEnd(S);draw();
-    const kept=S.P.map((p,j)=>j).filter(j=>!S.P[j].open);
-    ctx.say(null,kept.length?`끝까지 버틴 금고: ${kept.map(nm).join(', ')} (+${VA_KEEP}칩)`:'모든 금고가 열렸습니다.');
-    if(ctx.auto)await ctx.wait(100);
+    const kept=S.P.map((p,j)=>j).filter(j=>!S.P[j].open),got=kept.filter(j=>S.P[j].cracks);
+    await line(null,!kept.length?'모든 금고가 열렸습니다.':`끝까지 버틴 금고: ${kept.map(nm).join(', ')}. `+(got.length?`${got.map(nm).join(', ')}에게 칩 ${VA_KEEP}개를 더 드립니다.`:'남의 금고를 연 적이 없어 보너스는 없습니다.'));
+    if(ctx.auto)await ctx.wait(1200);
     else await ctx.input(res=>{ctx.bar.innerHTML='<button class="btn">결과 보기</button>';ctx.bar.firstChild.onclick=()=>res()});
     ctx.bar.innerHTML='';
     ctx.done({order:vaRank(S),score:Object.fromEntries(S.P.map(p=>[p.id,p.chips])),unit:'칩',

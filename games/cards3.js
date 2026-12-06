@@ -4,7 +4,6 @@
 // 질문은 거래: 한 사람에게 카드 3장을 짚어 "이 중 가진 카드"를 묻는다. 받은 사람은 거절하거나, 받아 주고 하나 되묻는다.
 // 답은 늘 참(게임이 대신 답함). 질문 카드는 모두가 보고, 답은 두 사람만 안다.
 const C3_SUIT=['해','달','별'],C3_N=5,C3_Q=3,C3_ROUNDS=10,C3_PTS=[10,7,5,3,2,1],C3_MISS=5;
-const C3_LV={calc:2,fox:2,safe:2,greedy:2,loyal:1,bluff:1,coward:1}; // 추론 실력: 1은 '몇 장씩 가졌나'(패 크기)를 따지지 못한다
 const C3_OK={loyal:1,greedy:.95,bluff:.9,calc:.85,fox:.75,safe:.7,coward:.6}; // 거래를 받아 줄 확률(정보 공개 성향)
 const C3_ALL=[...Array(15).keys()];
 const c3Name=c=>C3_SUIT[Math.floor(c/C3_N)]+(c%C3_N+1);
@@ -16,7 +15,7 @@ function c3New(R,players){
   const first=Math.floor(R()*n),S={R,n,hid,open:rest.slice(n*h).sort((a,b)=>a-b),round:1,turn:first,first,solved:[],
     P:players.map((p,i)=>({id:p.id,type:p.type||'calc',me:!!p.me,hand:rest.slice(i*h,i*h+h).sort((a,b)=>a-b),done:0,pts:0,miss:0,asks:0,last:-1,log:[]}))};
   S.P.forEach((p,i)=>{const all=(((1<<n)-1)&~(1<<i))|(1<<n); // 나 빼고 모두 + 숨김
-    p.K={lv:p.me?2:C3_LV[p.type]||1,cons:[],wrong:[],poss:C3_ALL.map(c=>p.hand.includes(c)?1<<i:S.open.includes(c)?1<<(n+1):all)};
+    p.K={lv:2,cons:[],wrong:[],poss:C3_ALL.map(c=>p.hand.includes(c)?1<<i:S.open.includes(c)?1<<(n+1):all)};
     c3Prop(S,p.K)});
   return S;
 }
@@ -52,7 +51,8 @@ function c3Ask(S,i,js){
 // 맞히기 할지: 확실하면 모두, 덜 확실해도 욕심·허세·여우는 운에 건다. 막판엔 모두 조금 무리한다
 function c3Plan(S,i,risk){
   const p=S.P[i],R=S.R,cs=c3Cands(S,p.K),k=cs.reduce((a,x)=>a*x.length,1);
-  if(risk==null)risk={greedy:2,bluff:R()<.5?3:1,fox:S.solved.length?2:1}[p.type]||1;
+  // 후보가 이만큼 이하면 찍는다. 예전엔 대부분 확실할 때만 찍어서, 물음만 잘하고 4가지 이하에서 찍는 사람이 5~6명에서 상한을 넘겼다(2026-12-06)
+  if(risk==null)risk={greedy:3,bluff:R()<.5?3:1,fox:S.solved.length?3:2,calc:2,safe:2,loyal:S.round>=6?2:1}[p.type]||1;
   if(!k||k>Math.max(risk,S.round>=C3_ROUNDS-1?4:1))return null;
   for(let t=0;t<30;t++){const g=cs.map(x=>x[Math.floor(R()*x.length)]);if(!p.K.wrong.includes(g.join()))return g}
   return null;
@@ -89,7 +89,7 @@ const EXPORT={C3_N,C3_Q,C3_ROUNDS,C3_PTS,C3_MISS,c3New,c3Prop,c3Cands,c3Partners
 const SC=['#e3b84a','#9fc0e0','#b9a0f5'];
 const ASKL={greedy:'빨리 말해. 뭐 갖고 있어?',safe:'조심스럽게 하나만 여쭐게요.',calc:'확률을 좁혀 보죠.',bluff:'이 질문엔 숨은 뜻이 있지.',loyal:'솔직하게 주고받아요.',fox:'너만 알려 주면 돼.',coward:'저, 하나만 물어봐도 될까요…'};
 const NOL={greedy:'싫어. 내가 먼저 맞힐 거야.',safe:'이번엔 넘어갈게요.',calc:'지금 거래는 손해입니다.',bluff:'비밀이야, 하하.',loyal:'…다음에 해요.',fox:'너한텐 안 알려 줘.',coward:'저, 저는 말 안 할래요…'};
-const GOL={greedy:'감 왔다. 맞힌다!',safe:'확실할 때만 말합니다.',calc:'계산 끝났습니다.',bluff:'느낌이 왔어!',loyal:'정답이라 믿어요.',fox:'다들 늦었네.',coward:'마, 맞겠죠…?'};
+const GOL={greedy:'감 왔다. 맞힌다!',safe:'둘 중 하나까진 좁혔습니다.',calc:'계산 끝났습니다.',bluff:'느낌이 왔어!',loyal:'정답이라 믿어요.',fox:'다들 늦었네.',coward:'마, 맞겠죠…?'};
 const ans=has=>has.length?`${has.map(c3Name).join('·')} 있어요.`:'하나도 없어요.';
 const cardEl=(c,cls='')=>`<span class="cards3-k ${cls}" style="--s:${SC[Math.floor(c/C3_N)]}">${C3_SUIT[Math.floor(c/C3_N)]}<b>${c%C3_N+1}</b></span>`;
 
@@ -118,7 +118,7 @@ LS.register({
      line:'열 바퀴가 지나거나 한 명만 남으면 끝납니다. 점수가 가장 높은 사람이 1위입니다.',memo:'메모장에는 확실한 것만 자동으로 표시됩니다.'},
     {art:`<div class="tlw"><div class="castrow">${CAST.map(p=>mono(p)).join('')}</div><div class="kick">PLAYERS 5</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
   ]},
-  css:`
+  css:`/* 12-06 UI 최적화: 11px 미만 글씨를 11px로 */
 .cards3-k{display:inline-flex;align-items:baseline;gap:1px;font-size:12px;font-weight:800;color:var(--s);border:1px solid var(--s);border-radius:6px;padding:0 4px;margin:0 1px;line-height:18px;background:#15151a;animation:fin .4s backwards}
 .cards3-k b{font-size:14px;color:var(--tx)}
 .cards3-deck{display:grid;grid-template-columns:repeat(5,auto);gap:8px}
@@ -132,7 +132,7 @@ LS.register({
 .cards3-p{border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:4px 2px;text-align:center;background:rgba(255,255,255,.02);min-height:40px;min-width:0;color:var(--tx)}
 .cards3-p .mono{margin:0 auto 1px}
 .cards3-p .nm{display:block;font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cards3-p .st{display:block;font-size:10.5px;color:var(--mu);white-space:nowrap}
+.cards3-p .st{display:block;font-size:11px;color:var(--mu);white-space:nowrap}
 .cards3-p .st b{color:var(--gold2)}
 .cards3-p:disabled{cursor:default}
 .cards3-p.cards3-turn{border-color:var(--gold)}
@@ -141,11 +141,11 @@ LS.register({
 .cards3-p.cards3-can{border-color:rgba(236,210,154,.4)}
 .cards3-pad{display:grid;grid-template-columns:40px repeat(5,minmax(0,1fr));gap:5px}
 .cards3-rl{display:grid;place-items:center;align-content:center;font-weight:900;font-size:15px;line-height:1.1;color:var(--s)}
-.cards3-rl small{display:block;font-size:10px;color:var(--mu);font-weight:700}
+.cards3-rl small{display:block;font-size:11px;color:var(--mu);font-weight:700}
 .cards3-c{min-height:54px;min-width:0;border:1px solid var(--line);border-radius:9px;background:linear-gradient(180deg,#18181e,#0f0f13);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px 0;color:var(--tx);position:relative}
 .cards3-c b{font-size:18px;font-weight:900;line-height:1.1;color:var(--s)}
-.cards3-c i{font-style:normal;font-size:10px;color:var(--mu);height:14px;line-height:14px;display:flex;align-items:center}
-.cards3-c i .mono{width:14px;height:14px;font-size:8px;border-width:1px}
+.cards3-c i{font-style:normal;font-size:11px;color:var(--mu);height:16px;line-height:16px;display:flex;align-items:center}
+/* 글씨 11px가 들어가게 14→16px */.cards3-c i .mono{width:16px;height:16px;font-size:11px;border-width:1px}
 .cards3-c.cards3-x{opacity:.35}
 .cards3-c.cards3-star{border-color:var(--gold2);box-shadow:0 0 12px -2px rgba(236,210,154,.6)}
 .cards3-c.cards3-star i{color:var(--gold2);font-weight:900}
@@ -166,7 +166,8 @@ LS.register({
   async play(ctx){
     const S=c3New(ctx.R,ctx.players),n=S.n,me=S.P.findIndex(p=>p.me),M=S.P[me],H=1<<n;
     const info=i=>ctx.players.find(p=>p.id===S.P[i].id),nm=i=>info(i).name,cn=cs=>cs.map(c3Name).join('·');
-    const ga=i=>i===me?'내가':jo(nm(i),'이','가'); // 나는 '나가' 대신 '내가'
+    const call=i=>{const x=nm(i);return x==='나'?'당신':x}; // 딜러가 부르는 이름(닉네임이 있으면 닉네임)
+    const ga=i=>jo(call(i),'이','가');
     ctx.body.innerHTML=`<div class="cards3-ps" style="grid-template-columns:repeat(${n},minmax(0,1fr))"></div><div class="cards3-pad"></div><div class="cards3-act"><div class="cards3-lg"></div><button class="cards3-all">기록</button></div>`;
     ctx.body.appendChild(ctx.talk);
     const ps=ctx.body.querySelector('.cards3-ps'),pad=ctx.body.querySelector('.cards3-pad'),lg=ctx.body.querySelector('.cards3-lg');
@@ -198,7 +199,7 @@ LS.register({
       if(m==='guess')msg=`무늬마다 한 장씩, 사라진 카드 3장을 고르세요. <b>틀리면 −5점</b>`;
       else if(m==='back')msg=`${esc(nm(ui.to))}에게 되물을 카드 3장을 고르세요.`;
       else msg=(ui.to<0?'① 위에서 물어볼 사람':'① '+esc(nm(ui.to)))+' · ② 물어볼 카드 3장을 고르세요.';
-      drawLog(msg);
+      drawLog(msg);ctx.hint(m==='guess'?'정답 3장을 고르세요. 무늬마다 한 장, 틀리면 5점을 잃어요.':m==='back'?'되물을 카드를 고르세요. 3장을 고르면 돼요.':'질문할 카드를 고르세요. 물어볼 사람 하나와 카드 3장을 누르고, 맞힐 자신이 있으면 맞히기를 누르세요.');
       ctx.bar.innerHTML=(m==='ask'?'<button class="btn ghost">맞히기</button>':m==='guess'?'<button class="btn ghost">질문으로</button>':'')+
         `<button class="btn"${full?'':' disabled'}>${m==='guess'?'맞히기 선언':'질문하기'}</button>`;
       const bs=ctx.bar.querySelectorAll('.btn');
@@ -212,55 +213,57 @@ LS.register({
       else return;
       setBar();draw()};
     const ask=(mode,to)=>ctx.input(res=>{ui.mode=mode;ui.sel=mode==='guess'?[null,null,null]:[];ui.to=to;ui.cb=res;setBar();draw()});
-    const endInput=()=>{ui.mode=null;ui.sel=[];ui.to=-1;ctx.bar.innerHTML='';drawLog();draw()};
-    const accept=from=>ctx.input(res=>{drawLog(`${esc(ga(from))} 거래를 청합니다. 받으면 서로 하나씩 묻고 답합니다.`);
+    const endInput=()=>{ui.mode=null;ui.sel=[];ui.to=-1;ctx.bar.innerHTML='';ctx.hint('');drawLog();draw()};
+    const accept=from=>ctx.input(res=>{ctx.hint('거래를 받을지 고르세요. 받으면 서로 하나씩 묻고 답해요.');drawLog(`${esc(ga(from))} 거래를 청합니다. 받으면 서로 하나씩 묻고 답합니다.`);
       ctx.bar.innerHTML='<button class="btn ghost">거절</button><button class="btn">거래하기</button>';
       const [a,b]=ctx.bar.querySelectorAll('.btn');a.onclick=()=>res(false);b.onclick=()=>res(true)});
-    const solvedSay=async i=>{const p=S.P[i];await ctx.wait(400);
-      ctx.say(null,`정답입니다. ${ga(i)} ${p.done}번째로 맞혔습니다. +${C3_PTS[p.done-1]}점. 패를 공개합니다: ${cn(p.hand)}`);draw()};
+    const solvedSay=async i=>{const p=S.P[i];draw();
+      ctx.flash('정답',i===me?'good':'',`${call(i)} · ${C3_PTS[p.done-1]}점`);
+      await line(null,`정답입니다. ${ga(i)} ${['첫','두','세','네','다섯','여섯'][p.done-1]} 번째로 맞혀 ${C3_PTS[p.done-1]}점을 받습니다. 패는 ${cn(p.hand)}입니다.`)};
     draw();drawLog();
     ctx.card({kick:'GAME 06',big:'사라진 카드 3장',sm:`카드 15장 · 사라진 카드 3장 · 참가자 ${n}명`});
     await ctx.wait(1900);
-    ctx.say(null,`내 패는 ${cn(M.hand)}입니다.`+(S.open.length?` 공개 카드는 ${cn(S.open)}.`:''));
     let fast=false;
+    const W=ms=>ctx.wait(fast?Math.min(ms,180):ms);
+    const line=async(id,t)=>{ctx.say(id,t);await W(900+t.length*40)}; // 줄 간격 0.9초 + 글자당 0.04초(내가 맞힌 뒤엔 빠르게)
+    await line(null,`${call(me)}의 패는 ${cn(M.hand)}입니다.`+(S.open.length?` 공개 카드는 ${cn(S.open)}.`:'')+' 차례가 오면 한 사람에게 카드 3장을 짚어 묻습니다.');
+    // 한 차례 대사는 3줄까지
     while(!c3Over(S)){
       const i=S.turn,p=S.P[i];ctx.pill(`${Math.min(S.round,C3_ROUNDS)}/${C3_ROUNDS} 바퀴`);draw();
-      const W=ms=>ctx.wait(fast?Math.min(ms,180):ms);
       if(i===me){
         let a;
         if(ctx.auto){await ctx.wait(100);const g=c3Plan(S,me,1);a=g?{guess:g}:c3Ask(S,me,c3Partners(S,me))}
-        else{ctx.say(null,'당신 차례입니다.');a=await ask('ask',-1);endInput()}
-        if(a.guess){ctx.say('me',`맞히겠습니다. ${cn(a.guess)}!`);await W(700);
+        else{a=await ask('ask',-1);endInput()}
+        if(a.guess){await line('me',`맞히겠습니다. ${cn(a.guess)}!`);
           if(c3Guess(S,me,a.guess)){await solvedSay(me);fast=true;ctx.say(null,'나머지 진행은 빠르게 보여 드립니다.')}
-          else ctx.say(null,`틀렸습니다. −${C3_MISS}점입니다.`)}
-        else{const j=a.p;ctx.say('me',`${nm(j)}님, ${cn(a.cards)} 중 가진 카드는?`);await W(600);
-          if(!c3Accept(S,j)){ctx.say(S.P[j].id,NOL[S.P[j].type]||'싫어요.');}
-          else{const k1=c3Q(S,me,j,a.cards);ctx.say(S.P[j].id,ans(k1));draw();drawLog();await W(700);
-            const b=c3Ask(S,j,[me]);ctx.say(S.P[j].id,`그럼 저도. ${cn(b.cards)} 중에는?`);await W(500);
+          else{ctx.flash('오답','bad',`${C3_MISS}점을 잃습니다`);await line(null,`틀렸습니다. ${C3_MISS}점을 잃습니다.`)}}
+        else{const j=a.p;await line('me',`${nm(j)}님, ${cn(a.cards)} 중 가진 카드는?`);
+          if(!c3Accept(S,j))await line(S.P[j].id,NOL[S.P[j].type]||'싫어요.');
+          else{const k1=c3Q(S,me,j,a.cards),b=c3Ask(S,j,[me]);draw();drawLog();
+            await line(S.P[j].id,`${ans(k1)} 그럼 저도. ${cn(b.cards)} 중에는?`);
             ctx.say('me',ans(c3Q(S,j,me,b.cards)))}}
       }else{
-        await W(500);
+        await ctx.think(p.id,fast?180:undefined); // 봇 생각 0.7~2초(내가 맞힌 뒤엔 빠르게)
         const g=c3Plan(S,i);
-        if(g){ctx.say(p.id,GOL[p.type]||'맞히겠습니다.');await W(500);ctx.say(null,`${ga(i)} 맞히기를 선언합니다. ${cn(g)}…`);await W(700);
-          if(c3Guess(S,i,g))await solvedSay(i);else ctx.say(null,`틀렸습니다. ${nm(i)} −${C3_MISS}점.`)}
+        if(g){await line(p.id,GOL[p.type]||'맞히겠습니다.');await line(null,`${ga(i)} 맞히기를 선언합니다. ${cn(g)}…`);
+          if(c3Guess(S,i,g))await solvedSay(i);else await line(null,`틀렸습니다. ${ga(i)} ${C3_MISS}점을 잃습니다.`)}
         else{const q=c3Ask(S,i,c3Partners(S,i)),j=q.p;
-          if(!fast&&S.R()<.35)ctx.say(p.id,ASKL[p.type]||'하나 물을게요.');
-          ctx.say(null,`${ga(i)} ${nm(j)}에게 묻습니다: ${cn(q.cards)} 중 가진 카드는?`);await W(600);
+          if(!fast&&j!==me&&Math.random()<.35)await line(p.id,ASKL[p.type]||'하나 물을게요.');
+          await line(null,`${ga(i)} ${call(j)}에게 묻습니다: ${cn(q.cards)} 중 가진 카드는?`);
           let ok;
           if(j===me){ok=ctx.auto?true:await accept(i);endInput()}else ok=c3Accept(S,j);
-          if(!ok)ctx.say(S.P[j].id,j===me?'이번엔 거절할게요.':NOL[S.P[j].type]||'싫어요.');
+          if(!ok)await line(S.P[j].id,j===me?'이번엔 거절할게요.':NOL[S.P[j].type]||'싫어요.');
           else{const k1=c3Q(S,i,j,q.cards);
-            if(j===me){ctx.say('me',ans(k1));await W(500);
-              let b;if(ctx.auto)b=c3Ask(S,me,[i]);else{ctx.say(null,`이제 ${nm(i)}에게 되물으십시오.`);b=await ask('back',i);endInput()}
-              ctx.say('me',`${cn(b.cards)} 중에는요?`);await W(500);ctx.say(p.id,ans(c3Q(S,me,i,b.cards)));drawLog();draw()}
-            else{const b=c3Ask(S,j,[i]);c3Q(S,j,i,b.cards);ctx.say(null,`${ga(j)} 되묻습니다: ${cn(b.cards)}. 답은 두 사람만 압니다.`)}}
+            if(j===me){let b;if(ctx.auto)b=c3Ask(S,me,[i]);else{b=await ask('back',i);endInput()} // 되물을 카드 안내는 아래 칸에
+              await line('me',`${ans(k1)} 저도 묻죠. ${cn(b.cards)} 중에는요?`);ctx.say(p.id,ans(c3Q(S,me,i,b.cards)));drawLog();draw()}
+            else{const b=c3Ask(S,j,[i]);c3Q(S,j,i,b.cards);await line(null,`${ga(j)} 되묻습니다: ${cn(b.cards)}. 답은 두 사람만 압니다.`)}}
         }
       }
       await W(400);c3Next(S);
     }
     ui.reveal=true;draw();drawLog(`사라진 카드: ${S.hid.map(c=>cardEl(c)).join('')}`);
-    ctx.say(null,`게임 끝. 사라진 카드는 ${cn(S.hid)}였습니다.`);
-    if(ctx.auto)await ctx.wait(100);
+    fast=false;ctx.turn(null,'정답 공개');await line(null,`게임이 끝났습니다. 사라진 카드는 ${cn(S.hid)}입니다.`);
+    if(ctx.auto)await ctx.wait(1200);
     else await ctx.input(res=>{ctx.bar.innerHTML='<button class="btn">결과 보기</button>';ctx.bar.firstChild.onclick=()=>res()});
     ctx.bar.innerHTML='';
     const order=c3Rank(S),score=Object.fromEntries(S.P.map(p=>[p.id,p.pts]));

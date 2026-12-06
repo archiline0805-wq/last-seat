@@ -22,6 +22,7 @@ const mqTop=(arr,f)=>arr.reduce((a,b)=>f(b)>f(a)?b:a,arr[0]);
 // 도둑 봇이 이번에 훔칠지(안 훔치면 손님처럼 맞방문을 노려 섞인다)
 const MQ_STEAL={greedy:.9,bluff:.75,fox:.7,calc:.6,loyal:.5,safe:.45,coward:.4};
 const mqBotSteal=(S,p)=>S.R()<(MQ_STEAL[p.type]||.6)*(MQ_VOTE.includes(S.round+1)&&p.type==='calc'?.6:1)*(S.n<=6?.7:1); // 적은 인원에선 더 조심
+const MQ_PA={loyal:5,safe:4,calc:4,greedy:3,coward:3,bluff:2,fox:2};
 // 봇이 찾아갈 사람(steal: 도둑이 이번에 훔치는지)
 function mqBotVisit(S,p,steal){
   const R=S.R,T=mqOthers(S,p),t=p.type;
@@ -38,7 +39,8 @@ function mqBotVisit(S,p,steal){
   const pa=S.partner[p.id],came=S.last[p.id]||[];
   if(t==='bluff'&&R()<.5)return T[Math.floor(R()*T.length)].id;
   if(t==='fox'&&pa&&R()<.35){const o=T.filter(q=>q.id!==pa);if(o.length)return o[Math.floor(R()*o.length)].id} // 짝을 버리고 딴 데로
-  const MQ_PA={loyal:5,safe:4,calc:4,greedy:3,coward:3,bluff:2,fox:2},sc=q=>(q.id===pa?MQ_PA[t]||3:0)+(q.id===S.prev[p.id]?(t==='bluff'||t==='fox'?.5:1.5):0)+(came.includes(q.id)?(t==='greedy'||t==='coward'?2.5:2):0)
+  // 찾아온 사람에게 답방하는 무게는 짝 무게보다 한참 낮게(예전 2~2.5면 한 사람만 줄곧 찾아가도 금방 짝이 돼 그게 필승법이었다 → 2026-12-06)
+  const sc=q=>(q.id===pa?MQ_PA[t]||3:0)+(q.id===S.prev[p.id]?(t==='bluff'||t==='fox'?.5:1.5):0)+(came.includes(q.id)?(t==='greedy'||t==='coward'?1.8:1.4):0)
     +S.book[p.id][q.id]*(t==='calc'?.6:.3)+(mqSafe(S,p,q)?(t==='safe'?1.5:.5):0)-S.sus[p.id][q.id]*(t==='calc'?2:1)+R()*(t==='calc'?.6:1.2);
   return mqTop(shuffle(T,R),sc).id;
 }
@@ -109,7 +111,7 @@ const EXPORT={mqOver,mqBotSteal,MQ_ROUNDS,MQ_START,MQ_FALSE,MQ_DET,MQ_VOTE,mqNew
 // CORE END
 
 const MQ_ROLE={thief:'도둑',det:'탐정',guest:'손님'};
-const MQ_TIP={thief:'찾아간 사람의 칩 1개를 훔칩니다. 훔치지 않고 손님인 척해도 됩니다.',det:'찾아간 사람의 정체를 봅니다. 도둑을 찾아내십시오.',guest:'서로 찾아가면 둘 다 +1칩. 도둑을 찾아 고발하십시오.'};
+const MQ_TIP={thief:'찾아간 사람의 칩 1개를 훔칩니다. 훔치지 않고 손님인 척해도 됩니다.',det:'찾아간 사람의 정체를 봅니다. 도둑을 찾아내십시오.',guest:'서로 찾아가면 둘 다 칩 1개. 도둑을 찾아 고발하십시오.'};
 const MQ_SAY={greedy:n=>`${n}, 딱 봐도 수상해.`,safe:n=>`${n} 쪽이 좀 걸려요.`,calc:n=>`확률상 ${n}입니다.`,bluff:n=>`범인은 ${n}! 감이 와.`,loyal:n=>`${n}, 솔직히 말해 봐요.`,fox:n=>`글쎄, ${n} 아닐까?`,coward:n=>`저, ${jo(n,'이','가')} 무서워요…`};
 const MQ_IDK={greedy:'아직 모르겠군.',safe:'섣불리 말 안 할래요.',calc:'정보가 부족합니다.',bluff:'난 다 알지만 비밀이야.',loyal:'아무도 의심하고 싶지 않아요.',fox:'다들 수상한데?',coward:'저, 저는 모르겠어요…'};
 const MQ_MASK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-2 6-2 9 0 3-2 6-2 9 0-.5 5-3 8-6 8-1.6 0-2.4-1.5-3-3-.6 1.5-1.4 3-3 3-3 0-5.5-3-6-8z" fill="none" stroke="#e0c180" stroke-width="1.4" stroke-linejoin="round"/><circle cx="8" cy="10.5" r="1.4" fill="#e0c180"/><circle cx="16" cy="10.5" r="1.4" fill="#e0c180"/></svg>';
@@ -119,26 +121,26 @@ LS.register({
   sim(R,players){const S=mqSim(R,players),score={};for(const p of S.P)score[p.id]=mqScore(p);return{order:mqRank(S),score}},
   desc:'숨은 도둑과 탐정. 방문과 고발로 정체를 밝혀요.',
   rules:`<ol><li>몰래 <b>도둑 1</b>, <b>탐정 1</b>, 나머지는 <b>손님</b>이에요. 모두 칩 ${MQ_START}개로 시작해요.</li>
-<li>매 라운드 모두 한 사람을 <b>몰래 찾아가요</b>. 서로 찾아가면(맞방문) 둘 다 +1칩.</li>
-<li>도둑이 찾아간 사람은 <b>1칩을 도둑맞아요</b>. 도둑은 안 훔치고 손님인 척해도 돼요. 털린 사람은 그 라운드에 누가 찾아왔는지 알아요.</li>
+<li>매 라운드 모두 한 사람을 <b>몰래 찾아가요</b>. 서로 찾아가면 둘 다 칩 1개를 받아요.</li>
+<li>도둑이 찾아간 사람은 <b>칩 1개를 도둑맞아요</b>. 도둑은 안 훔치고 손님인 척해도 돼요. 털린 사람은 그 라운드에 누가 찾아왔는지 알아요.</li>
 <li>탐정은 찾아간 사람이 도둑인지 봐요.</li>
-<li>3라운드마다 <b>고발 투표</b>. 절반 넘게 같은 사람을 찍으면 고발돼요. 도둑이면 도둑의 칩을 모두 나누고(탐정 +${MQ_DET}) 게임이 끝나요. 아니면 억울한 사람이 +${MQ_FALSE}칩.</li>
+<li>3라운드마다 <b>고발 투표</b>. 절반 넘게 같은 사람을 찍으면 고발돼요. 도둑이면 도둑의 칩을 모두 나누고(탐정은 ${MQ_DET}개 더) 게임이 끝나요. 아니면 억울한 사람이 칩 ${MQ_FALSE}개를 받아요.</li>
 <li>${MQ_ROUNDS}라운드 뒤 칩이 가장 많은 사람이 1위. 끝까지 안 잡힌 도둑은 훔친 칩을 <b>2배</b>로 세요.</li></ol>`,
   intro:{kick:'GAME 11',slides:[
     {art:`<div class="tcard"><div class="kick">GAME 11</div><div class="tt serif">가면 무도회</div><div class="ts">MAIN GAME · 참가자 8인</div><div class="ln2"></div></div>`,line:'열한 번째 게임을 소개하겠습니다.'},
     {art:`<div class="masque-demo">${[['도둑',1,'thief'],['탐정',1,'det'],['손님','나머지','guest']].map(([t,n,c],i)=>`<div class="masque-dm masque-${c}" style="animation-delay:${i*120}ms">${MQ_MASK}<b>${t}</b><i>${n}${typeof n==='number'?'명':''}</i></div>`).join('')}</div>`,
      line:'가면 속 정체는 도둑 한 명, 탐정 한 명, 나머지는 손님입니다.',memo:'자기 정체는 자기만 압니다. 모두 칩 다섯 개로 시작합니다.'},
     {art:`<div class="masque-flow">${mono(BOTS.find(b=>b.id==='salt'))}<div><b>⇄</b><span>맞방문 +1씩</span></div>${mono(BOTS.find(b=>b.id==='loyal'))}</div>`,
-     line:'매 라운드 한 사람을 몰래 찾아갑니다. 서로 찾아가면 맞방문, 둘 다 한 칩을 받습니다.'},
+     line:'매 라운드 한 사람을 몰래 찾아갑니다. 서로 찾아가면 둘 다 칩 한 개를 받습니다.'},
     {art:`<div class="masque-flow">${mono(BOTS.find(b=>b.id==='fox'))}<div><b>→</b><span>1칩 훔침</span></div>${mono(BOTS.find(b=>b.id==='rabbit'))}</div>`,
-     line:'도둑이 찾아간 사람은 한 칩을 도둑맞습니다. 도둑은 훔치지 않고 손님인 척할 수도 있습니다.',memo:'털린 사람은 그 라운드에 누가 찾아왔는지 압니다.'},
+     line:'도둑이 찾아간 사람은 칩 한 개를 도둑맞습니다. 도둑은 훔치지 않고 손님인 척할 수도 있습니다.',memo:'털린 사람은 그 라운드에 누가 찾아왔는지 압니다.'},
     {art:`<div class="masque-demo"><div class="masque-dm masque-det">${MQ_MASK}<b>탐정</b><i>찾아간 사람의 정체를 봄</i></div></div>`,
-     line:'탐정은 찾아간 사람이 도둑인지 아닌지 봅니다.',memo:'말은 없습니다. 행동과 칩의 흐름만으로 추리하십시오.'},
+     line:'탐정은 찾아간 사람이 도둑인지 아닌지 봅니다.',memo:'라운드 중엔 말이 없습니다. 누가 누구를 찾아갔는지와 칩의 흐름으로 추리하십시오.'},
     {art:`<div class="tlw"><div class="tl"><span>3라운드</span>›<span>고발 투표</span></div><div class="tlb">절반 넘게 찍으면 고발</div><div class="tl"><span>도둑</span>→<span>칩을 모두 나눔 · 끝</span></div><div class="tl"><span>억울한 손님</span>→<span>+${MQ_FALSE}칩</span></div></div>`,
      line:'세 라운드마다 고발 투표를 합니다. 도둑이 잡히면 도둑의 칩을 모두 나누고 게임이 끝납니다.',memo:'끝까지 안 잡힌 도둑은 훔친 칩을 두 배로 셉니다.'},
     {art:`<div class="tlw"><div class="castrow">${CAST.map(p=>mono(p)).join('')}</div><div class="kick">PLAYERS 8</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
   ]},
-  css:`
+  css:`/* 12-06 UI 최적화: 11px 미만 글씨를 11px로 */
 .masque-role{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:6px 10px;margin:2px 0 8px;font-size:12px;line-height:1.35;color:var(--mu)}
 .masque-role svg{width:26px;height:26px;flex:none}
 .masque-role b{display:block;font-size:14px;color:var(--gold2)}
@@ -152,9 +154,9 @@ button.masque-p[aria-pressed="true"]{border-color:var(--gold2);box-shadow:0 0 0 
 .masque-p .masque-nm{font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .masque-p .masque-c{font-size:11px;color:var(--mu)}.masque-p .masque-c b{color:var(--tx)}
 .masque-p .masque-tg{display:flex;gap:2px;justify-content:center;flex-wrap:wrap;min-height:15px;margin-top:2px}
-.masque-tg i{font-style:normal;font-size:9.5px;font-weight:800;border-radius:4px;padding:0 3px;line-height:14px;background:#2a2a30;color:var(--mu)}
+.masque-tg i{font-style:normal;font-size:11px;font-weight:800;border-radius:4px;padding:0 3px;line-height:14px;background:#2a2a30;color:var(--mu)}
 .masque-tg i.masque-bad{background:var(--red);color:#fff}.masque-tg i.masque-ok{background:var(--grn);color:#1a140a}.masque-tg i.masque-gd{background:var(--gold2);color:#1a140a}
-.masque-p .masque-bd{position:absolute;top:-7px;right:3px;font-size:10.5px;font-weight:900;border-radius:6px;padding:0 4px;line-height:16px;background:var(--grn);color:#1a140a}
+.masque-p .masque-bd{position:absolute;top:-7px;right:3px;font-size:11px;font-weight:900;border-radius:6px;padding:0 4px;line-height:16px;background:var(--grn);color:#1a140a}
 .masque-p .masque-bd.masque-bad{background:var(--red);color:#fff}
 .masque-p .masque-bd.masque-v{background:var(--gold2)}
 .masque-p.masque-me{border-color:rgba(236,210,154,.45)}
@@ -169,7 +171,8 @@ button.masque-p[aria-pressed="true"]{border-color:var(--gold2);box-shadow:0 0 0 
 .masque-flow div{text-align:center}.masque-flow b{display:block;font-size:26px;color:var(--gold2)}.masque-flow span{font-size:12px;color:var(--mu)}
 @media (max-height:740px){.masque-p{min-height:0;padding:5px 2px 3px}.masque-role{padding:4px 10px;margin-bottom:6px}}`,
   async play(ctx){
-    const S=mqNew(ctx.R,ctx.players),me=S.P.find(p=>p.me),info=id=>ctx.players.find(p=>p.id===id),nm=id=>info(id).name,dn=id=>id==='me'?'당신':info(id).name; // dn: 딜러가 부르는 이름
+    const S=mqNew(ctx.R,ctx.players),me=S.P.find(p=>p.me),info=id=>ctx.players.find(p=>p.id===id),nm=id=>info(id).name,dn=id=>{const n=nm(id);return n==='나'?'당신':n}; // dn: 딜러가 부르는 이름(닉네임이 있으면 닉네임)
+    const line=async(id,t)=>{ctx.say(id,t);await ctx.wait(900+t.length*40)}; // 줄 간격 0.9초 + 글자당 0.04초
     ctx.body.innerHTML=`<div class="masque-role masque-${me.role}">${MQ_MASK}<div><b></b><span></span></div></div><div class="masque-ps"></div>`;
     ctx.body.appendChild(ctx.talk);
     const roleBox=ctx.body.querySelector('.masque-role'),ps=ctx.body.querySelector('.masque-ps');
@@ -197,13 +200,16 @@ button.masque-p[aria-pressed="true"]{border-color:var(--gold2);box-shadow:0 0 0 
     await ctx.wait(1900);
     while(!mqOver(S)){
       const k=S.round+1,th=mqAct(S).find(p=>p.role==='thief');
-      ctx.pill(`${k}/${MQ_ROUNDS} 라운드`);role();draw();
-      ctx.say(null,`${k}라운드. 찾아갈 사람을 몰래 고르십시오.`);
+      ctx.pill(`${k}/${MQ_ROUNDS} 라운드`);role();draw();ctx.picked(null);
+      ctx.say(null,k===1?`1라운드. 찾아갈 사람을 몰래 고르십시오. 서로 찾아가면 둘 다 칩 1개를 받습니다.`:`${k}라운드. 찾아갈 사람을 몰래 고르십시오.`);
       let mine,st=th&&!th.me?mqBotSteal(S,th):false;
       if(ctx.auto){await ctx.wait(100);if(th&&th.me)st=mqBotSteal(S,th);mine=mqBotVisit(S,me,st)}
-      else{const[id,v]=await choose(me.role==='thief'?'훔칠지, 손님인 척 그냥 찾아갈지 고르세요.':'누구를 찾아갈지 고르세요. 아무도 미리 못 봐요.',
+      else{const[id,v]=await choose(me.role==='thief'?'한 명을 고르세요. 찾아가서 훔칠지, 손님인 척 그냥 찾아갈지도 골라요.':'한 명을 고르세요. 그 사람을 찾아가요. 누가 누구를 골랐는지는 아무도 미리 못 봐요.',
         me.role==='thief'?[['그냥 방문',false,1],['훔치기',true]]:[['찾아가기',0]]);mine=id;if(me.role==='thief')st=v}
       ps.onclick=null;ctx.hint('');ctx.bar.innerHTML='';
+      // 몰래 고르기: 나부터 ✓, 남은 사람은 한 명씩 → 모두 고르면 공개
+      ctx.picked('me');for(const p of mqAct(S))if(!p.me){await ctx.think(p.id,600+ctx.R()*400);ctx.picked(p.id)}
+      ctx.turn(null,'방문 공개');
       const v={};for(const p of mqAct(S))v[p.id]=p.me?mine:mqBotVisit(S,p,st);
       const came=[]; // 이번 라운드 나를 찾아온 사람(결과 전에 v로 계산)
       for(const p of mqAct(S))if(v[p.id]==='me')came.push(p.id);
@@ -211,40 +217,43 @@ button.masque-p[aria-pressed="true"]{border-color:var(--gold2);box-shadow:0 0 0 
       for(const[a,b]of r.pairs){marks[a]=marks[b]=['+1']}
       if(r.rob){marks[r.rob]=['−1','masque-bad'];if(r.rob==='me')for(const id of came)if(!r.pairs.some(x=>x.includes(id)))hot[id]=(hot[id]||0)+1}
       draw(marks);role();
-      await ctx.wait(300);
-      ctx.say(null,r.pairs.length?`맞방문: ${r.pairs.map(([a,b])=>dn(a)+'·'+dn(b)).join(', ')} (+1씩)`:'이번엔 맞방문이 없었습니다.');
-      await ctx.wait(400);
-      ctx.say(null,r.rob?`${jo(dn(r.rob),'이','가')} 1칩을 도둑맞았습니다.`:'아무도 도둑맞지 않았습니다.');
-      if(me.role==='det'&&r.det){await ctx.wait(300);ctx.say('me',`(탐정 수첩) ${nm(r.det.id)}: ${r.det.thief?'도둑입니다!':'손님입니다.'}`)}
-      else if(r.rob==='me'){await ctx.wait(300);ctx.say('me',came.length?`(내 메모) 나를 찾아온 사람: ${came.map(nm).join(', ')}`:'(내 메모) 아무도 안 왔는데…?')}
+      // 결과는 한 줄로(이 라운드 대사 3줄까지: 안내·결과·내 메모)
+      if(r.rob==='me')ctx.flash('도둑맞음','bad','칩 1개를 잃었습니다');
+      await line(null,(r.pairs.length?`서로 찾아간 짝: ${r.pairs.map(([a,b])=>dn(a)+'·'+dn(b)).join(', ')}(칩 1개씩). `:'서로 찾아간 짝은 없습니다. ')+(r.rob?`${jo(dn(r.rob),'이','가')} 칩 1개를 도둑맞았습니다.`:'아무도 도둑맞지 않았습니다.'));
+      if(me.role==='det'&&r.det)await line('me',`(탐정 수첩) ${nm(r.det.id)}: ${r.det.thief?'도둑입니다!':'손님입니다.'}`);
+      else if(r.rob==='me')await line('me',came.length?`(내 메모) 나를 찾아온 사람: ${came.map(nm).join(', ')}`:'(내 메모) 아무도 안 왔는데…?');
       if(mqVoteNow(S)&&!mqOver(S)){
         await next('고발 투표로');
         ctx.pill(`${S.round}/${MQ_ROUNDS} 고발`);
         ctx.say(null,'고발 투표입니다. 절반 넘게 같은 사람을 찍어야 고발됩니다.');
         const c=mqClaims(S),said={};for(const id in c)if(c[id])said[c[id]]=(said[c[id]]||0)+1;
         const talkers=shuffle(Object.keys(c),S.R).slice(0,2);
-        for(const id of talkers){await ctx.wait(450);const p=S.P.find(x=>x.id===id);ctx.say(id,c[id]?MQ_SAY[p.type](nm(c[id])):MQ_IDK[p.type])}
+        await ctx.wait(900);
+        for(const id of talkers){const p=S.P.find(x=>x.id===id);await line(id,c[id]?MQ_SAY[p.type](nm(c[id])):MQ_IDK[p.type])}
         const sm={};for(const id in said)sm[id]=['지목 '+said[id],'masque-v'];draw(sm);
         let myV;
         if(ctx.auto){await ctx.wait(100);myV=mqVote(S,me,c)}
         else{ps.onclick=null;const[id]=await ctx.input(res=>{let sel='';
           const set=()=>{draw(sm,sel);ctx.bar.firstChild.disabled=!sel};
           ps.onclick=e=>{const t=e.target.closest('button[data-id]');if(!t)return;sel=t.dataset.id;set()};
-          ctx.hint('도둑 같은 사람을 고르세요. 숫자는 봇들이 지목한 수예요.');ctx.bar.innerHTML='<button class="btn">고발하기</button>';
+          ctx.hint('도둑을 찍으세요. 지목 숫자는 다른 사람들이 의심한 수예요.');ctx.bar.innerHTML='<button class="btn">고발하기</button>';
           ctx.bar.firstChild.onclick=()=>{if(sel)res([sel])};set()});myV=id}
         ps.onclick=null;ctx.hint('');ctx.bar.innerHTML='';
+        ctx.picked(null);ctx.picked('me');for(const p of mqAct(S))if(!p.me){await ctx.think(p.id,600+ctx.R()*400);ctx.picked(p.id)}
         const vt={};for(const p of mqAct(S))vt[p.id]=p.me?myV:mqVote(S,p,c);
         const a=mqAccuse(S,vt),vm={};for(const id in a.cnt)vm[id]=[a.cnt[id]+'표','masque-v'];
-        draw(vm);role();await ctx.wait(300);
-        if(!a.who)ctx.say(null,'표가 갈렸습니다. 아무도 고발되지 않았습니다.');
-        else if(a.thief){ctx.say(null,`${jo(dn(a.who),'은','는')} 도둑이었습니다! 도둑의 칩을 ${a.share}개씩 나눕니다.`);await ctx.wait(400);ctx.say(a.who,'…가면이 벗겨졌네.')}
-        else{ctx.say(null,`${jo(dn(a.who),'은','는')} 손님이었습니다. 억울한 ${dn(a.who)}에게 ${MQ_FALSE}칩을 드립니다.`)}
+        draw(vm);role();ctx.turn(null,'투표 공개');ctx.picked(null);
+        if(a.who)ctx.flash(a.thief?'도둑 검거':'헛짚음',a.thief===(me.role!=='thief')?'good':'bad',`${dn(a.who)} · ${a.thief?'도둑':'손님'}`);
+        if(a.who&&a.thief)ctx.out(a.who);
+        if(!a.who)await line(null,'표가 갈렸습니다. 아무도 고발되지 않았습니다.');
+        else if(a.thief){await line(null,`${jo(dn(a.who),'은','는')} 도둑이었습니다! 도둑의 칩을 ${a.share}개씩 나눕니다.`);if(a.who!=='me')await line(a.who,'…가면이 벗겨졌네.')}
+        else await line(null,`${jo(dn(a.who),'은','는')} 손님이었습니다. 억울한 ${dn(a.who)}에게 칩 ${MQ_FALSE}개를 드립니다.`);
       }
       if(!mqOver(S))await next('다음 라운드');
     }
     const thief=S.P.find(p=>p.role==='thief');
     draw({},null,true);
-    ctx.say(null,thief.out?'도둑이 잡혀 무도회가 끝났습니다.':`끝까지 숨은 도둑은 ${jo(dn(thief.id),'이었','였')}습니다. 훔친 칩 ${thief.pouch}개를 2배로 셉니다.`);
+    await line(null,thief.out?'도둑이 잡혀 무도회가 끝났습니다.':`끝까지 숨은 도둑은 ${jo(dn(thief.id),'이었','였')}습니다. 훔친 칩 ${thief.pouch}개를 2배로 셉니다.`);
     await next('결과 보기');
     const score={};for(const p of S.P)score[p.id]=mqScore(p);
     ctx.done({order:mqRank(S),score,unit:'칩',mine:[['칩',mqScore(me)],['내 가면',MQ_ROLE[me.role]],['맞방문',me.pairs+'번'],['도둑맞음',me.robbed+'번']]});

@@ -1,0 +1,97 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 관리자: bless2002 계정의 회원 번호 하나만(admin.js 화면). 바꾸려면 이 줄과 account.js ADMIN을 같이 고친다
+    function isAdmin() {
+      return request.auth != null && request.auth.uid == 'bg8cEZWGK4QqH8Ig6ckZ5x6ua9o1';
+    }
+    // 관리자가 이용 정지한 계정(bans/{uid})은 온라인 방을 만들거나 들어갈 수 없다
+    function banned() {
+      return exists(/databases/$(database)/documents/bans/$(request.auth.uid));
+    }
+
+    // 내 기록 저장: 본인만 쓰기(읽기·지우기는 본인과 관리자). 글자 묶음 d(2만 자 이하), 저장 시각 t, 로그인 아이디 id(있으면 진짜 로그인 메일과 같아야 함)
+    match /saves/{uid} {
+      allow read, delete: if (request.auth != null && request.auth.uid == uid) || isAdmin();
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['d', 't', 'id'])
+        && request.resource.data.d is string
+        && request.resource.data.d.size() <= 20000
+        && request.resource.data.t == request.time
+        && (!('id' in request.resource.data) || (request.resource.data.id is string
+          && request.resource.data.id.matches('^[a-z0-9]{4,12}$')
+          && request.resource.data.id + '@last-seat-dd243.firebaseapp.com' == request.auth.token.email));
+    }
+    // 이용 정지: 관리자만 쓰고, 본인은 자기 정지 여부만 읽는다. t 정지 시각, why 사유(60자까지)
+    match /bans/{uid} {
+      allow read: if (request.auth != null && request.auth.uid == uid) || isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['t', 'why']) && request.resource.data.keys().hasAll(['t', 'why'])
+        && request.resource.data.t == request.time
+        && request.resource.data.why is string && request.resource.data.why.size() <= 60;
+      allow delete: if isAdmin();
+    }
+
+    // 친구와 온라인(online.js): 방 문서는 방장만 쓰고, 참가자는 p/{내 uid}·k/{내 uid}에만 쓴다. 읽기는 로그인(손님 포함)한 사람(k만 본인·방장)
+    // 방 문서: st 상태, host 방장 uid, ts 만든 시각, hb 하트비트(늘 서버 시각), n 사람 수, pub 빈 방 입장에 보임, g 공개 게임 상태(2만 자 이하)
+    function okRoom(d) {
+      return d.keys().hasOnly(['st', 'host', 'ts', 'hb', 'n', 'pub', 'g'])
+        && d.keys().hasAll(['st', 'host', 'ts', 'hb', 'n', 'pub', 'g'])
+        && d.st in ['wait', 'play', 'end']
+        && d.ts is timestamp && d.hb == request.time
+        && d.n is int && d.n >= 0 && d.n <= 8
+        && d.pub is bool
+        && d.g is string && d.g.size() <= 20000;
+    }
+    // 참가자 문서 p: nm 닉네임(account.js NICK_RE와 같음), r 라운드 번호, a 선언한 의자(-1=안 함), d 이 라운드에 골랐음(✓), t 쓴 시각
+    function okP(d) {
+      return d.keys().hasOnly(['nm', 'r', 'a', 'd', 't'])
+        && d.keys().hasAll(['nm', 'r', 'a', 'd', 't'])
+        && d.nm is string && d.nm.matches('^[가-힣A-Za-z0-9]{1,6}$')
+        && d.r is int && d.r >= 0 && d.r <= 100000
+        && d.a is int && d.a >= -1 && d.a <= 7
+        && d.d is bool
+        && d.t == request.time;
+    }
+    // 고른 의자 k: r 라운드 번호, k 의자(0~7), t 쓴 시각
+    function okK(d) {
+      return d.keys().hasOnly(['r', 'k', 't']) && d.keys().hasAll(['r', 'k', 't'])
+        && d.r is int && d.r >= 0 && d.r <= 100000
+        && d.k is int && d.k >= 0 && d.k <= 7
+        && d.t == request.time;
+    }
+    match /rooms/{code} {
+      allow read: if request.auth != null;
+      // 방 코드는 헷갈리는 글자 뺀 4자. 이미 있는 코드는 create가 아니라 update라 남의 방은 덮어쓸 수 없다
+      allow create: if request.auth != null && code.matches('^[ACDEFGHJKMNPQRTUVWXY3479]{4}$')
+        && !banned()
+        && request.resource.data.host == request.auth.uid
+        && request.resource.data.ts == request.time
+        && okRoom(request.resource.data);
+      allow update: if request.auth != null && resource.data.host == request.auth.uid
+        && request.resource.data.host == request.auth.uid
+        && request.resource.data.ts == resource.data.ts
+        && okRoom(request.resource.data);
+      allow delete: if (request.auth != null && resource.data.host == request.auth.uid) || isAdmin();
+
+      // 만들기는 방이 있을 때만. 나가기는 본인이, 방을 닫을 때는 방장이 지운다
+      match /p/{uid} {
+        allow read: if request.auth != null;
+        allow create: if request.auth != null && request.auth.uid == uid && okP(request.resource.data)
+          && exists(/databases/$(database)/documents/rooms/$(code)) && !banned();
+        allow update: if request.auth != null && request.auth.uid == uid && okP(request.resource.data);
+        allow delete: if isAdmin() || (request.auth != null && (request.auth.uid == uid
+          || get(/databases/$(database)/documents/rooms/$(code)).data.host == request.auth.uid));
+      }
+      // 몰래 고른 의자: 본인과 방장(심판)만 읽는다
+      // shortcut: 방장 기기가 심판이라 방장은 공개 전에 남의 선택을 볼 수 있음, 막으려면 서버 심판(Cloud Functions, 유료 요금제)
+      match /k/{uid} {
+        allow read, delete: if isAdmin() || (request.auth != null && (request.auth.uid == uid
+          || get(/databases/$(database)/documents/rooms/$(code)).data.host == request.auth.uid));
+        allow create: if request.auth != null && request.auth.uid == uid && okK(request.resource.data)
+          && exists(/databases/$(database)/documents/rooms/$(code));
+        allow update: if request.auth != null && request.auth.uid == uid && okK(request.resource.data);
+      }
+    }
+  }
+}

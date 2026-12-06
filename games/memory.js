@@ -51,7 +51,7 @@ const EXPORT={MM_BOT,mmSize,mmNew,mmCur,mmLeft,mmSee,mmPair,mmPick1,mmPick2,mmBo
 const SYM=[['★','#e3b84a'],['●','#e0566f'],['▲','#64c98f'],['■','#7fbcd0'],['◆','#a291f2'],['♥','#ee8c5a'],['✚','#d23a48'],['♠','#cfc8b8'],['☾','#ecd29a'],['♣','#5bbf8a']];
 const FACE=k=>`<b style="color:${SYM[k][1]}">${SYM[k][0]}</b>`;
 const HIT={greedy:'하나 더 가져간다!',safe:'확실한 것만요.',calc:'기억대로입니다.',bluff:'다 외우고 있었지.',loyal:'찾았어요!',fox:'방금 네가 보여 줬잖아.',coward:'어, 맞았다…!'};
-const MISS={greedy:'쳇, 다음엔 다 가져간다.',safe:'괜찮아요, 봐 둔 게 있어요.',calc:'위치는 기억해 두겠습니다.',bluff:'일부러 틀린 거야.',loyal:'어디였더라…',fox:'후후, 너도 봤겠지?',coward:'어, 어디였더라…'};
+const MISS={greedy:'쳇, 다음엔 다 가져간다.',safe:'괜찮아요, 봐 둔 게 있어요.',calc:'위치는 기억해 두겠습니다.',bluff:'일부러 틀린 거야.',loyal:'다음엔 꼭 찾을게요.',fox:'후후, 너도 봤겠지?',coward:'어, 어디였더라…'};
 
 LS.register({
   id:'memory',title:'짝 맞추기',cat:'cliff',players:2,range:[2,4],sim:mmSim,
@@ -111,7 +111,7 @@ LS.register({
       b.setAttribute('aria-label',u?`카드 ${i+1}: ${SYM[S.cards[i]][0]}`+(gone?' (가져감)':''):`카드 ${i+1}`)};
     const drawPs=()=>{ps.innerHTML=S.P.map((p,i)=>{const q=info(p.id);return`<div class="memory-p${i===S.turn&&mmLeft(S)?' memory-turn':''}">${mono(q,1)}<b>${esc(q.name)}</b><span>짝 <em>${p.pairs}</em></span></div>`}).join('')};
     const flip=i=>{up.add(i);drawCard(i);mmSee(S,i)};
-    const think=(lo,hi)=>ctx.wait(lo+Math.floor(ctx.R()*(hi-lo))); // 봇이 카드를 고르는 시간
+    const think=(id,lo,hi)=>ctx.think(id,lo+Math.floor(ctx.R()*(hi-lo))); // 봇이 카드를 고르는 시간(차례 띠에 '생각 중…')
     const pickMe=(first)=>ctx.input(res=>{
       ctx.hint(first==null?'카드 두 장을 뒤집으십시오.':'한 장 더 뒤집으십시오.');
       g.onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const i=+b.dataset.i;if(!(i>=0&&i<S.cards.length)||S.gone[i]||up.has(i))return;g.onclick=null;res(i)};
@@ -128,11 +128,12 @@ LS.register({
       last=p.id;
       let a,b;
       if(mine){a=await pickMe(null);flip(a);b=await pickMe(a);flip(b);ctx.hint('')}
-      else{await(p.me?ctx.wait(150):think(800,1600));a=mmPick1(S,p);flip(a);await(p.me?ctx.wait(150):think(600,1100));b=mmPick2(S,p,a);flip(b)}
+      else{await(p.me?ctx.wait(150):think(p.id,800,1600));a=mmPick1(S,p);flip(a);await(p.me?ctx.wait(150):think(p.id,600,1100));b=mmPick2(S,p,a);flip(b)}
       const r=mmPair(S,a,b);
       if(r.ok){
         btn(a).classList.add('memory-hit');btn(b).classList.add('memory-hit');
-        if(p.me)ctx.say(null,`짝입니다! 한 번 더 하십시오.`);else if(ctx.R()<.45)ctx.say(p.id,HIT[p.type]||'찾았다.');else ctx.say(null,`${jo(q.name,'이','가')} 짝을 찾았습니다.`);
+        if(p.me&&mmLeft(S))ctx.flash('짝!','good','한 번 더');
+        if(p.me)ctx.say(null,mmLeft(S)?'짝입니다! 한 번 더 하십시오.':'짝입니다!');else if(ctx.R()<.45)ctx.say(p.id,HIT[p.type]||'찾았다.');else ctx.say(null,`${jo(q.name,'이','가')} 짝을 찾았습니다.`);
         await ctx.wait(1000);up.delete(a);up.delete(b);drawCard(a);drawCard(b);
       }else{
         btn(a).classList.add('memory-bad');btn(b).classList.add('memory-bad');
@@ -143,7 +144,11 @@ LS.register({
     }
     ctx.pill(`짝 ${total}/${total}`);
     const order=mmRank(S),score={};for(const p of S.P)score[p.id]=p.pairs;
-    ctx.say(null,'카드가 모두 사라졌습니다.');
+    const pos=order.indexOf(me.id)+1;
+    ctx.say(null,`카드가 모두 사라졌습니다. ${jo(info(order[0]).name,'이','가')} 1위입니다.`);
+    ctx.turn(null,`${info(order[0]).name} 1위`);
+    ctx.flash(S.P.length>2?`최종 ${pos}위`:pos===1?'최종 승리':'최종 패배',pos===1?'good':'bad',`찾은 짝 ${me.pairs}개`);
+    await ctx.wait(1600);
     if(!ctx.auto)await ctx.input(res=>{ctx.bar.innerHTML='<button class="btn">결과 보기</button>';ctx.bar.firstChild.onclick=()=>res()});
     ctx.bar.innerHTML='';
     ctx.done({order,score,unit:'짝',mine:[['찾은 짝',me.pairs],['헛뒤집기',me.miss],['전체 짝',total]]});
