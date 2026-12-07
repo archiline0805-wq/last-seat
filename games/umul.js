@@ -21,7 +21,7 @@ const umOver=(S,ms=umMoves(S))=>ms.length?null:3-S.turn;
 const umRepOnly=S=>!umMoves(S).length&&UM_ADJ[S.b.indexOf(0)].some(f=>S.b[f]===S.turn);
 // 봇 실력: s 12수 앞 / m 4수 앞 + 가끔 실수 / w 2수 앞 + 잦은 실수. 같은 값의 수는 무작위
 // '생각하는 사람'(4수 앞, 실수 없음)이 봇 평균 상대 약 56% 이기게 맞춤
-const UM_LV={s:{d:12,err:0},m:{d:4,err:.1},w:{d:2,err:.3}};
+const UM_LV={s:{d:12,err:0},m:{d:4,err:.1},w:{d:3,err:.18}};
 const umLevel=t=>({calc:'s',fox:'s',safe:'w',coward:'w'})[t]||'m';
 function umThink(S,lv,R){
   const L=UM_LV[lv]||UM_LV.m,root=umMoves(S);
@@ -69,6 +69,7 @@ LS.register({
   sim(R,players){players=players.map(p=>({...p,type:p.type||'calc'})); // 나는 type이 없으면 calc
     const side={1:players[0],2:players[1]},M=umMatch(R,side),w=umWinner(M);
     return{order:[side[w].id,side[3-w].id],score:{[side[1].id]:M.wins[1],[side[2].id]:M.wins[2]}}},
+  goal:"상대 말을 가두기(3판 2선승)",core:["각자 말 2개, 빈 점은 늘 하나예요.","차례마다 내 말 하나를 선을 따라 빈 점으로 옮겨요.","우물 양옆 두 점 사이엔 길이 없어요."],
   rules:`<ol><li>우리 전통 놀이 <b>우물고누</b>예요. 점 5개짜리 판에 각자 말 <b>2개</b>로 둬요.</li>
 <li>아래 동그라미는 <b>우물</b>이에요. 우물 양옆 두 점 사이에는 길이 없어요.</li>
 <li>빈 점은 늘 하나예요. 차례마다 내 말 하나를 선을 따라 <b>빈 점으로</b> 옮겨요.</li>

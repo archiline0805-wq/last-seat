@@ -92,6 +92,7 @@ LS.register({
   id:'market',title:'마감 장터',cat:'main',players:8,range:[3,8],
   sim(R,players){const S=mkSim(R,players),score={};for(const p of S.P)score[p.id]=p.chips;return{order:mkRank(S),score}},
   desc:'싼 상자부터 손님 수만큼 팔리는 가격 눈치.',
+  goal:"팔릴 값을 맞혀 칩 모으기",core:["물건마다 상자를 몇 칩에 팔지 몰래 정해요(상자마다 원가 1칩).","싼 상자부터 손님 수만큼 팔려요.","비싸면 안 팔리고, 너무 싸면 남는 게 적어요."],
   rules:`<ol><li>모두 칩 ${MK_START}개로 시작해요. ${MK_ROUNDS}라운드 동안 물건 3가지를 팔아요.</li>
 <li>라운드마다 물건별 <b>손님 수</b>가 공개돼요.</li>
 <li>물건마다 상자를 <b>하나씩</b>(안 내도 돼요) 몇 칩(1~${MK_PMAX})에 팔지 몰래 정해요. 상자 하나에 <b>원가 1칩</b>이 들어요.</li>

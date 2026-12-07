@@ -133,6 +133,7 @@ LS.register({
   id:'pact',title:'약속의 잔',cat:'main',players:8,range:[4,8],
   sim(R,players){const S=paSim(R,players),score={};for(const p of S.P)score[p.id]=p.chips;return{order:paRank(S),score}},
   desc:'서로 고른 둘이 짝. 잔을 나눌지 혼자 마실지 몰래 골라요.',
+  goal:"믿을 짝과 잔을 나눠 칩 모으기",core:["라운드마다 잔을 나눌 사람을 몰래 골라요. 서로 고르면 약속 짝(큰 잔).","짝끼리 \"나누기\"나 \"혼자 마시기\"를 몰래 골라요.","둘 다 나누면 둘 다 득. 한쪽만 혼자 마시면 그쪽만 더 받아요."],
   rules:`<ol><li>모두 칩 ${PA_START}개로 시작해요. 라운드마다 모두 몰래 <b>잔을 나눌 사람 1명</b>을 골라요. <b>방금 짝</b>과는 다음 라운드에 다시 짝이 될 수 없어요.</li>
 <li><b>서로 고른 두 사람</b>은 <b>약속 짝</b>(잔 ${PA_CUP.mut}). 못 만난 사람끼리는 무작위로 <b>낯선 잔</b> 짝(잔 ${PA_CUP.str}). 사람 수가 홀수면 한 명은 0칩.</li>
 <li>짝끼리 몰래 <b>나누기</b> 또는 <b>혼자 마시기</b>를 골라요.</li>

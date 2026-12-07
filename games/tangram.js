@@ -68,6 +68,7 @@ LS.register({
   id:'tangram',title:'칠교 실루엣',cat:'puzzle',players:1,range:[1,1],
   sim(R,players){const id=players&&players[0]?players[0].id:'me',solved=R()<TG_ODDS;return{order:[id],solved,score:{[id]:solved?Math.floor(TG_T*(.2+.6*R())):0}}},
   desc:'일곱 조각으로 그림자 모양 채우기.',
+  goal:"그림자 모양을 빈틈없이 채우기",core:["칠교 조각 일곱 개를 모두 써요.","끌어서 옮기고, 눌러서 돌리기·뒤집기를 해요.","조각끼리 겹치면 안 돼요."],
   rules:`<ol><li>칠교 조각 일곱 개로 위쪽 <b>그림자 모양</b>을 빈틈없이 채우십시오.</li>
 <li>조각을 끌어 옮기면 칸에 맞춰 붙습니다.</li>
 <li>조각을 누르면 골라지고, <b>돌리기</b>(90°)·<b>뒤집기</b> 단추로 방향을 바꿉니다.</li>

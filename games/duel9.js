@@ -4,7 +4,7 @@ const D9_N=9,D9_SHOW=3;
 function d9New(R,players){
   if(players.length!==2)throw new Error('숫자 결투는 2명');
   return{R,round:0,carry:0,lost:0,hist:[],prizes:shuffle([1,2,3,4,5,6,7,8,9],R),
-    P:players.map(p=>({id:p.id,type:p.type||'calc',me:!!p.me,hand:[1,2,3,4,5,6,7,8,9],used:[],known:[],score:0,won:0}))};
+    P:players.map(p=>({id:p.id,type:p.type||'calc',me:!!p.me,hand:[1,2,3,4,5,6,7,8,9],used:[],known:[],score:0,won:0,mood:R()}))}; // mood: 이 판의 성격 세기(봇마다 판마다 다름)
 }
 const d9Val=S=>S.prizes[S.round]+S.carry;
 // 한 판: a=P[0]의 카드, b=P[1]의 카드. 큰 수가 상금, 같으면 다음 판으로 이월(마지막 판이면 사라짐)
@@ -30,8 +30,9 @@ function d9RankCard(S,p){
 // 봇: 상대 카드를 엿보지 않고(그 자리 사람이 아는 것만) 판 결과로 상대 버릇을 짐작한다.
 // 사람이 쉽게 떠올리는 버릇 후보(D9_EX) 중 지금까지 결과와 잘 맞는 쪽을 믿고, 카드마다 (이길 확률×상금 − 카드 아까움)을 매겨
 // 좋은 것들 중 무작위로 고른다 → 늘 같은 수(큰 수부터, 상금+1 등)는 읽힌다
-const D9_STY={greedy:{cost:.75,t:.8},safe:{cost:1.2,t:.7},bluff:{cost:1,t:1.1},loyal:{cost:1,t:.8},fox:{cost:.9,t:.55},coward:{cost:1.3,t:.8},calc:{cost:1,t:.55}};
-const D9_K={sig:.8,cost:.5,temp:.2,tie:.45,rnd:.4,hit:.92};// 짐작 폭·카드 아까움·무작위 정도·같을 때 가치·처음엔 '그때그때'로 볼 확률·버릇이 맞을 확률
+// 12-07: 무작위(t)가 크면 '상금 그대로' 같은 단순 전략에 졌다 → t를 낮추고 성격은 아끼는 정도(cost)로 주로 낸다
+const D9_STY={greedy:{cost:.85,t:.55},safe:{cost:1.15,t:.5},bluff:{cost:1,t:.7},loyal:{cost:1,t:.55},fox:{cost:.9,t:.4},coward:{cost:1.25,t:.55},calc:{cost:1,t:.4}};
+const D9_K={sig:.8,cost:.5,temp:.2,tie:.2,rnd:.2,hit:.97}; // 12-07: 버릇을 더 빨리 확신(rnd .4→.2, hit .92→.97), 같은 수 가치 .45→.2(비김 고리 줄임)// 짐작 폭·카드 아까움·무작위 정도·같을 때 가치·처음엔 '그때그때'로 볼 확률·버릇이 맞을 확률
 // 상대가 지금 들고 있을 만한 패 후보: 지금까지 '내 카드와 승패'(+같을 때·3판마다 공개된 카드)만으로 맞는 것을 뽑는다(상대 카드를 엿보지 않음)
 function d9Hands(S,p,n){
   const o=S.P.find(x=>x!==p),R=S.R,all=[1,2,3,4,5,6,7,8,9],out=[];
@@ -67,8 +68,9 @@ function d9Guess(S,p){
   const C=Object.keys(wt).map(Number);
   return{C,w:C.map(x=>wt[x]),post};
 }
+// 아끼는 정도·무작위 정도는 판마다 mood로 ±15~20% 흔들린다
 function d9Bot(S,p){
-  const st=D9_STY[p.type]||D9_STY.calc,h=p.hand.slice().sort((x,y)=>x-y),V=d9Val(S),g=d9Guess(S,p),tw=g.w.reduce((a,b)=>a+b,0),
+  const st0=D9_STY[p.type]||D9_STY.calc,md=p.mood??.5,st={cost:st0.cost*(.85+.3*md),t:st0.t*(.8+.4*md)},h=p.hand.slice().sort((x,y)=>x-y),V=d9Val(S),g=d9Guess(S,p),tw=g.w.reduce((a,b)=>a+b,0),
     rest=S.prizes.slice(S.round),avg=rest.reduce((a,b)=>a+b,0)/rest.length,n=h.length,
     // 이미 비긴 뒤거나 마지막 판이면 또 비기는 건 값어치 0: 큰 수부터 내는 상대를 계속 따라 하다 0:0으로 끝나는 고리를 끊는다
     tieV=S.carry>0||S.round===D9_N-1?0:D9_K.tie;
@@ -89,6 +91,7 @@ const CARD=(v,c='')=>`<span class="duel9-cd ${c}">${v}</span>`;
 LS.register({
   id:'duel9',title:'숫자 결투',cat:'cliff',players:2,range:[2,2],sim:d9Sim,
   desc:'1~9 카드를 몰래 내 상금 카드를 따는 1:1 수읽기. 낸 카드는 승패만 공개.',
+  goal:"상금 합을 상대보다 크게",core:["둘 다 1~9 카드를 한 벌씩 가져요. 상금 카드가 한 장씩 펼쳐져요.","몰래 한 장씩 내서 큰 수가 상금을 가져가요. 낸 카드는 다시 못 써요.","상대가 낸 숫자는 안 보이고, 이겼는지 졌는지만 알려 줘요."],
   rules:`<ol><li>둘 다 1~9 숫자 카드를 한 벌씩 가져요. 상금 카드 1~9도 섞어서 한 장씩 펼쳐요.</li>
 <li>매 판 몰래 카드 한 장을 내요. <b>큰 수</b>를 낸 사람이 상금 점수를 가져가요. 낸 카드는 다시 못 써요.</li>
 <li>같은 수면 아무도 못 가져가고 상금은 <b>다음 판에 더해져요</b>(마지막 판이면 사라져요).</li>

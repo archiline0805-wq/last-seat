@@ -7,7 +7,7 @@ function dtNew(R,players){
   const hl=(r,c)=>r*W+c,vl=(r,c)=>HN+r*(W+1)+c,box=[],lb=[...Array(L)].map(()=>[]);
   for(let r=0;r<H;r++)for(let c=0;c<W;c++){const b=box.length,s=[hl(r,c),hl(r+1,c),vl(r,c),vl(r,c+1)];box.push(s);s.forEach(l=>lb[l].push(b))}
   return{R,n,W,H,HN,L,box,lb,line:Array(L).fill(-1),own:Array(W*H).fill(-1),turn:Math.floor(R()*n),moves:0,
-    P:players.map(p=>({id:p.id,type:p.type||'calc',me:!!p.me,boxes:0}))};
+    P:players.map(p=>({id:p.id,type:p.type||'calc',me:!!p.me,boxes:0,rd:players.length===2&&R()<(DT_RD[p.type]??DT_RD.calc)}))}; // 다인원은 읽기를 안 써서 난수도 안 뽑는다
 }
 const dtSides=(S,b)=>S.box[b].reduce((a,l)=>a+(S.line[l]>=0),0);
 const dtFree=S=>S.line.map((x,l)=>l).filter(l=>S.line[l]<0);
@@ -32,8 +32,9 @@ function dtGift(S,l){
 }
 // 성격별 실력: 칸 줍기를 놓칠 확률 · 안전한 선을 못 볼 확률 · 사슬을 셀 줄 아는지
 const DT_SK={calc:[0,0,1],fox:[0,.05,1],safe:[0,0,1],greedy:[0,.05,0],loyal:[0,.05,0],bluff:[.05,.2,0],coward:[.15,0,1]};
-// 일대일 막판(안전한 선이 없을 때) 사슬을 끝까지 세어 보는 성격. 예전엔 아무도 안 세서, 막판을 읽는 사람이 일대일에서 9할 가까이 이겼다(2026-12-06)
-const DT_READ={calc:1,fox:1,safe:1,coward:1};
+// 일대일 막판(안전한 선이 없을 때) 사슬을 끝까지 세는 판의 비율. 판마다 성격별 확률로 정한다(레오가 가장 자주, 조커가 가장 드물게).
+// 12-06엔 레오·루나·노아·코코만 늘 세고 맥스·케이·조커는 전혀 안 세서, 막판을 읽는 사람이 그 셋을 8할 넘게 이겼다(2026-12-07)
+const DT_RD={calc:.8,fox:.75,safe:.72,coward:.68,greedy:.65,loyal:.63,bluff:.6};
 // 후보 선마다 끝까지 몇 번 둬 보고(모두 성격대로, 읽기 없이) 내 칸 − 상대 최고 칸 합이 가장 큰 선
 function dtRead(S,cand,K){
   const me=S.turn;let best=cand[0],bv=-1e9;
@@ -48,7 +49,7 @@ function dtRead(S,cand,K){
 function dtBot(S,type,plain){
   const R=S.R,[miss,blind,ch]=DT_SK[type]||DT_SK.calc,chain=ch||S.n===2,pick=a=>a[Math.floor(R()*a.length)]; // 일대일에선 모두 짧은 사슬부터 내준다(아니면 사슬 셈만 해도 8할 넘게 이겼다)
   const take=dtTakes(S),safe=dtSafe(S);
-  if(!plain&&S.n===2&&DT_READ[type]&&!safe.length){const g=dtFree(S).map(l=>[l,dtGift(S,l)]).sort((a,b)=>a[1]-b[1]);
+  if(!plain&&S.n===2&&!safe.length&&S.P[S.turn].rd){const g=dtFree(S).map(l=>[l,dtGift(S,l)]).sort((a,b)=>a[1]-b[1]);
     const cand=[...new Set([...take.slice(0,2),...g.slice(0,4).map(x=>x[0])])];if(cand.length>1)return dtRead(S,cand,4)}
   if(take.length&&R()>=miss)return pick(take);
   if(safe.length&&R()>=blind)return pick(safe);
@@ -70,6 +71,7 @@ LS.register({
   sim(R,players){const S=dtNew(R,players);while(!dtOver(S))dtMove(S,dtBot(S,S.P[S.turn].type));
     return{order:dtRank(S),score:Object.fromEntries(S.P.map(p=>[p.id,p.boxes]))}},
   desc:'점과 선을 이어 칸을 닫으면 내 땅. 닫으면 한 번 더 그어요.',
+  goal:"칸을 가장 많이 차지하기",core:["차례대로 이웃한 두 점 사이에 선을 하나 그어요.","칸의 네 번째 변을 그은 사람이 그 칸을 갖고 한 번 더 그어요.","세 번째 변을 그으면 다음 사람이 가져가요. 조심하세요."],
   rules:`<ol><li>전통 놀이 <b>점과 선</b>이에요. 차례대로 이웃한 두 점 사이에 선을 하나 그어요.</li>
 <li>칸의 <b>네 변</b>을 마지막으로 닫은 사람이 그 칸을 가져요.</li>
 <li>칸을 닫으면 <b>한 번 더</b> 그어요. 못 닫으면 다음 사람 차례예요.</li>

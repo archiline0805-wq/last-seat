@@ -46,6 +46,7 @@ LS.register({
   sim(R,players){const S=duNew(R,players);while(S.round<DU_ROUNDS){duBox(S);const pr={};for(const p of S.P)pr[p.id]=duBotPrice(S,p);duPlay(S,pr)}
     const score={};for(const p of S.P)score[p.id]=duScore(p);return{order:duRank(S),score}},
   desc:'값이 1칩씩 내려가는 상자. 먼저 누르면 사지만 속은 일부만 보여요.',
+  goal:"남은 칩 + 보석 점수를 가장 많이",core:["상자 값이 1칩씩 내려가요. 먼저 \"산다\"를 누른 사람이 사요.","상자 속 보석 4개 중 몇 개만 보여요. 마이너스 보석도 있어요.","싸게 사려고 기다리면 남이 먼저 사 가요."],
   rules:`<ol><li>상자 ${DU_ROUNDS}개가 차례로 나와요. 상자마다 보석 4개(<b>−6 ~ +9</b>)가 들어 있고, 그중 1~3개만 보여요.</li>
 <li>값이 <b>1칩씩 내려가요</b>. 가장 먼저 <b>산다</b>를 누른 사람이 그 값에 상자를 사요.</li>
 <li>산 사람은 칩을 내고, 상자 속 보석 4개의 <b>합</b>을 점수로 받아요(마이너스일 수도 있어요).</li>

@@ -10,7 +10,7 @@ const p21Sc=t=>t<=21?t:21-t;
 function p21New(R,players){
   if(players.length!==2)throw new Error('떠넘기기 21은 2명');
   return{R,hand:0,H:null,hist:[],
-    P:players.map(p=>({id:p.id,type:p.type||'calc',me:!!p.me,wins:0,gave:[],kept:[],stopAt:[]}))};
+    P:players.map(p=>({id:p.id,type:p.type||'calc',me:!!p.me,wins:0,gave:[],kept:[],stopAt:[],mood:R()}))}; // mood: 이 경기의 성격 세기(봇마다 경기마다 다름)
 }
 const p21Over=S=>S.P.some(p=>p.wins>=P21_WIN)||S.hand>=P21_MAXH;
 // 새 판: 먼저 하는 사람은 판마다 번갈아
@@ -49,12 +49,14 @@ function p21End(S){
 }
 // ── 봇: 그 자리 사람이 아는 것만 쓴다(내 카드, 받은 장수, 내가 떠넘긴 카드, 상대가 가진 장수·멈춤, 지난 판 공개 기록) ──
 // T 멈추는 합, g 받은 카드 어림 보정, how 떠넘기는 버릇(big=큰 카드(P21_BIG+big 이상)만, small=작은 카드만(허세), fox=상대가 높아 보이면 작은 것·아니면 큰 것, calc=맞는 카드가 아니면 바로), tmp 무작위 정도
-const P21_STY={greedy:{T:17.5,g:-.3,how:'big',big:0,tmp:.5},safe:{T:16.5,g:.5,how:'big',big:1,tmp:.4},calc:{T:17,g:0,how:'calc',tmp:.3},
-  bluff:{T:17,g:0,how:'small',tmp:.6},loyal:{T:17,g:0,how:'big',big:0,tmp:.4},fox:{T:17.5,g:0,how:'fox',tmp:.4},coward:{T:16.5,g:.3,how:'big',big:-1,tmp:.5}};
+// dr 상대가 멈춘 뒤 한 장 더 뽑는 쪽 덤. 의리는 맞지 않는 카드를 바로 넘기고 크기를 솔직히 말한다(12-07: '큰 카드만'이면 단순 전략이 이득)
+const P21_STY={greedy:{T:17.5,g:-.3,how:'big',big:0,tmp:.5,dr:1},safe:{T:16.5,g:.5,how:'big',big:1,tmp:.4,dr:-.5},calc:{T:17,g:0,how:'calc',tmp:.3,dr:0},
+  bluff:{T:17,g:0,how:'small',tmp:.6,dr:0},loyal:{T:17,g:0,how:'calc',tmp:.4,dr:0},fox:{T:17.5,g:0,how:'fox',tmp:.4,dr:.5},coward:{T:16.5,g:.3,how:'big',big:-1,tmp:.5,dr:-1}};
 // 큰 카드 기준(P21_BIG 이상)·작은 카드(P21_BIG−2 이하).
 // K: 받은 카드 처음 어림(무게 gW)·가진 카드 어림·첫 카드 평균·한 장 불확실 폭·계산 봇이 떠넘기는 정도·상대가 sooAt 넘어 보이면 더 떠넘김(soon)·모르는 카드만큼 일찍 멈춤(risk)·보통 멈추는 합 처음 어림(stop)
+//    ·멈춘 상대 합 어림 폭(osd)·더 뽑기 덤 단위(drawB)·버릇에 안 맞는 카드를 안 넘기는 고집(stick, 경기마다 mood로 흔들림)·받은 카드 분포 처음 믿음 무게(gq)
 const P21_BIG=Math.ceil(P21_V*.6),P21_MV=(P21_V+1)/2;
-const P21_K={gPri:P21_V*.7,gW:3,kPri:P21_V*.5,kW:3,start:P21_MV,sd:P21_V*.24,info:1.7,soon:1.5,soonAt:12,risk:.35,stop:16};
+const P21_K={gPri:P21_V*.7,gW:1.5,kPri:P21_V*.5,kW:3,start:P21_MV,sd:P21_V*.24,info:1.7,soon:1.5,soonAt:12,risk:.35,stop:16,osd:2,drawB:.03,stick:3,gq:.5};
 const p21Mean=(a,pri,w)=>(pri*w+p21Sum(a))/(w+a.length);
 // 상대가 떠넘긴 카드 한 장의 어림값: 지난 판들에서 상대가 떠넘긴 카드 평균
 const p21EGot=(o,st)=>p21Mean(o.gave,P21_K.gPri,P21_K.gW)+(st?st.g:0);
@@ -65,13 +67,27 @@ function p21View(S,p){
   if(oh.stop)oE=(oE+p21Mean(o.stopAt,P21_K.stop,2)+p21Sum(oh.got))/2; // 멈춘 상대: 지난 판들에서 보통 몇에서 멈췄는지도 본다
   return{H,i,me,oh,o,st,eg,known,E,oE,sdMe:P21_K.sd*Math.sqrt(me.got.length)};
 }
+// 상대가 멈춘 뒤: 상대 합(어림 oE ± osd)과 내 합(아는 카드 + 받은 카드)을 분포로 놓고
+// [지금 멈출 때, 한 장 더 뽑고 다시 판단할 때(두 장 앞까지)]의 이길 확률을 센다. 멈춘 상대에겐 못 떠넘기니 뽑은 카드는 갖는다.
+// 받은 카드 한 장의 분포 = 고른 처음 믿음(무게 gq, 평균 pri 쪽으로 기울임) + 이 상대가 지난 판에 넘긴 카드 기록(1~8은 고르게 나와 정규분포로 보면 넘칠 확률을 잘못 센다)
+function p21AfterStop(v){
+  const nd=(m,sd)=>{if(sd<.01)return[[Math.round(m),1]];const d=[];let z=0;for(let x=Math.floor(m-3*sd);x<=Math.ceil(m+3*sd);x++){const w=Math.exp(-((x-m)**2)/(2*sd*sd));d.push([x,w]);z+=w}return d.map(([x,w])=>[x,w/z])};
+  const F={};for(const[x,w]of nd(v.oE,P21_K.osd)){const o=p21Sc(x);for(let s=-30;s<=21;s++)F[s]=(F[s]||0)+(o<s?w:o===s?w/2:0)}
+  const pri=v.pri??P21_MV+v.st.g,q=[];let z=0,Rd=[[0,1]];
+  for(let c=1;c<=P21_V;c++){const w=P21_K.gq*Math.max(.05,1+(pri-P21_MV)*(c-P21_MV)*12/(P21_V*P21_V-1))+v.o.gave.filter(x=>x===c).length;q.push([c,w]);z+=w}
+  for(let j=0;j<v.me.got.length;j++){const nx={};for(const[a,wa]of Rd)for(const[c,wc]of q)nx[a+c]=(nx[a+c]||0)+wa*wc/z;Rd=Object.entries(nx).map(([x,w])=>[+x,w])}
+  const memo={},G=t=>Rd.reduce((a,[r,w])=>a+w*F[Math.max(-30,p21Sc(t+r))],0);
+  const V=(t,d)=>{const key=t*9+d;if(memo[key]==null){let s=G(t);if(d>0&&t<21){let dr=0;for(let c=1;c<=P21_V;c++)dr+=V(t+c,d-1);s=Math.max(s,dr/P21_V)}memo[key]=s}return memo[key]};
+  let dr=0;for(let c=1;c<=P21_V;c++)dr+=V(v.known+c,1);
+  return[G(v.known),dr/P21_V];
+}
 // 뽑기/멈추기
 function p21BotTurn(S,p){
-  const v=p21View(S,p),{me,oh,st,E,oE}=v,R=S.R;
+  const v=p21View(S,p),{me,oh,st,E}=v,R=S.R;
   if(v.known>=21)return'stop';
+  if(oh.stop){const[ps,pd]=p21AfterStop(v);return pd+P21_K.drawB*st.dr>ps?'draw':'stop'} // 성격 덤: 욕심은 더 뽑고 겁쟁이는 덜
   let T=st.T;
-  if(oh.stop)T=oE>21.5?Math.min(T,15):Math.max(T-2,Math.min(20,oE+.6)); // 멈춘 상대를 넘겨야 한다
-  else{if(oh.pass>0)T-=.7;if(me.pass>0)T+=.8}                          // 상대가 더 떠넘길 수 있으면 일찍, 내가 떠넘길 수 있으면 더
+  if(oh.pass>0)T-=.7;if(me.pass>0)T+=.8; // 상대가 더 떠넘길 수 있으면 일찍, 내가 떠넘길 수 있으면 더
   T+=(R()-.5)*2*st.tmp*2-P21_K.risk*v.sdMe; // 모르는 카드가 많을수록 일찍 멈춘다
   return E>=T?'stop':'draw';
 }
@@ -80,8 +96,9 @@ function p21BotCard(S,p,c){
   const v=p21View(S,p),{me,oh,st,E,oE}=v,R=S.R;
   if(!p21Can(S).pass)return'keep';
   let d;
-  if(st.how==='big')d=c>=P21_BIG+st.big?2:-4.5;
-  else if(st.how==='small')d=c<=P21_BIG-2?2:-4.5;
+  const no=-P21_K.stick*(1.5-(p.mood??.5)); // 버릇에 안 맞는 카드: 경기마다 고집 세기가 다르다(세면 거의 안 넘기고, 약하면 가끔 넘긴다)
+  if(st.how==='big')d=c>=P21_BIG+st.big?2:no;
+  else if(st.how==='small')d=c<=P21_BIG-2?2:no;
   else if(st.how==='fox')d=oE>=13?(c<=P21_BIG-2?2:-.8):(c>=P21_BIG?2:-1.2);
   else d=P21_K.info; // 계산: 상대가 자기 합을 모르게 되니 맞는 카드가 아니면 떠넘긴다
   if(st.how!=='calc'&&oE>=P21_K.soonAt)d+=P21_K.soon; // 상대가 멈추면 못 떠넘기니, 상대가 높아 보이면 지금 쓴다
@@ -112,7 +129,7 @@ function p21Sim(R,players){
   while(!p21Over(S)){p21Deal(S);while(!S.H.res){const p=S.P[S.H.turn],a=p21Bot(S,p);p21Act(S,a)}}
   const score={};for(const p of S.P)score[p.id]=p.wins;return{order:p21Rank(S),score};
 }
-const EXPORT={P21_BIG,P21_MV,p21Tell,p21StopTell,P21_V,P21_CP,P21_PASS,P21_WIN,P21_MAXH,P21_STY,P21_K,p21Sum,p21Sc,p21New,p21Over,p21Deal,p21Can,p21Act,p21End,p21EGot,p21View,p21BotTurn,p21BotCard,p21Bot,p21Rank,p21Sim};
+const EXPORT={P21_BIG,P21_MV,p21Tell,p21StopTell,P21_V,P21_CP,P21_PASS,P21_WIN,P21_MAXH,P21_STY,P21_K,p21Sum,p21Sc,p21New,p21Over,p21Deal,p21Can,p21Act,p21End,p21EGot,p21View,p21AfterStop,p21BotTurn,p21BotCard,p21Bot,p21Rank,p21Sim};
 // CORE END
 
 // 봇 한마디(15자 안팎): 판 시작, 떠넘길 때(p21Tell 크기 말), 멈출 때(p21StopTell)
@@ -136,6 +153,7 @@ const P21_CD=(v,c='')=>`<span class="pass21-cd${c?' '+c:''}">${v}</span>`;
 LS.register({
   id:'pass21',title:'떠넘기기 21',cat:'cliff',players:2,range:[2,2],sim:p21Sim,
   desc:'뽑은 카드를 갖거나 상대에게 엎어서 떠넘겨 21에 가깝게. 무엇을 넘겼는지 읽는 1:1 심리전.',
+  goal:"21에 더 가깝게(3판 먼저)",core:["차례마다 카드를 몰래 보고 \"갖기\"나 \"떠넘기기\"를 골라요.","떠넘긴 카드는 상대가 숫자를 모른 채 받아요(한 판에 1번).","둘 다 멈추면 공개해서 21에 가까운 쪽이 이겨요. 넘으면 져요."],
   rules:`<ol><li>카드는 1~8(다섯 벌). 판마다 각자 1장을 받고 시작해요. 내 카드는 나만 봐요.</li>
 <li>내 차례엔 카드를 한 장 몰래 보고 <b>갖기</b> 또는 <b>떠넘기기</b>. 떠넘긴 카드는 상대가 꼭 받아요.</li>
 <li>받은 카드는 엎어 둬서 <b>숫자를 몰라요</b>. 판이 끝나면 공개돼요.</li>

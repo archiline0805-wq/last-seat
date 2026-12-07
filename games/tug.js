@@ -4,7 +4,7 @@
 const TG_CH=20,TG_END=3,TG_WIN=2,TG_MAXG=5,TG_MAX=10;
 function tgNew(R,players){
   if(players.length!==2)throw new Error('칩 줄다리기는 2명');
-  return{R,g:0,G:null,hist:[],games:[],P:players.map(p=>({id:p.id,type:p.type||'calc',me:!!p.me,wins:0,pulls:0}))};
+  return{R,g:0,G:null,hist:[],games:[],said:[],P:players.map(p=>({id:p.id,type:p.type||'calc',me:!!p.me,wins:0,pulls:0,m:[R(),R(),R(),R()]}))};
 }
 // 새 판: pos는 P[0] 쪽에서 본 줄 위치(+면 P[0]이 당겨 옴), last=마지막으로 당긴 사람 번호(-1 없음)
 function tgGame(S){S.G={pos:0,ch:[TG_CH,TG_CH],last:-1,t:0,prev:[null,null],log:[],end:null};return S.G}
@@ -62,7 +62,8 @@ function tgH(pos,a,b,L){
 function tgView(G,i,h){const o=h||G,pos=i?-o.pos:o.pos,L=o.last<0?0:o.last===i?1:-1;return{pos,a:o.ch[i],b:o.ch[1-i],L}}
 // 상대 버릇 짐작: 버릇 후보(지난번과 같게, 내 지난번+1, 남은 칩÷남은 당김, 자주 건 수, 늘 1개, 다 걸기, 가장 잘 섞기, 아무렇게나)를
 // 공개된 지난 차례들(건 칩·줄·남은 칩)에 맞춰 보고 무게를 매긴다. 상대 몰래 고른 수를 엿보지 않는다
-const TG_K={hit:.6,sig:2,prior:{eq:.35,rnd:.15}};
+// mood=경기마다 봇 성향 세기 흔들기 폭, loy=의리가 말과 다르게 걸 확률[처음, 읽힐 때마다 더함, 최대], bl=허풍선이 부르는 수 − 실제 건 수 범위
+const TG_K={hit:.6,sig:2,prior:{eq:.35,rnd:.15},mood:.6,loy:[.25,.2,.55],bl:[-1,5]};
 const TG_EX=['same','beat','frac','mode','min','all','eq','rnd'];
 function tgPt(e,c){ // 버릇 e로 본 상대의 다음 걸기(점), 해당 없으면 null
   switch(e){case'same':return c.pvo;case'beat':return c.pvm==null?null:c.pvm+1;case'frac':return Math.round(c.co/(TG_END-c.po));
@@ -96,17 +97,23 @@ function tgGuess(S,i){
 }
 // 봇 성격: read=버릇 읽기를 믿는 정도(나머지는 '가장 잘 섞기'로 봄), big=큰 걸기 선호(칩 1개당), t=무작위 정도(이길 확률 단위)
 // skill=정확한 판세(tgV)를 쓰는 정도(나머지는 눈대중 tgH)
-const TG_STY={greedy:{read:.5,big:.015,t:.05,skill:.1},safe:{read:.6,big:-.01,t:.05,skill:.2},calc:{read:1,big:0,t:.03,skill:.5},bluff:{read:.5,big:.004,t:.07,skill:0},
-  loyal:{read:.6,big:0,t:.05,skill:.2},fox:{read:1,big:0,t:.03,skill:.5},coward:{read:.4,big:-.015,t:.06,skill:.1}};
+const TG_STY={greedy:{read:.7,big:.006,t:.05,skill:.4},safe:{read:.7,big:-.008,t:.05,skill:.15},calc:{read:1,big:0,t:.03,skill:.4},bluff:{read:.7,big:.004,t:.05,skill:.4},
+  loyal:{read:.6,big:0,t:.05,skill:.2},fox:{read:1,big:0,t:.03,skill:.4},coward:{read:.45,big:-.015,t:.06,skill:.2}};
+// 경기마다 봇 성향 세기를 조금씩 흔든다(m: 경기 시작 때 정한 0~1, 폭 TG_K.mood). 나와 '봇 흉내'는 안 흔든다
+function tgSt(S,i,type){
+  const p=S.P[i],s=TG_STY[type]||TG_STY.calc,m=p.m,k=TG_K.mood,c=x=>Math.max(0,Math.min(1,x));
+  if(p.me||!m||type!==p.type)return s;
+  return{read:c(s.read*(1+k*(m[0]-.5))),big:s.big*(1+2*k*(m[1]-.5)),t:s.t*(1+k*(m[2]-.5)),skill:c(s.skill+k/2*(m[3]-.5))};
+}
 function tgVals(S,i,type){
-  const G=S.G,st=TG_STY[type]||TG_STY.calc,v=tgView(G,i);
+  const G=S.G,st=tgSt(S,i,type),v=tgView(G,i);
   const g=tgGuess(S,i),eq=v.b?tgEq(-v.pos,v.b,v.a,-v.L):null,q=g.q.slice();
   if(eq){const d=new Array(q.length).fill(0);eq.xs.forEach((y,k)=>d[y]=eq.row[k]);for(let y=1;y<q.length;y++)q[y]=st.read*q[y]+(1-st.read)*d[y]}
   const xs=Array.from({length:tgCap(v.a)},(_,k)=>k+1),k=st.skill,V=(p,a,b,L)=>k*tgV(p,a,b,L)+(1-k)*tgH(p,a,b,L);
   return{xs,val:xs.map(x=>tgEv(V,v,x,q)+st.big*x)};
 }
 function tgBot(S,i,type){
-  const G=S.G,p=S.P[i],ty=type||p.type,st=TG_STY[ty]||TG_STY.calc,a=G.ch[i],b=G.ch[1-i];
+  const G=S.G,p=S.P[i],ty=type||p.type,st=tgSt(S,i,ty),a=G.ch[i],b=G.ch[1-i];
   if(!a)return 0;if(!b)return 1; // 상대 칩이 없으면 1개로 충분
   // 막판 셈: 한 칸 남았고 상대 칩보다 하나 더 걸 수 있으면 확실히 끝낸다(겁쟁이·허풍선은 가끔 놓친다)
   const pos=i?-G.pos:G.pos,bm=tgCap(b);
@@ -117,13 +124,17 @@ function tgBot(S,i,type){
   const{xs,val}=tgVals(S,i,ty),top=Math.max(...val),ws=val.map(v=>Math.exp((v-top)/st.t));
   return xs[pickW(ws,S.R)];
 }
-// 봇 한마디(걸기 전). 의리는 걸 칩 수를 정직하게, 허풍선은 늘 크게 부르고, 여우는 반반. n=말한 칩 수(없으면 null)
+// 봇 한마디(걸기 전). 의리는 걸 칩 수를 대개 정직하게, 허풍선은 들쭉날쭉 크게 부르고, 여우는 반반. n=말한 칩 수(없으면 null)
+// 의리: 말한 수를 상대가 바로 위로 넘겨 당긴 적(공개된 지난 차례)이 쌓일수록 가끔 말과 다르게 건다(loy=[처음, 한 번마다 더함, 최대])
 function tgTalk(S,i,bid){
-  const p=S.P[i],R=S.R,a=S.G.ch[i];
+  const p=S.P[i],R=S.R,a=S.G.ch[i],o=1-i,said=S.said;
   if(!a)return{t:R()<.5?'칩이 바닥났네…':'버티는 수밖에.',n:null};
   switch(p.type){
-    case'loyal':return R()<.5?{t:`이번엔 칩 ${bid}개 겁니다.`,n:bid}:{t:'정직하게 갑니다.',n:null};
-    case'bluff':{const n=Math.max(1,tgCap(Math.min(a,bid+2+Math.floor(R()*3))));return R()<.6?{t:`칩 ${n}개 간다!`,n}:{t:'이번에 끝낸다!',n:null}}
+    case'loyal':{if(R()>=.5)return{t:'정직하게 갑니다.',n:null};
+      const read=said.filter(x=>x.i===i&&x.n===x.bid&&S.hist[x.k]&&S.hist[x.k].b[o]>x.n&&S.hist[x.k].b[o]<=x.n+2).length,L=TG_K.loy;
+      let n=bid;if(R()<Math.min(L[2],L[0]+L[1]*read))n=Math.max(1,Math.min(tgCap(a),bid+(bid>1&&R()<.6?-1-Math.floor(R()*2):1+Math.floor(R()*2))));
+      said.push({k:S.hist.length,i,n,bid});return{t:`이번엔 칩 ${n}개 겁니다.`,n}}
+    case'bluff':{const B=TG_K.bl,n=Math.max(1,tgCap(Math.min(a,bid+B[0]+Math.floor(R()*(B[1]-B[0]+1)))));return R()<.6?{t:`칩 ${n}개 간다!`,n}:{t:'이번에 끝낸다!',n:null}}
     case'fox':{const n=R()<.5?bid:Math.max(1,tgCap(Math.min(a,bid+(R()<.5?-2:2))));return R()<.5?{t:`${n}개쯤 걸까?`,n}:{t:'네 손이 보이는데.',n:null}}
     case'greedy':return{t:R()<.5?'크게 당긴다.':'한 번에 끝내지.',n:null};
     case'safe':return{t:R()<.5?'아껴 두는 중이에요.':'조금씩 갑니다.',n:null};
@@ -137,7 +148,7 @@ function tgSim(R,players){
   while(!tgOver(S)){tgGame(S);while(!S.G.end)tgStep(S,tgBot(S,0),tgBot(S,1))}
   const score={};for(const p of S.P)score[p.id]=p.wins;return{order:tgRank(S),score};
 }
-const EXPORT={TG_CH,TG_END,TG_WIN,TG_MAXG,TG_MAX,tgCap,TG_STY,TG_K,tgNew,tgGame,tgOver,tgStep,tgNext,tgEv,tgV,tgH,tgEq,tgView,tgGuess,tgVals,tgBot,tgTalk,tgRank,tgSim};
+const EXPORT={TG_CH,TG_END,TG_WIN,TG_MAXG,TG_MAX,tgCap,TG_STY,TG_K,tgSt,tgNew,tgGame,tgOver,tgStep,tgNext,tgEv,tgV,tgH,tgEq,tgView,tgGuess,tgVals,tgBot,tgTalk,tgRank,tgSim};
 // CORE END
 
 const TG_WINL={greedy:'역시 힘이 최고야.',safe:'아껴 둔 보람이 있네요.',calc:'계산대로입니다.',bluff:'봤지? 내 팔 힘.',loyal:'정직하게 당겼어요.',fox:'끝까지 숨겼지.',coward:'어, 어떻게 이겼지…'};
@@ -148,6 +159,7 @@ const TG_ROPE=(p,l,r)=>`<div class="tug-rope"><div class="tug-zone tug-zl"></div
 LS.register({
   id:'tug',title:'칩 줄다리기',cat:'cliff',players:2,range:[2,2],sim:tgSim,
   desc:'몰래 건 칩이 많은 쪽이 줄을 한 칸. 같으면 줄이 가운데로 돌아가요.',
+  goal:"줄을 상대 쪽으로 세 칸 먼저(3판 2선승)",core:["둘 다 칩 20개. 매 차례 1~10개를 몰래 걸어요.","많이 건 쪽이 줄을 한 칸 당겨요. 건 칩은 이기든 지든 사라져요.","같은 수면 줄이 가운데 쪽으로 돌아가요."],
   rules:`<ol><li>둘 다 칩 20개로 시작해요. 줄은 가운데에서 시작하고, 상대 쪽으로 <b>세 칸</b> 먼저 당기면 그 판을 이겨요.</li>
 <li>매 차례 칩을 <b>1~10개</b> 몰래 걸어요. 많이 건 쪽이 줄을 한 칸 당겨요.</li>
 <li>건 칩은 이기든 지든 <b>사라져요</b>. 걸고 나면 서로 몇 개 걸었는지 보여 줘요.</li>

@@ -61,6 +61,7 @@ LS.register({
   sim(R,players){const S=brNew(R,players);while(S.round<BR_ROUNDS){brStart(S);const w={};for(const p of S.P)w[p.id]=brBot(S,p);brPlay(S,w)}
     const score={};for(const p of S.P)score[p.id]=p.pts;return{order:brRank(S),score}},
   desc:'몰래 올린 추의 합이 한계를 넘으면 가장 무거운 사람이 벌점.',
+  goal:"다리가 버틸 만큼만 올려 점수 모으기",core:["라운드마다 다리 한계가 나오고, 모두 몰래 추 하나(1~5)를 올려요.","합이 한계 이하면 모두 올린 무게만큼 점수를 받아요.","넘으면 모두 0점, 가장 무거운 추를 올린 사람은 벌점이에요."],
   rules:`<ol><li>모두 추 <b>1·2·3·4·5</b>를 하나씩 받고 4라운드를 해요. 한 번 쓴 추는 끝, 하나는 남아요.</li>
 <li>라운드마다 다리 <b>한계</b>가 먼저 공개돼요(인원에 맞춰 정해지고 조금씩 달라요).</li>
 <li>모두 <b>몰래</b> 추 하나를 올리고 한꺼번에 공개해요.</li>

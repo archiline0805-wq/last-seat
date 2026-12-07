@@ -5,7 +5,7 @@ const RP_N=['바위','보','가위'],RP_GOAL=5,RP_MAX=15;
 const rpBeat=x=>(x+1)%3,rpWin=(a,b)=>a===rpBeat(b),rpOk=x=>Number.isInteger(x)&&x>=0&&x<3;
 function rpNew(R,players){
   if(players.length!==2)throw new Error('선언 가위바위보는 2명');
-  return{R,round:0,cur:null,over:false,hist:[],P:players.map(p=>({id:p.id,type:p.type||'calc',me:!!p.me,score:0,win:0,hon:0,lie:0}))};
+  return{R,round:0,cur:null,over:false,hist:[],P:players.map(p=>({id:p.id,type:p.type||'calc',me:!!p.me,score:0,win:0,hon:0,lie:0,m:[R(),R(),R()]}))};
 }
 // ① 선언: a=P[0], b=P[1]이 말한 손(동시에 공개)
 function rpDeclare(S,a,b){
@@ -25,10 +25,10 @@ function rpPlay(S,a,b){
   S.over=S.P.some(x=>x.score>=RP_GOAL)||S.round>=RP_MAX;
   return r;
 }
-// 봇 성격: hon=말한 대로 내는 쪽으로 기울기, t=무작위 정도, loss=지는 걸 싫어하는 정도
-const RP_STY={greedy:{hon:.55,t:.45,loss:.85},safe:{hon:0,t:.5,loss:1.4},calc:{hon:0,t:.3,loss:1},bluff:{hon:-.6,t:.55,loss:.9},
-  loyal:{hon:.9,t:.5,loss:1},fox:{hon:-.25,t:.3,loss:1},coward:{hon:.15,t:.6,loss:1.7}};
-const RP_K={hit:.8,rnd:.3,honP:.2};// 버릇이 맞을 확률·처음엔 '그때그때'로 볼 확률·처음엔 '말한 대로'로 볼 확률
+// 봇 성격: hon=말한 대로 내는 쪽으로 기울기, t=무작위 정도, loss=지는 걸 싫어하는 정도, rd=상대 버릇을 읽는 정도(나머지는 반반으로 봄)
+const RP_STY={greedy:{hon:.55,t:.45,loss:.85,rd:.7},safe:{hon:0,t:.5,loss:1.4,rd:.8},calc:{hon:0,t:.3,loss:1,rd:1},bluff:{hon:-.6,t:.55,loss:.9,rd:.6},
+  loyal:{hon:.9,t:.5,loss:1,rd:.8},fox:{hon:-.25,t:.3,loss:1,rd:1},coward:{hon:.15,t:.6,loss:1.7,rd:.6}};
+const RP_K={hit:.8,rnd:.3,honP:.2,mood:.8,loy:.3,low:0};// 버릇이 맞을 확률·처음엔 '그때그때'로 볼 확률·처음엔 '말한 대로'로 볼 확률·경기마다 성향 세기 흔들기 폭·말한 손이 읽힐 때마다 덜어 내는 정직·그 바닥
 // 상대 버릇 후보(e=상대 선언, d=내 선언, L=상대 지난 손, M=내 지난 손): 상대 선언 +0·+1·+2, 내 선언 +0·+1·+2, 지난 손 그대로·돌려 내기·거꾸로, 내 지난 손 따라·이기기
 const RP_EX={o0:e=>e,o1:e=>(e+1)%3,o2:e=>(e+2)%3,m0:(e,d)=>d,m1:(e,d)=>(d+1)%3,m2:(e,d)=>(d+2)%3,
   rep:(e,d,L)=>L,cyc:(e,d,L)=>L==null?null:(L+1)%3,cyb:(e,d,L)=>L==null?null:(L+2)%3,cpy:(e,d,L,M)=>M,bml:(e,d,L,M)=>M==null?null:(M+1)%3};
@@ -53,18 +53,24 @@ function rpVal(S,i,d,e,P,st){
   return[0,1,2].map(x=>{let v=0;for(let y=0;y<3;y++){if(rpWin(x,y))v+=P[y]*g(x===d?2:1,nm);else if(rpWin(y,x))v-=P[y]*st.loss*g(y===e?2:1,no)}return v+(x===d?st.hon:0)});
 }
 const rpSoft=(v,t,R)=>{const m=Math.max(...v);return pickW(v.map(x=>Math.exp((x-m)/t)),R)};
-const rpIdx=(S,p)=>S.P.findIndex(x=>x.id===p.id),rpSt=p=>RP_STY[p.type]||RP_STY.calc;
-function rpBotPlay(S,p){const i=rpIdx(S,p),d=S.cur.d[i],e=S.cur.d[1-i],st=rpSt(p);return rpSoft(rpVal(S,i,d,e,rpGuess(S,i,d,e),st),st.t,S.R)}
+// 봇 성향은 경기마다 세기가 조금씩 다르다(m: 경기 시작 때 정한 0~1). 나(사람)는 흔들지 않는다
+const rpIdx=(S,p)=>S.P.findIndex(x=>x.id===p.id),rpSt=p=>{const s=RP_STY[p.type]||RP_STY.calc,m=p.m,k=RP_K.mood;
+  return p.me||!m?s:{...s,hon:s.hon*(1+k*(m[0]-.5)),t:s.t*(1+k/2*(m[1]-.5)),loss:s.loss*(1+k/2*(m[2]-.5))}};
+const rpG=(S,i,d,e,st,w)=>{const r=st.rd??1;return rpGuess(S,i,d,e,w).map(x=>r*x+(1-r)/3)};
+function rpBotPlay(S,p){const i=rpIdx(S,p),d=S.cur.d[i],e=S.cur.d[1-i];let st=rpSt(p);
+  // 말한 대로 내는 편인 봇(의리·욕심·겁쟁이): 상대가 내 말한 손을 노려 낸 적이 쌓일수록 가끔 말과 다르게 낸다(공개된 지난 손만 본다)
+  if(st.hon>0){const n=S.hist.filter(h=>h.p[1-i]===rpBeat(h.d[i])).length;st={...st,hon:Math.max(RP_K.low,st.hon-RP_K.loy*n)}}
+  return rpSoft(rpVal(S,i,d,e,rpG(S,i,d,e,st),st),st.t,S.R)}
 // 선언: 상대가 그동안 말한 손 비율로 상대 선언을 어림하고, 그 뒤 가장 좋은 손의 값이 큰 선언 쪽으로
 function rpBotDecl(S,p){
   const i=rpIdx(S,p),st=rpSt(p),w=rpPost(S,i),c=[1,1,1];for(const h of S.hist)c[h.d[1-i]]++;const z=c[0]+c[1]+c[2];
-  return rpSoft([0,1,2].map(d=>[0,1,2].reduce((a,e)=>a+c[e]/z*Math.max(...rpVal(S,i,d,e,rpGuess(S,i,d,e,w),st)),0)),st.t,S.R);
+  return rpSoft([0,1,2].map(d=>[0,1,2].reduce((a,e)=>a+c[e]/z*Math.max(...rpVal(S,i,d,e,rpG(S,i,d,e,st,w),st)),0)),st.t,S.R);
 }
 function rpRank(S){return shuffle(S.P.slice(),S.R).sort((a,b)=>b.score-a.score).map(p=>p.id)}
 const rpDraw=S=>S.P[0].score===S.P[1].score;
 function rpSim(R,players){const S=rpNew(R,players);while(!S.over){rpDeclare(S,rpBotDecl(S,S.P[0]),rpBotDecl(S,S.P[1]));rpPlay(S,rpBotPlay(S,S.P[0]),rpBotPlay(S,S.P[1]))}
   const score={};for(const p of S.P)score[p.id]=p.score;return{order:rpRank(S),score}}
-const EXPORT={RP_N,RP_GOAL,RP_MAX,RP_STY,RP_K,rpBeat,rpWin,rpNew,rpDeclare,rpPlay,rpPost,rpGuess,rpBotPlay,rpBotDecl,rpRank,rpDraw,rpSim};
+const EXPORT={RP_N,RP_GOAL,RP_MAX,RP_STY,RP_K,rpBeat,rpWin,rpNew,rpDeclare,rpPlay,rpPost,rpGuess,rpVal,rpSoft,rpBotPlay,rpBotDecl,rpRank,rpDraw,rpSim};
 // CORE END
 
 // 손 그림(금색 선): 바위·보·가위
@@ -80,6 +86,7 @@ const WIN={greedy:'역시 내가 가져간다.',safe:'조금씩 챙깁니다.',c
 LS.register({
   id:'rps',title:'선언 가위바위보',cat:'cliff',players:2,range:[2,2],sim:rpSim,
   desc:'낼 손을 먼저 말하고 몰래 내요. 말한 대로 이기면 2점, 거짓으로 이기면 1점.',
+  goal:`먼저 ${RP_GOAL}점 모으기`,core:["먼저 낼 손을 말해요. 거짓말도 돼요.","그다음 진짜 낼 손을 몰래 골라 함께 공개해요.","말한 대로 이기면 2점, 다른 손으로 이기면 1점."],
   rules:`<ol><li>매 판 먼저 <b>낼 손을 말해요</b>. 둘이 몰래 골라 함께 공개해요. 거짓말이어도 돼요.</li>
 <li>그다음 <b>실제로 낼 손</b>을 몰래 골라 함께 공개해요.</li>
 <li>말한 손 그대로 내서 이기면 <b>2점</b>, 다른 손으로 이기면 <b>1점</b>이에요.</li>

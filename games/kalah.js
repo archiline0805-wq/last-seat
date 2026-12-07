@@ -3,8 +3,8 @@
 // 칸 번호: 0~5 = 0번 사람 구멍(뿌리는 차례대로), 6 = 0번 창고, 7~12 = 1번 사람 구멍, 13 = 1번 창고. 이 순서로 돈다.
 // 구멍 i의 맞은편은 12-i.
 const KA_SEEDS=4;
-// 봇 실력: 3=강함(9수 앞) 2=보통(4수 앞) 1=약함(2수 앞 + 가끔 아무 데나)
-const KA_LV={calc:3,fox:3,greedy:2,bluff:2,loyal:2,safe:1,coward:1};
+// 봇 실력: 3=강함(9수 앞) 2=보통(4수 앞) 1=약함(2수 앞 + 가끔 아무 데나 — 12-07부터 안 씀: 조금만 약해도 생각하는 사람에게 80~98% 져서 노아·코코도 보통)
+const KA_LV={calc:3,fox:3,greedy:2,bluff:2,loyal:2,safe:2,coward:2};
 const KA_LVN=['','약함','보통','강함'],KA_DEPTH=[0,2,4,9];
 const kaStore=p=>p?13:6;
 function kaNew(R,players){const b=Array(14).fill(KA_SEEDS);b[6]=b[13]=0;const first=R()<.5?0:1;
@@ -79,12 +79,13 @@ LS.register({
   id:'kalah',title:'만칼라',cat:'final',players:2,range:[2,2],
   sim(R,players){const S=kaNew(R,players);while(!S.over)kaPlay(S,kaBot(S,S.P[S.turn].type));return kaResult(S)},
   desc:'구멍의 씨앗을 뿌려 내 창고에 더 많이 모으는 전통 놀이(칼라).',
+  goal:"내 창고에 씨앗을 더 많이",core:["내 구멍을 누르면 씨앗을 한 알씩 다음 칸으로 뿌려요.","마지막 씨앗이 내 창고에 들어가면 한 번 더 둬요.","마지막 씨앗이 내 빈 구멍에 떨어지면 맞은편 씨앗까지 잡아요."],
   rules:`<ol><li>구멍 6개씩, 구멍마다 씨앗 4개로 시작해요. <b>왼쪽 줄과 아래 창고</b>가 내 것이에요. 누가 먼저 둘지는 무작위예요.</li>
 <li>내 구멍 하나를 누르면 씨앗을 모두 집어 <b>다음 칸부터 한 알씩</b> 뿌려요(내 줄은 아래로, 상대 줄은 위로). 상대 창고는 건너뛰어요.</li>
 <li>마지막 씨앗이 <b>내 창고</b>에 들어가면 한 번 더 둬요.</li>
 <li>마지막 씨앗이 <b>내 쪽 빈 구멍</b>에 떨어지고 맞은편에 씨앗이 있으면, 둘 다 잡아 내 창고에 넣어요.</li>
 <li>어느 한쪽 구멍 6개가 모두 비면 끝나요. 남은 씨앗은 각자 창고로 가고, 창고가 많은 쪽이 이겨요. 동점이면 후수가 이겨요.</li>
-<li>상대 실력은 성격 따라 달라요. 레오·루나는 강함, 맥스·조커·케이는 보통, 노아·코코는 약함.</li></ol>`,
+<li>상대 실력은 성격 따라 달라요. 레오·루나는 강함, 나머지는 보통이에요.</li></ol>`,
   intro:{kick:'FINAL 04',slides:[
     {art:`<div class="tcard"><div class="kick">FINAL 04</div><div class="tt serif">만칼라</div><div class="ts">FINAL · 1:1 대결</div><div class="ln2"></div></div>`,line:'결승 네 번째 보드, 만칼라를 소개하겠습니다.'},
     {art:boardHTML([0,5,5,5,5,4,0,4,4,4,4,4,4,0],DL,{sm:1,cls:{0:'kalah-src',1:'kalah-hot',2:'kalah-hot',3:'kalah-hot',4:'kalah-hot'}}),

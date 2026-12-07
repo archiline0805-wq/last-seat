@@ -93,6 +93,7 @@ LS.register({
   id:'council',title:'의자 회의',cat:'main',players:8,range:[3,8],
   sim(R,players){const S=coSim(R,players),score={};for(const p of S.P)score[p.id]=p.chips;return{order:coRank(S),score}},
   desc:'의장이 칩 나누는 안을 내고 모두 몰래 찬반 투표. 과반이면 통과.',
+  goal:"통과될 안을 내고 칩 모으기",core:["돌아가며 의장이 되어 칩을 누구에게 몇 개 줄지 안을 내요.","모두 몰래 찬성·반대. 찬성이 절반을 넘으면 안대로 나눠요.","부결되면 칩은 사라지고 의장이 벌금을 내요."],
   rules:`<ol><li>모두 칩 ${CO_START}개로 시작해요. 돌아가며 한 사람씩 <b>의장</b>이 돼요.</li>
 <li>의장은 칩 ${CO_POT}개를 <b>누구에게 몇 개</b> 줄지 안을 내요. 남는 건 의장 몫이에요.</li>
 <li>모두 <b>몰래</b> 찬성/반대를 골라요. 의장은 늘 찬성이에요.</li>

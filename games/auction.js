@@ -70,6 +70,7 @@ LS.register({
   sim(R,players){const S=auNew(R,players);while(S.round<AU_ROUNDS){const b={};for(const p of S.P)b[p.id]=auBotBid(S,p);auPlay(S,b)}
     const score={};for(const p of S.P)score[p.id]=auScore(p);return{order:auRank(S),score}},
   desc:'보물 상자를 몰래 입찰. 1등이 갖고, 1등이 낸 칩은 2등에게.',
+  goal:"보물 점수 + 남은 칩을 가장 많이",core:["상자마다 모두 몰래 칩을 걸어요(0칩도 돼요).","가장 많이 건 사람이 상자를 가져가요.","1등이 건 칩은 2등이 받아요. 2등을 노려도 돼요."],
   rules:`<ol><li>상자 6개가 차례로 나옵니다. 상자 숫자가 보물 점수예요.</li>
 <li>모두 칩 15개로 시작해 <b>몰래</b> 입찰해요(0칩도 됨).</li>
 <li>가장 많이 낸 사람이 상자를 가져가고, 낸 칩은 <b>2등에게</b> 넘어가요. 2등이 여럿이면 똑같이 나눠요.</li>

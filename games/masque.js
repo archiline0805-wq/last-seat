@@ -120,6 +120,7 @@ LS.register({
   id:'masque',title:'가면 무도회',cat:'main',players:8,range:[5,8],
   sim(R,players){const S=mqSim(R,players),score={};for(const p of S.P)score[p.id]=mqScore(p);return{order:mqRank(S),score}},
   desc:'숨은 도둑과 탐정. 방문과 고발로 정체를 밝혀요.',
+  goal:"칩을 가장 많이(도둑은 끝까지 숨기)",core:["몰래 도둑 1명·탐정 1명, 나머지는 손님이에요.","매 라운드 한 사람을 찾아가요. 서로 찾아가면 둘 다 +1, 도둑이 오면 −1.","3라운드마다 고발 투표. 도둑을 잡으면 도둑 칩을 나눠요."],
   rules:`<ol><li>몰래 <b>도둑 1</b>, <b>탐정 1</b>, 나머지는 <b>손님</b>이에요. 모두 칩 ${MQ_START}개로 시작해요.</li>
 <li>매 라운드 모두 한 사람을 <b>몰래 찾아가요</b>. 서로 찾아가면 둘 다 칩 1개를 받아요.</li>
 <li>도둑이 찾아간 사람은 <b>칩 1개를 도둑맞아요</b>. 도둑은 안 훔치고 손님인 척해도 돼요. 털린 사람은 그 라운드에 누가 찾아왔는지 알아요.</li>

@@ -72,6 +72,7 @@ LS.register({
   sim(R,players){const S=blNew(R,players);while(!blOver(S)){const c=S.P[blWho(S)],q=S.P[blResp(S)],cl=blBotClaim(S,c);blPlay(S,cl.card,cl.N,blBotDoubt(S,q,c,cl.N))}
     const score={};for(const p of S.P)score[p.id]=p.chips;return{order:blRank(S),score}},
   desc:'엎은 카드로 큰소리치고, 믿을지 의심할지.',
+  goal:"속이고 간파해 칩을 가장 많이",core:["내 차례엔 카드를 엎어 내며 \"N 이상\"이라고 말해요. 거짓말도 돼요.","왼쪽 사람은 믿거나(칩을 줌) 의심해요(카드를 뒤집음).","뒤집었을 때 말이 맞으면 의심한 쪽이, 틀리면 말한 쪽이 2배를 물어요."],
   rules:`<ol><li>카드는 1~9가 네 장씩 36장. 모두 <b>칩 ${BL_START}개</b>와 카드 ${BL_HAND}장을 받고 ${BL_ROUNDS}바퀴 돌아요.</li>
 <li>내 차례: <b>참가비 1칩</b>을 판돈에 내고, 카드 한 장을 엎어 내며 "<b>N 이상</b>"(3~9)이라고 말해요. 거짓말도 돼요.</li>
 <li>왼쪽 사람이 <b>믿으면</b> 카드는 끝까지 비밀이고, 그 사람이 나에게 칩을 줘요(${PAYTXT}).</li>

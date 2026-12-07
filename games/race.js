@@ -69,6 +69,7 @@ LS.register({
   id:'race',title:'몰래 응원 경주',cat:'main',players:8,range:[3,8],
   sim(R,players){const S=rcSim(R,players),score={};for(const p of S.P)score[p.id]=rcScore(S,p);return{order:rcRank(S),score}},
   desc:'응원할 말을 숨기고 밀어 주고 끌어내리기.',
+  goal:"응원한 말 두 마리가 앞서게",core:["처음에 응원할 말 2마리를 몰래 정해요.","내 차례엔 말 하나를 +2칸, 다른 말 하나를 −1칸 움직여요.","누가 무엇을 움직였는지는 보여요. 응원한 말은 끝까지 비밀이에요."],
   rules:`<ol><li>말 ${RC_H}마리가 ${RC_LEN}칸 결승선으로 달려요.</li>
 <li>시작할 때 <b>응원할 말 2마리</b>를 몰래 정해요.</li>
 <li>내 차례에 아무 말 하나를 <b>+2칸</b>, 다른 말 하나를 <b>−1칸</b> 움직여요(0칸인 말은 그대로).</li>

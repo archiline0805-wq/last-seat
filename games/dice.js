@@ -63,6 +63,7 @@ LS.register({
   id:'dice',title:'주사위 거짓말',cat:'main',players:8,range:[3,8],
   sim(R,players){const S=diNew(R,players);diFinish(S);return{order:diRank(S),score:{}}},
   desc:'숨긴 주사위로 선언을 올리거나 의심하는 전통 놀이.',
+  goal:"주사위를 끝까지 지키기",core:["모두 주사위를 숨기고 내 것만 봐요. 1은 아무 눈으로나 세요.","차례대로 \"4가 5개 이상\"처럼 모두의 주사위를 두고 말을 올려요.","못 믿겠으면 의심! 틀린 쪽이 주사위 1개를 잃어요."],
   rules:`<ol><li>전통 놀이 <b>라이어스 다이스</b>예요. 모두 주사위 ${DI_DICE}개를 컵 안에서 굴리고 <b>내 것만</b> 봐요.</li>
 <li>차례대로 "<b>4가 5개 이상</b>"처럼 <b>모든 사람의 주사위</b>를 두고 선언해요. 눈은 2~6만 말해요.</li>
 <li><b>1은 만능</b>이에요. 어느 눈으로도 세요.</li>

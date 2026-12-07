@@ -70,6 +70,7 @@ LS.register({
   sim(R,players){const S=vaNew(R,players);while(!vaOver(S)){vaTurn(S,S.turn);vaNext(S)}vaEnd(S);
     return{order:vaRank(S),score:Object.fromEntries(S.P.map(p=>[p.id,p.chips]))}},
   desc:'숫자 3개 비밀번호를 서로 노리는 추리 대결. 남이 넣어 본 번호도 다 보여요.',
+  goal:"남의 금고를 열어 칩을 가장 많이",core:["모두 서로 다른 숫자 3개로 내 금고를 잠가요.","차례마다 남의 금고에 번호를 넣어 봐요. ●=자리까지 맞음, ○=숫자만 맞음.","남이 넣은 번호와 힌트도 다 보여요. 열면 주인 칩을 가져와요."],
   rules:`<ol><li>모두 <b>서로 다른 숫자 3개</b>(0~9)로 내 금고를 잠가요. 칩 ${VA_START}개로 시작해요.</li>
 <li>내 차례에 남의 금고 하나를 골라 번호를 넣어 봐요. 힌트: <b>●</b> 숫자·자리 모두 맞음, <b>○</b> 숫자만 맞고 자리가 다름.</li>
 <li>누가 어느 금고에 무엇을 넣었는지, 힌트까지 <b>모두에게 공개</b>돼요. 남의 힌트로 내가 열 수도 있어요.</li>

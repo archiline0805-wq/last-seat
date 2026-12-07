@@ -58,7 +58,7 @@ function szHyp(S,p,T){const o=3-p,{Q,ma,mb}=T,n=mb.length,H={},last=S.hist[S.his
 function szLearn(S,p,m){const P=S.pend[p];S.pend[p]=null;if(!S.lw[p])S.lw[p]={};const k=P.mb.indexOf(m);if(k<0)return;
   for(const h in P.H)S.lw[p][h]=(S.lw[p][h]||0)+Math.log(Math.max(1e-3,P.H[h][k]))}
 // 봇 실력: s 강함 / m 보통 / w 약함. t=무작위 폭(점수 차 단위), miss=아무 데나, learn=상대 버릇 배우기
-const SZ_LV={s:{t:.25,eps:.3,miss:0,learn:1},m:{t:.6,eps:.3,miss:.08,learn:.5},w:{t:.9,eps:.3,miss:.15,learn:.2}}; // eps: 최선과 이만큼 안쪽인 수는 똑같이 무작위
+const SZ_LV={s:{t:.25,eps:.3,miss:0,learn:1},m:{t:.6,eps:.3,miss:.08,learn:.5},w:{t:.85,eps:.3,miss:.13,learn:.25}}; // eps: 최선과 이만큼 안쪽인 수는 똑같이 무작위
 const szLevel=t=>({calc:'s',fox:'s',safe:'w',coward:'w'})[t]||'m';
 // 성격: 욕심=가장 큰 의자 쪽, 여우=빼앗기 좋아함, 겁쟁이=상대 옆으로 안 감
 function szTilt(S,p,type,m){const d=szDest(S.pos[p],m),o=3-p;
@@ -103,6 +103,7 @@ LS.register({
     const side={1:players[0],2:players[1]},S=szGame(R,side),w=szWinner(S),a=szScore(S,1),b=szScore(S,2);
     const order=w===2?[side[2].id,side[1].id]:[side[1].id,side[2].id];
     return{order,score:{[side[1].id]:a,[side[2].id]:b},draw:!w}},
+  goal:"끝날 때 의자 점수를 더 많이",core:["둘이 몰래 갈 칸(한 칸 또는 제자리)을 골라 함께 움직여요.","의자에 들어가면 차지하고, 상대 의자에 들어가면 빼앗아요.","같은 칸으로 가면 둘 다 제자리로. 앉아 버티면 지켜요."],
   rules:`<ol><li>5×5 판에 의자 9개가 있어요. 가운데는 <b>3점</b>, 나머지는 1점이나 2점이에요.</li>
 <li>말은 각자 하나, 맞은편 구석에서 시작해요.</li>
 <li>매 라운드 둘이 <b>몰래</b> 갈 칸을 골라요(위·아래·왼쪽·오른쪽 한 칸 또는 제자리). 그리고 함께 움직여요.</li>

@@ -608,30 +608,23 @@ async function day(){
   return day();
 }
 
+// 소개는 3장만: 하루 흐름만 먼저 말하고 금고·투표·방패는 그 단계가 올 때 창에서 설명한다(대표 12-07 '게임 설명이 어렵다'). 마지막 장 그림은 요약 카드(SUMS)
+const SV_SUM={goal:'일곱 밤을 버텨 마지막 한 사람 되기',core:['낮 게임 1등은 그날 밤 방패를 받고, 꼴찌는 밤에 1:1 승부를 해요.','저녁엔 투표로 후보 둘을 뽑고, 꼴찌가 그중 한 명과 붙어요. 진 사람이 떠나요.','칩으로 방패를 살 수 있어요. 마지막 둘은 세 판 중 두 판으로 결승을 치러요.']};
 const INTRO_SV=()=>({kick:'SURVIVAL',slides:[
   {art:`<div class="tcard"><div class="kick">SURVIVAL</div><div class="tt serif">일곱 밤</div><div class="ts">SURVIVAL · 참가자 8인</div><div class="ln2"></div></div>`,
    line:'지금부터 일곱 밤의 서바이벌을 시작합니다.'},
-  {art:`<div class="tlw"><div class="tl"><span>아침</span>›<span>낮</span>›<span>저녁</span>›<span>밤</span></div><div class="tlb">= 하루 · 매일 밤 한 명이 떠납니다</div></div>`,
-   line:'하루는 아침, 낮, 저녁, 밤으로 흘러갑니다.',memo:'밤마다 한 사람의 의자가 치워집니다.'},
-  {art:`<div class="tlw"><div class="castrow">${CAST.slice(0,6).map(p=>mono(p)).join('')}</div><div class="tlb">칩 ${SV_JP}개씩 → 금고 × 3 → 모두 똑같이</div></div>`,
-   line:'아침에는 공동 금고에 칩을 넣을지 몰래 정합니다.',memo:'절반 이상이 넣으면 세 배로 나눠 갖고, 넣은 사람 중 한 명은 숨은 방패를 받습니다.'},
-  {art:`<div class="tlw"><div class="kick">MAIN GAME</div><div class="tlb">1등 🛡 방패 · 칩 +4 / +2 / +1</div></div>`,
-   line:'낮에는 모두가 메인 게임을 합니다. 1등은 그날 밤 방패를 받습니다.',memo:`칩 ${SV_SHIELD}개부터 방패를 살 수도 있습니다. 살 때마다 값이 오릅니다.`},
-  {art:`<div class="tlw"><div class="tl"><span>투표</span>›<span>후보 둘</span>›<span>지목</span></div><div class="tlb">지목당한 사람이 게임을 고릅니다</div></div>`,
-   line:'저녁에는 모두가 한 표씩 던져 후보 둘을 가립니다.',memo:'밤에는 꼴찌가 후보 중 한 명을 지목하고, 1:1 벼랑 끝 승부에서 진 사람이 떠납니다.'},
-  {art:`<div class="win1"><div class="bc">${CHAIR}</div><div class="kick">EMPTY CHAIR</div></div>`,
-   line:'떠나는 사람은 빈 의자 표를 남깁니다. 그 표는 매일 저녁 투표에 더해집니다.',memo:'치워진 의자의 칩은 우승 상금으로 쌓입니다. 탈락해도 한 번은 재도전 방에서 돌아올 수 있습니다.'},
-  {art:`<div class="tlw"><div class="castrow">${CAST.map((p,i)=>mono(p).replace('">',`;animation-delay:${i*80}ms">`)).join('')}</div><div class="kick">PLAYERS 8</div></div>`,
-   line:'그럼, 서바이벌을 시작하겠습니다.',memo:'셋이 남으면 상금을 나눌지 투표합니다. 둘이 남으면 배심원 표를 받고 세 판 중 두 판으로 결승을 치릅니다.'},
+  {art:`<div class="tlw"><div class="tl"><span>아침</span>›<span>낮</span>›<span>저녁</span>›<span>밤</span></div><div class="tlb">금고 › 메인 게임 › 투표 › 1:1 승부</div><div class="tlb">= 하루 · 매일 밤 한 명이 떠납니다</div></div>`,
+   line:'하루는 아침 금고, 낮 게임, 저녁 투표, 밤 1:1 승부로 흐릅니다.',memo:'처음 보는 단계는 그때마다 짧게 알려 드립니다.'},
+  {art:'',line:'그럼, 서바이벌을 시작하겠습니다.'},
 ]});
-function rules(){openDlg(`<h3>서바이벌 규칙</h3><ol>
+function rules(){SUMS.survival=SV_SUM;INTRO.survival=INTRO.survival||INTRO_SV();openDlg(`<h3>서바이벌 규칙</h3>${ruleBody(SV_SUM,`<ol>
 <li>모두 칩 ${SV_START}개로 시작합니다. 하루는 아침·낮·저녁·밤입니다.</li>
 <li><b>아침 공동 금고</b>: 칩 ${SV_JP}개를 넣을지 몰래 정합니다. 절반 이상이 넣으면 넣은 칩의 3배를 모두가 똑같이 나누고, 넣은 사람 중 한 명이 <b>숨은 방패</b>를 받습니다. 모자라면 넣은 칩은 사라집니다.</li>
 <li><b>낮 메인 게임</b>: 1·2·3등은 칩 4·2·1개, 1등은 그날 밤 <b>방패</b>. 방패는 칩 ${SV_SHIELD}개부터 살 수 있고, 살 때마다 3개씩 비싸지며 이틀 연속은 안 됩니다.</li>
 <li><b>저녁 투표</b>(5명 이상): 방패 없는 사람에게 한 표씩. 빈 의자 표를 더해 1·2위가 후보입니다. 후보가 숨은 방패를 꺼내면 다음 순위가 올라옵니다. 이틀 연속 후보였던 사람은 하루 쉽니다.</li>
 <li><b>밤</b>: 꼴찌가 후보 중 한 명을 지목하고(4명 이하면 투표 없이), 지목당한 사람이 게임을 골라 1:1 벼랑 끝. 진 사람은 떠나며 <b>빈 의자 표</b>를 남기고, 칩은 우승 상금이 됩니다.</li>
 <li><b>셋이 남은 아침</b>: 셋 다 찬성하면 공동 우승(상금을 셋이 나눔). 탈락하면 <b>재도전 방</b>에서 한 번 돌아올 수 있습니다.</li>
-<li><b>결승</b>: 배심원 표를 더 받은 쪽이 첫 판 보드를 고르고, 비기면 이깁니다. 세 판 중 두 판을 먼저 이기면 <b>LAST SEAT</b>.</li></ol>
+<li><b>결승</b>: 배심원 표를 더 받은 쪽이 첫 판 보드를 고르고, 비기면 이깁니다. 세 판 중 두 판을 먼저 이기면 <b>LAST SEAT</b>.</li></ol>`)}
 <button class="btn" data-close>알겠어요</button><button class="btn ghost" data-intro="survival" style="margin-top:8px">딜러 설명 다시 보기</button>`)}
 async function begin(resume){
   await GREADY;
@@ -639,7 +632,7 @@ async function begin(resume){
   for(let i=0;i<50&&PLAN.some(x=>x.f&&!GAMES[x.id]);i++)await new Promise(r=>setTimeout(r,100));
   const s=resume?load():null;st=s||svNew();if(!s)clear();
   if(AUTO&&!s&&/[?&]svout/.test(location.search)){svOut(st,'me');st.retry=true} // 화면 시험 전용: 처음부터 탈락한 채 관전 흐름 돌리기
-  run={dead:false};const R=run;INTRO.survival=INTRO.survival||INTRO_SV();
+  run={dead:false};const R=run;INTRO.survival=INTRO.survival||INTRO_SV();SUMS.survival=SV_SUM;
   dom();q('.sv-talk').innerHTML='';
   if(!s&&!AUTO)await new Promise(r=>openIntro('start','survival',r));
   if(R.dead)return;

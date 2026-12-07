@@ -45,7 +45,7 @@ function tgEval(S){const b=S.b;let mob=0,stuck=0;const ex=new Set();
   return S.cap*120+ex.size*35+mob*3-stuck*25}
 // 봇 실력: s 강함 / m 보통 / w 약함(얕게 + 실수). n=한 수에 볼 수 있는 판 수(폰에서 1초 안). noise=비슷한 수 중 무작위
 // 12-06 '생각하는 사람'(3수 앞, 실수 4%)이 봇 평균 상대 55~70% 이기게 낮춤(전: 강함 9수 앞 → 사람 평균 33%)
-const TG_LV={s:{d:3,n:5000,noise:10,err:0},m:{d:2,n:2500,noise:40,err:.1},w:{d:1,n:600,noise:60,err:.3}};
+const TG_LV={s:{d:3,n:5000,noise:10,err:0},m:{d:2,n:2500,noise:40,err:.1},w:{d:2,n:1350,noise:52,err:.2}};
 const tgLevel=t=>({calc:'s',fox:'s',safe:'w',coward:'w'})[t]||'m';
 // 미니맥스(알파베타, 반복 깊이). k=읽는 양 배율(봇끼리 빠른 판은 줄임). seen=이 판에 나온 판 수(반복 무승부를 알고 피하거나 노림)
 function tgThink(S,lv,R,k=1,seen=null){
@@ -108,13 +108,14 @@ LS.register({
   sim(R,players){players=players.map(p=>({...p,type:p.type||'calc'})); // 나는 type이 없으면 calc
     const a=R()<.5,side={2:players[a?0:1],1:players[a?1:0]},{o}=tgGame(R,side,.35),w=tgWinner(o);
     const order=[side[w].id,side[3-w].id];return{order,score:{[order[0]]:o==='D'?0:1,[order[1]]:0},draw:o==='D'}},
+  goal:"호랑이는 5마리 잡기, 염소는 가두기",core:["맡을 편은 무작위예요. 염소는 20마리를 다 놓은 뒤에 움직여요.","모두 선을 따라 한 칸씩. 호랑이는 염소를 뛰어넘어 잡아요.","호랑이가 모두 못 움직이게 가두면 염소가 이겨요."],
   rules:`<ol><li>네팔 전통 놀이 <b>바그찰</b>이에요. 나는 호랑이 4마리 또는 염소 20마리 중 하나를 맡아요(무작위).</li>
 <li>호랑이는 네 귀에서 시작해요. <b>염소가 먼저</b>, 한 번에 한 마리씩 빈 점에 놓아요. 20마리를 다 놓은 뒤에야 염소도 움직여요.</li>
 <li>모두 <b>선을 따라 이웃한 빈 점</b>으로 한 칸씩 움직여요. 대각선은 선이 그어진 점에서만 가요.</li>
 <li>호랑이는 이웃한 염소를 한 줄로 <b>뛰어넘어</b> 건너편 빈 점에 내려앉으며 잡아요(한 번에 한 마리).</li>
 <li>염소 <b>5마리</b>를 잡으면 호랑이 승. 호랑이가 <b>모두 못 움직이게</b> 가두면 염소 승이에요.</li>
 <li>양쪽 합쳐 <b>${TG_LIMIT}수</b>가 지나거나 같은 판이 세 번 나오면 무승부예요. 무승부는 끝까지 버틴 <b>염소 쪽이 순위에서 앞서요</b>.</li>
-<li>상대 실력은 성격 따라 달라요. 레오·루나는 더 멀리 읽고, 노아·코코는 실수가 잦아요.</li></ol>`,
+<li>상대 실력은 성격 따라 달라요. 레오·루나는 더 멀리 읽고, 노아·코코는 가끔 실수해요.</li></ol>`,
   intro:{kick:'FINAL 01',slides:[
     {art:`<div class="tcard"><div class="kick">FINAL 01</div><div class="tt serif">호랑이와 염소</div><div class="ts">FINAL · 1:1 BOARD</div><div class="ln2"></div></div>`,line:'결승 보드, 첫 번째 게임을 소개하겠습니다.'},
     {art:`<div class="tiger-introw">${tgMini([0,4,20,24].map(i=>tgAt(i,2)).join(''))}<div class="tiger-stack">${tgPc(1)}<b>×20</b></div></div>`,

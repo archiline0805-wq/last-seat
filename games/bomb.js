@@ -8,7 +8,7 @@ const BX_AVG=BX_VALS.reduce((a,b)=>a+b,0)/9;
 function bxNew(R,players){
   if(players.length!==2)throw new Error('폭탄 상자는 2명');
   return{R,set:0,hist:[],first:R()<.5?0:1,
-    P:players.map(p=>({id:p.id,type:p.type||'calc',me:!!p.me,chips:0,booms:0,got:0}))};
+    P:players.map(p=>({id:p.id,type:p.type||'calc',me:!!p.me,chips:0,booms:0,got:0,m:[R(),R(),R(),R()]}))};
 }
 // 이번 세트: 짝수 세트는 first가 숨긴다
 function bxDeal(S){
@@ -43,7 +43,11 @@ function bxEnd(S,M,kind){
 // 봇 성격: t=참말 비율, a=큰 상자에 숨기는 정도, tr=힌트 믿는 정도, th=멈춤 문턱(클수록 일찍 멈춤), tp=무작위 폭
 const BX_TY={greedy:{t:.35,a:.35,tr:.45,th:-1.2,tp:.8},safe:{t:.5,a:.15,tr:.45,th:.5,tp:.6},calc:{t:.4,a:.25,tr:.4,th:0,tp:.4},
   bluff:{t:.2,a:.3,tr:.35,th:-.5,tp:.8},loyal:{t:.7,a:.2,tr:.6,th:.3,tp:.6},fox:{t:.35,a:.3,tr:.3,th:0,tp:.5},coward:{t:.5,a:0,tr:.45,th:.8,tp:.6}};
-const bxTy=p=>BX_TY[p.type]||BX_TY.calc;
+// mood=경기마다 성향 세기를 흔드는 폭(참말·큰 상자·믿음·멈춤, m은 경기 시작 때 정한 0~1, 나는 안 흔듦), tell=의리·겁쟁이가 거짓말할 때 티 날 확률,
+// ftell=참말인데도 긴장해 같은 말이 나올 확률, loy=의리가 상대 지난 힌트(참·거짓)를 갚을 때 참말 비율, hab=그 밖의 봇이 상대의 큰 상자 버릇에 맞받는 정도
+const BX_K={mood:[.3,.3,.3,.8],tell:.4,ftell:.2,loy:[.7,.35],hab:.2};
+const bxTy=p=>{const s=BX_TY[p.type]||BX_TY.calc,m=p.m,k=BX_K.mood;
+  return p.me||!m?s:{...s,t:s.t+k[0]*(m[0]-.5),a:s.a+k[1]*(m[1]-.5),tr:s.tr+k[2]*(m[2]-.5),th:s.th+k[3]*(m[3]-.5)}};
 const bxW=(w,R)=>pickW(w,R);
 // 여는 사람이 힌트를 얼마나 믿는지: 성격 + 이 숨기는 사람의 지난 힌트(세트 끝에 공개된 참·거짓)
 function bxTrust(S,M,p){
@@ -74,10 +78,10 @@ function bxHabit(S,o){
 // 봇이 숨기기: 참말 여부 → 폭탄 자리(큰 상자 쪽으로 기울기) → 힌트 줄
 function bxBotHide(S,M,p){
   const st=bxTy(p),o=M.opener,R=S.R,hb=bxHabit(S,o);let t=st.t,a=st.a;
-  if(p.type==='loyal'){const last=S.hist.filter(h=>h.hider===o.id).at(-1);t=last?(last.truth?.9:.15):st.t} // 의리: 상대가 참말이면 참말로 갚는다
+  if(p.type==='loyal'){const last=S.hist.filter(h=>h.hider===o.id).at(-1);t=last?BX_K.loy[last.truth?0:1]:st.t} // 의리: 상대가 참말이면 대개 참말로, 거짓이면 대개 거짓으로 갚는다
   // 계산·여우: 힌트를 믿고 줄 밖만 여는 상대에겐 거짓, 줄 안을 여는 상대에겐 참말. 큰 상자부터 여는 상대면 큰 상자에
-  if(hb&&(p.type==='calc'||p.type==='fox')){t+=(p.type==='fox'?1.3:.9)*(2/3-hb.tr);a+=.4*hb.big}
-  if(hb&&p.type==='greedy')a+=.2*hb.big;
+  if(hb&&(p.type==='calc'||p.type==='fox'))t+=(p.type==='fox'?1.3:.9)*(2/3-hb.tr);
+  if(hb)a+=({calc:.4,fox:.4,greedy:.2}[p.type]??BX_K.hab)*hb.big; // 나머지 봇도 상대가 큰 상자부터 여는 버릇엔 조금 맞받는다
   t=Math.min(.95,Math.max(.05,t));
   const truth=R()<t,bomb=bxW(M.vals.map(v=>Math.exp(a*(v-BX_AVG))),R);
   const ls=BX_LINES.map((l,k)=>k).filter(k=>BX_LINES[k].includes(bomb)===truth);
@@ -86,16 +90,16 @@ function bxBotHide(S,M,p){
   const hint=ls[bxW(ls.map(k=>truth?1:Math.exp(-.25*sum(k))),R)];
   return{bomb,hint};
 }
-// 힌트 줄 때 봇 한마디: 의리·겁쟁이는 거짓말할 때 티가 난다(70%)
+// 힌트 줄 때 봇 한마디: 의리·겁쟁이는 거짓말할 때 가끔 티가 나지만, 참말인데도 긴장해 같은 말이 나올 때가 있다
 function bxLine(p,truth,R){
-  const tell=R()<.7;
+  const tell=truth?R()<BX_K.ftell:R()<BX_K.tell;
   switch(p.type){
     case'greedy':return'그 줄은 피하는 게 좋아.';
     case'safe':return'힌트대로 가세요.';
     case'bluff':return R()<.5?'믿어도 돼, 진짜야!':'이건 백 퍼센트 진짜!';
-    case'loyal':return truth||!tell?'정직하게 말했어요.':'…믿어 주세요.';
+    case'loyal':return!tell?'정직하게 말했어요.':'…믿어 주세요.';
     case'fox':return R()<.5?'믿든 말든 자유야.':'이번엔 어떨까?';
-    case'coward':return truth||!tell?'그 줄 조심하세요.':'저, 정말이에요…';
+    case'coward':return!tell?'그 줄 조심하세요.':'저, 정말이에요…';
     default:return'확률은 반반입니다.';
   }
 }
@@ -110,7 +114,7 @@ function bxSim(R,players){
     while(!M.res){const i=bxBotOpen(S,M,M.opener);if(i<0)bxStop(S,M);else bxOpen(S,M,i)}}
   const score={};for(const p of S.P)score[p.id]=p.chips;return{order:bxRank(S).order,score};
 }
-const EXPORT={BX_SETS,BX_VALS,BX_BONUS,BX_LINES,BX_LN,BX_TY,bxNew,bxDeal,bxHide,bxOpen,bxStop,bxTrust,bxBelief,bxGains,bxBotOpen,bxBotHide,bxHabit,bxLine,bxRank,bxSim};
+const EXPORT={BX_SETS,BX_VALS,BX_BONUS,BX_LINES,BX_LN,BX_TY,BX_K,bxNew,bxDeal,bxHide,bxOpen,bxStop,bxTrust,bxBelief,bxGains,bxBotOpen,bxBotHide,bxHabit,bxLine,bxRank,bxSim};
 // CORE END
 
 const BOMB=`<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="14" r="7" fill="currentColor"/><path d="M15 8.5l2-2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M17.5 5.5q1.5-2 3.5-1" fill="none" stroke="#e0b65a" stroke-width="1.6" stroke-linecap="round"/><circle cx="8.6" cy="11.6" r="1.6" fill="#fff" opacity=".35"/></svg>`;
@@ -123,6 +127,7 @@ const MINI=(o={})=>`<div class="bomb-mini">${[3,1,4,2,5,1,4,2,3].map((v,i)=>`<sp
 LS.register({
   id:'bomb',title:'폭탄 상자',cat:'cliff',players:2,range:[2,2],sim:bxSim,
   desc:'한 사람은 폭탄을 숨기고 힌트를, 한 사람은 상자를 열다 멈춰요. 힌트는 거짓일 수도.',
+  goal:"폭탄을 피해 칩을 상대보다 많이",core:["숨기는 사람은 폭탄을 넣고 \"○○줄에 있다\" 힌트를 줘요(거짓말도 돼요).","여는 사람은 상자를 하나씩 열어 칩을 모으다 언제든 멈춰요.","폭탄을 열면 그 세트에 모은 칩을 다 잃어요. 역할은 번갈아 해요."],
   rules:`<ol><li>상자 9개에 칩 1~5개가 적혀 있어요. 둘이 번갈아 숨기고 열어요(모두 ${BX_SETS}세트).</li>
 <li>숨기는 사람은 한 상자에 몰래 <b>폭탄</b>을 넣고 "폭탄은 ○○줄에 있다"는 <b>힌트</b>를 줘요. 거짓말이어도 돼요.</li>
 <li>힌트가 참이었으면 숨긴 사람이 칩 ${BX_BONUS}개를 받아요.</li>

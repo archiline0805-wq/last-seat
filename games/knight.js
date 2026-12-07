@@ -41,17 +41,17 @@ LS.register({
   id:'knight',title:'나이트 투어',cat:'puzzle',players:1,range:[1,1],
   sim:knSim,
   desc:'체스 나이트 하나로 판의 모든 칸을 한 번씩.',
+  goal:"모든 칸을 한 번씩 밟기",core:["나이트는 L자로만 움직여요(곧게 두 칸 + 옆으로 한 칸).","밟은 칸에는 다시 못 가요. 갈 수 있는 칸엔 점이 보여요.","막히면 되돌리기. 5×5는 3분, 6×6은 4분 안에 풀어요."],
   rules:`<ol><li>나이트는 <b>L자</b>로만 움직여요(두 칸 곧게 + 옆으로 한 칸).</li>
 <li>★ 시작 칸에서 출발해 <b>모든 칸을 한 번씩</b> 밟으면 성공이에요.</li>
 <li>갈 수 있는 칸에는 점이 보여요. 밟은 칸에는 다시 못 가요.</li>
 <li>막히면 <b>되돌리기</b>(한 칸씩)나 <b>처음부터</b>를 눌러요.</li>
-<li>5×5는 3분, 6×6은 4분. 힌트는 한 번이에요.</li>
-<li>요령: 갈 곳이 적은 구석·가장자리 칸부터 밟아요.</li></ol>`,
+<li>5×5는 3분, 6×6은 4분. 힌트는 한 번이에요.</li></ol>`,
   intro:{kick:'PUZZLE 03',slides:[
     {art:`<div class="tcard"><div class="kick">PUZZLE 03</div><div class="tt serif">나이트 투어</div><div class="ts">RETRY ROOM · 혼자 풀기</div><div class="ln2"></div></div>`,line:'재도전 방의 세 번째 퍼즐을 소개하겠습니다.'},
     {art:kmini({12:KN},[1,3,5,9,15,19,21,23]),line:'나이트는 L자로만 움직입니다. 두 칸 곧게 가고, 옆으로 한 칸.',memo:'갈 수 있는 칸은 판에 점으로 표시됩니다.'},
     {art:kmini({0:1,7:2,14:3,23:4,16:5,5:KN},[2,12]),line:'시작 칸에서 출발해 모든 칸을 한 번씩만 밟으십시오.',memo:'한 번 밟은 칸에는 다시 갈 수 없습니다.'},
-    {art:`<div class="tlw"><div class="tl"><span>되돌리기</span><span>힌트 1</span><span>처음부터</span></div><div class="tlb">5×5는 3분 · 6×6은 4분</div></div>`,line:'막히면 한 칸씩 되돌리거나 처음부터 다시 하십시오.',memo:'요령이 있습니다. 갈 곳이 적은 구석 칸부터 밟으십시오.'},
+    {art:`<div class="tlw"><div class="tl"><span>되돌리기</span><span>힌트 1</span><span>처음부터</span></div><div class="tlb">5×5는 3분 · 6×6은 4분</div></div>`,line:'막히면 한 칸씩 되돌리거나 처음부터 다시 하십시오.',memo:'힌트는 한 번, 다음에 갈 칸을 알려 드립니다.'},
     {art:`<div class="tlw"><div class="knight-big">${KN}</div><div class="kick">25 / 36 SQUARES</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
   ]},
   css:`

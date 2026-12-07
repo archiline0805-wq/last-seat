@@ -9,7 +9,7 @@ function ckPairs(n){
 }
 function ckNew(R,players){
   return{R,round:0,bank:0,pairs:ckPairs(players.length),
-    P:players.map(p=>({id:p.id,type:p.type||'calc',me:!!p.me,chips:CK_START,win:0,lose:0,crash:0,acts:0,holds:0,late:0,lateHold:0,peace:{},meanW:{}}))};
+    P:players.map(p=>({id:p.id,type:p.type||'calc',me:!!p.me,chips:CK_START,win:0,lose:0,crash:0,acts:0,holds:0,late:0,lateHold:0,peace:{},seen:{},mood:R()}))}; // mood: 이 판의 성격 세기(봇마다 판마다 다름)
 }
 const ckW=R=>1+Math.floor(R()*5); // 차 무게 1~5, 나만 안다
 function ckMatch(S,a,b){return{a,b,w:{[a.id]:ckW(S.R),[b.id]:ckW(S.R)},t:0,log:[],res:null}}
@@ -28,26 +28,47 @@ function ckStep(S,M,ha,hb){
     else{const L=wa<wb?a:b,W=L===a?b:a;W.win++;L.lose++;res={kind:'crash',winner:W.id,loser:L.id,lost:ckPay(S,L,CK_CRASH)}}
   }else if(!ha&&!hb){res={kind:'both',winner:null,loser:null};a.peace[b.id]=b.peace[a.id]=k===0}
   else{const W=ha?a:b,L=ha?b:a,amt=Math.min(CK_STAKE[k],L.chips);L.chips-=amt;W.chips+=amt;W.win++;L.lose++;res={kind:'swerve',winner:W.id,loser:L.id,amt}}
-  // 끝난 뒤 두 차 무게 공개 → 상대가 어떤 무게로 버텼는지 기억(허세 읽기)
-  for(const[p,o,i]of[[a,b,1],[b,a,0]]){const held=M.log.filter(x=>x[i]).length;if(held>=2){const m=p.meanW[o.id]||{n:0,s:0};m.n++;m.s+=M.w[o.id];p.meanW[o.id]=m}}
+  // 끝난 뒤 두 차 무게 공개 → 이 상대가 무게 몇으로 몇 턴 버텼는지 기억(직접 붙은 승부만, 옆 승부는 무게가 안 보임)
+  for(const[p,o,i]of[[a,b,1],[b,a,0]])(p.seen[o.id]=p.seen[o.id]||[]).push({w:M.w[o.id],acts:M.log.map(x=>x[i])});
   res.t=k;M.res=res;return res;
 }
 function ckPay(S,p,x){const v=Math.min(x,p.chips);p.chips-=v;S.bank+=v;return v}
-// 봇: 내 무게가 턴별 문턱 이상이면 버틴다. 성격마다 문턱·허세·겁이 다르고, 계산·여우·의리는 상대를 읽는다
-const CK_TH={greedy:[1,2,2],safe:[3,3,4],calc:[2,3,3],bluff:[1,1,3],loyal:[2,3,3],fox:[2,3,3],coward:[4,4,4]};
+// 봇: 이 상대와 지난 승부(끝나면 무게 공개)로 상대 버릇 = 턴마다 '무게 몇 이상이면 버티나'(문턱 3개)를 짐작하고,
+// 지금 피할 때와 버틸 때(몇 턴 더 갈지)의 칩 차이 기대값을 따진다 → 늘 같은 기준(무게 3 이상 등)은 몇 승부 만에 읽힌다.
+// 성격은 버티기 쪽 덤(칩): 욕심은 더 버티고 겁쟁이·짠돌이는 더 피한다. 덤의 세기는 판마다 mood로 흔들린다
+const CK_PRI=[3,.5,4],CK_U=[2,5]; // 처음 믿음: 턴마다 문턱이 비슷하고(3) 무게 4 근처(.5, 4)인 상대 · 점수 상황 휨 세기
+const CK_POL=[];for(let x=1;x<=6;x++)for(let y=x;y<=6;y++)for(let z=y;z<=6;z++)CK_POL.push([x,y,z,Math.exp(-CK_PRI[0]*(z-x)-CK_PRI[1]*Math.abs(x-CK_PRI[2]))]); // 6 = 그 턴엔 안 버팀, [3]=처음 믿음
+const CK_EPS=.05,CK_BIAS={greedy:[1.5,.5,0],safe:[-.5,-.5,-.5],calc:[0,0,0],bluff:[1.2,1.2,0],loyal:[0,0,0],fox:[.3,.3,.3],coward:[-.5,-1,-1.5]};
+const CK_POST=new WeakMap();
+const ckH=(pol,w,k)=>w>=pol[k]?1-CK_EPS:CK_EPS; // 문턱 pol인 상대가 무게 w로 k턴에 버틸 확률
+// [지금 피하기, 가장 좋은 '버티다 피하기/끝까지']의 값. 값 = 칩 차이를 점수 상황으로 휜 것: 앞서면 안전하게, 뒤지면 모험(남은 승부가 적을수록 세게)
+function ckEV(S,M,p){
+  const o=M.a.id===p.id?M.b:M.a,w=M.w[p.id],k=M.t,seen=p.seen[o.id]||[],ev=new Array(CK_TURNS+1-k).fill(0),
+    L=p.chips-o.chips,sc=CK_U[0]+CK_U[1]*Math.sqrt(Math.max(0,CK_ROUNDS-1-S.round)),U={},u=d=>U[d]??=sc*Math.tanh((L+d)/sc);let Z=0;
+  let post=CK_POST.get(seen);
+  if(!post||post.n!==seen.length){ // 상대 버릇 믿음은 승부가 끝날 때만 바뀌니 한 번만 센다
+    const pw=CK_POL.map(pol=>{let pp=pol[3];for(const r of seen)r.acts.forEach((h,j)=>{const q=ckH(pol,r.w,j);pp*=h?q:1-q});return pp}),mx=Math.max(...pw);
+    post={n:seen.length,P:CK_POL.map((pol,i)=>[pol,pw[i]]).filter(x=>x[1]>mx*1e-3)};if(p.seen[o.id])CK_POST.set(seen,post);
+  }
+  for(const[pol,pp]of post.P){
+    for(let wo=1;wo<=5;wo++){
+      let q=pp;for(let j=0;j<k;j++)q*=ckH(pol,wo,j); // 상대는 지금까지 버텼다
+      Z+=q;
+      for(let s=k;s<=CK_TURNS;s++){let v=0,alive=1; // s턴에 피함(CK_TURNS=끝까지)
+        for(let j=k;j<CK_TURNS&&alive;j++){const h=ckH(pol,wo,j);
+          if(j===s){v+=alive*(h*u(-2*CK_STAKE[j])+(1-h)*u(0));alive=0}else{v+=alive*(1-h)*u(2*CK_STAKE[j]);alive*=h}}
+        if(alive)v+=alive*u(w>wo?CK_CRASH:w<wo?-CK_CRASH:0);
+        ev[s-k]+=q*v}
+    }
+  }
+  return[ev[0]/Z,Math.max(...ev.slice(1))/Z];
+}
 function ckBot(S,M,p){
-  const o=M.a.id===p.id?M.b:M.a,w=M.w[p.id],k=M.t,R=S.R,t=CK_TH[p.type]?p.type:'calc';
-  let th=CK_TH[t][k];
-  const hr=o.acts>=3?o.holds/o.acts:.6,lr=o.late>=2?o.lateHold/o.late:.6,mw=p.meanW[o.id];
-  // 늘 버티는 상대에겐 가벼운 차로 처음부터 피하고, 무거우면 끝까지 간다(겁쟁이는 더 겁낸다)
-  if(o.acts>=4&&hr>.85&&t!=='bluff')return w>=(t==='coward'?4:3);
-  if(t==='calc'){if(hr<.45)th--;if(k===2&&lr>.75)th++;if(mw&&mw.n>=2&&mw.s/mw.n<2.8)th--}
-  if(t==='fox'){if(lr<.5&&k===2&&R()<.7)return true;if(hr>.8)th++}
+  const o=M.a.id===p.id?M.b:M.a,w=M.w[p.id],k=M.t,R=S.R,t=p.type in CK_BIAS?p.type:'calc',md=p.mood??.5;
   if(t==='loyal'&&k===0&&(w<=2||p.peace[o.id]))return w>=4; // 말한 대로: 가벼우면 처음에 피하고, 함께 피해 준 상대에겐 먼저 양보
-  if(t==='bluff'&&k===2&&R()<.35)return true;
-  if(t==='greedy'&&R()<.12)return true;
-  if(t==='coward'&&R()<.12)return false;
-  return R()<.1?R()<.5:w>=th;
+  if(R()<.06)return R()<.5; // 가끔 마음대로
+  const[sw,hd]=ckEV(S,M,p),bias=CK_BIAS[t][k]*(.5+md)+(md-.5); // 욕심·허풍선은 앞 턴에 세게 버티고, 겁쟁이는 갈수록 겁낸다
+  return hd+bias>sw;
 }
 // 같은 판의 다른 짝(봇끼리)은 끝까지 한 번에
 function ckAuto(S,M,f){let r=null;while(!r)r=ckStep(S,M,f(M.a),f(M.b));return r}
@@ -57,7 +78,7 @@ function ckSim(R,players){
   for(const pr of S.pairs){for(const[x,y]of pr){const M=ckMatch(S,S.P[x],S.P[y]);ckAuto(S,M,p=>ckBot(S,M,p))}S.round++}
   const score={};for(const p of S.P)score[p.id]=p.chips;return{order:ckRank(S),score};
 }
-const EXPORT={CK_ROUNDS,CK_START,CK_STAKE,CK_CRASH,CK_TURNS,ckPairs,ckNew,ckMatch,ckStep,ckBot,ckAuto,ckRank,ckSim};
+const EXPORT={CK_ROUNDS,CK_START,CK_STAKE,CK_CRASH,CK_TURNS,ckPairs,ckNew,ckMatch,ckStep,ckEV,ckBot,ckAuto,ckRank,ckSim};
 // CORE END
 
 const CAR=c=>`<svg viewBox="0 0 44 22" aria-hidden="true"><path d="M2 16v-4.5l6-1.5 6-6h13l8 6 7 1.5v4.5z" fill="${c}"/><path d="M15.5 6h5v4h-9zM22.5 6h4l5 4h-9z" fill="#0d0d11" opacity=".55"/><circle cx="12" cy="17" r="3.4" fill="#0d0d11" stroke="${c}" stroke-width="1.4"/><circle cx="33" cy="17" r="3.4" fill="#0d0d11" stroke="${c}" stroke-width="1.4"/></svg>`;
@@ -80,6 +101,7 @@ const POS=[0,.2,.38,.47]; // 차 가운데가 길 양끝에서 안쪽으로 들�
 LS.register({
   id:'chicken',title:'정면 승부',cat:'cliff',players:2,range:[2,4],sim:ckSim,
   desc:'마주 달리다 피할지 버틸지. 둘 다 버티면 가벼운 차가 크게 잃어요.',
+  goal:"피할 때를 읽어 칩 지키기",core:["매 턴 버티기·피하기를 몰래 골라요(한 승부 최대 3턴).","먼저 피한 사람이 판돈을 줘요. 늦게 피할수록 판돈이 커요.","끝까지 둘 다 버티면 충돌, 가벼운 차가 수리비 8칩을 내요."],
   rules:`<ol><li>둘이 마주 달리며 매 턴 <b>버티기/피하기</b>를 몰래 골라 동시에 공개해요. 한 승부는 최대 3턴.</li>
 <li>한 명만 피하면 피한 사람이 <b>판돈</b>을 상대에게 줘요. 1턴 1칩 · 2턴 2칩 · 3턴 3칩.</li>
 <li>둘 다 피하면 주고받는 게 없어요.</li>

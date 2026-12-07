@@ -68,6 +68,7 @@ LS.register({
   sim(R,players){const id=players&&players[0]?players[0].id:'me',n=lkSize(R),solved=R()<lkOdds(n);
     return{order:[id],solved,score:{[id]:solved?Math.floor(LK_T*(.2+.6*R())):0}}},
   desc:'같은 숫자 점끼리 선이 겹치지 않게 이어요.',
+  goal:"모든 쌍을 시간 안에 잇기",core:["같은 숫자 점끼리 칸을 따라 선으로 이어요.","선끼리 겹치면 안 돼요.","점을 누른 채 끌거나, 옆 칸을 차례로 눌러요."],
   rules:`<ol><li>판 위에 같은 숫자 점이 두 개씩 있습니다.</li>
 <li>같은 숫자끼리 <b>칸을 따라</b> 선으로 이으십시오. 가로·세로로만 갑니다.</li>
 <li>선끼리 <b>겹치면 안 됩니다</b>. 다른 선 위로 그으면 그 선이 끊깁니다.</li>

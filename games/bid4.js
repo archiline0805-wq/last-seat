@@ -48,10 +48,10 @@ function b4Cells(S,p){const o=3-p,out=[];
     const win=B4_CL[i].some(j=>B4_LINES[j].every(k=>S.b[k]===p)),m=b4Sum(S.b,p);
     out.push({i,v:win?1:b4Eval(m,S.c[p],S.c[o],S.star===p),m,win});S.b[i]=0}
   return out}
-// 봇 실력: s 강함 / m 보통 / w 약함. t=입찰 무작위 폭, eps=비슷한 칸 폭, miss=엉뚱한 칸, learn=상대 버릇 배우기
-const B4_LV={s:{t:.012,eps:.012,miss:0,learn:1},m:{t:.04,eps:.04,miss:.1,learn:.5},w:{t:.08,eps:.08,miss:.3,learn:0}};
-const b4Level=t=>({calc:'s',fox:'s',safe:'w',coward:'w'})[t]||'m';
-const B4_TILT={greedy:.03,bluff:.01,safe:-.03,coward:-.05}; // 성격: 크게 걸기(+)·작게 걸기(−)
+// 봇 실력: s 강함 / m 보통(12-07 약함 없앰). t=입찰 무작위 폭, eps=비슷한 칸 폭, miss=엉뚱한 칸, learn=상대 버릇 배우기
+const B4_LV={s:{t:.012,eps:.012,miss:0,learn:1},m:{t:.04,eps:.04,miss:.1,learn:.5}};
+const b4Level=t=>({calc:'s',fox:'s'})[t]||'m'; // 12-07 노아·코코도 보통: 약함(w)은 어떻게 맞춰도 생각하는 사람에게 77~96% 짐
+const B4_TILT={greedy:.03,bluff:.01,safe:-.015,coward:-.025}; // 성격: 크게 걸기(+)·작게 걸기(−). 12-07 노아·코코 작게 걸기를 반으로(사람이 읽고 싸게 이겨 80% 짐)
 function b4Place1(S,p,R,lv){const L=B4_LV[lv]||B4_LV.m,cs=b4Cells(S,p);
   const w=cs.find(x=>x.win);if(w)return w.i;
   cs.sort((a,b)=>b.v-a.v);
@@ -123,6 +123,7 @@ LS.register({
   sim(R,players){players=players.map(p=>({...p,type:p.type||'calc'})); // 나는 type이 없으면 calc
     const side={1:players[0],2:players[1]},M=b4Match(R,side),w=M.wins[1]>M.wins[2]?1:2;
     return{order:[side[w].id,side[3-w].id],score:{[side[1].id]:M.wins[1],[side[2].id]:M.wins[2]}}},
+  goal:"돌 넷을 한 줄로 먼저(3판 2선승)",core:["차례 대신 매번 몰래 칩을 걸어요. 많이 건 쪽이 돌을 놓아요.","이긴 쪽이 건 칩은 상대에게 가요.","같은 수를 걸면 ★를 가진 쪽이 이기고 ★는 넘어가요."],
   rules:`<ol><li>5×5 판에 돌을 놓아 <b>가로·세로·대각선 한 줄 넷</b>을 먼저 만들면 판을 이겨요.</li>
 <li>차례는 없어요. 매번 둘이 <b>몰래 칩을 걸고</b>, 많이 건 쪽이 돌 하나를 놓아요. 0개도 걸 수 있어요.</li>
 <li>이긴 쪽이 건 칩은 <b>상대에게</b> 가요. 진 쪽은 칩을 내지 않아요. 그래서 칩 합은 늘 20개예요.</li>

@@ -131,6 +131,17 @@ footer{text-align:center;font-size:11px;color:#55534d;margin-top:22px}
 .box{max-width:420px;width:100%;max-height:86vh;overflow:auto;background:#121217;border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 20px 60px -10px #000}
 .box h3{margin:0 0 10px;font-size:19px;color:var(--gold2)}
 .box ol,.box ul{padding-left:18px;margin:8px 0;line-height:1.6;font-size:14px}
+/* 규칙 창: 목표 한 줄 + 핵심 3줄, 자세한 규칙은 접음(대표 12-07 '설명이 어렵다') */
+.rgoal{margin:0 0 4px;padding:9px 12px;border:1px solid rgba(203,165,94,.32);border-radius:8px;background:rgba(214,170,92,.07);font-size:14.5px;font-weight:800;color:var(--gold2);line-height:1.45}
+.rgoal small,.isum small{display:block;font-size:11px;letter-spacing:.14em;color:var(--gold);font-weight:800}
+.box ol.rcore{font-size:15px;line-height:1.55}.box ol.rcore li{margin:5px 0}
+.rmore{margin:4px 0 12px;border-top:1px solid var(--line)}
+.rmore summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:13px;font-weight:800;color:var(--gold);list-style:none}
+.rmore summary::-webkit-details-marker{display:none}.rmore summary::after{content:'+';margin-left:auto;font-size:18px}.rmore[open] summary::after{content:'−'}
+.box .rmore ol{margin-top:0;font-size:13px}
+.goal{font-size:12px;color:var(--gold2);text-align:center;margin:6px 0 0;line-height:1.4}.goal:empty{display:none}.goal b{color:var(--gold);font-weight:800;margin-right:4px}
+.isum{width:100%;max-width:360px;text-align:left;border:1px solid rgba(203,165,94,.32);border-radius:8px;background:rgba(214,170,92,.06);padding:12px 14px}
+.isum .isg{font-size:16px;font-weight:900;color:var(--gold2);margin:2px 0 6px;line-height:1.4}.isum ol{margin:0;padding-left:18px;font-size:13.5px;line-height:1.5;color:var(--tx)}.isum li{margin:3px 0}
 .rows{margin:10px 0}
 .row{display:flex;align-items:center;gap:8px;padding:6px 2px;border-bottom:1px solid rgba(255,255,255,.05);font-size:14px}
 .row .n{flex:1}
@@ -341,6 +352,7 @@ main{position:relative;z-index:2}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media (max-height:740px){.table{aspect-ratio:1.2;margin-bottom:12px}.talk{height:74px}.ch{min-height:0;padding:4px 3px 3px}.ch .tags{min-height:16px;margin-top:0}.ch svg,.hint{display:none}.chairs{gap:6px;margin-top:8px;margin-bottom:6px}.bar{padding-top:6px}.bar .btn{padding:11px 10px}.box.el .elav{width:54px;height:54px;font-size:22px;margin:10px auto 6px}}
 @media (max-height:740px) and (max-width:359px){.table{aspect-ratio:1.12}}
+@media (max-width:699px) and (min-height:741px){.table{aspect-ratio:1.22}} /* 12-07 목표 줄 한 줄만큼 탁자를 낮춤(375×812에서 의자가 아래 단추와 겹침) */
 @media (min-width:700px){main{padding-top:28px}.table{aspect-ratio:1.7}.seat{width:84px}.seat .av{width:46px;height:46px;font-size:17px}}
 /* ── 12-06 UI 최적화(sim/ui-audit.js 점검 결과로 고침, 모양은 그대로) ── */
 /* 폰에서 연타할 때 회색 터치 상자가 깜빡이지 않게 */
@@ -421,6 +433,7 @@ body::before{z-index:-1;opacity:1;background:url("data:image/svg+xml,%3Csvg xmln
     <span class="pill" id="stg"></span>
     <button class="ib" data-rules aria-label="규칙">?</button>
   </div>
+  <div class="goal"><b>목표</b>끝까지 남아 마지막 의자에 앉기</div>
   <div class="table" id="table"><div class="felt"><div><div class="big" id="cbig"></div><div class="sm" id="csm"></div></div></div></div>
   <div class="talk" id="talk" aria-live="polite"></div>
   <div class="chairs" id="chairs"></div>
@@ -439,6 +452,7 @@ body::before{z-index:-1;opacity:1;background:url("data:image/svg+xml,%3Csvg xmln
     <span class="pill" id="ppill"></span>
     <button class="ib" id="prules" aria-label="규칙">?</button>
   </div>
+  <div class="goal" id="pgoal"></div>
   <div class="turn" id="pturn" aria-live="polite"><div class="tc" id="pcast"></div><div class="tl2" id="plab"></div></div>
   <div id="pbody"></div>
   <div class="hint" id="phint"></div>
@@ -477,7 +491,7 @@ body::before{z-index:-1;opacity:1;background:url("data:image/svg+xml,%3Csvg xmln
   <div class="tip">화면을 누르면 넘어갑니다</div>
 </div>
 
-<script src="survival.js?v=20261207d"></script>
+<script src="survival.js?v=20261207h"></script>
 <script>
 // CORE START — 화면과 상관없는 게임 규칙(봇 시험 sim/balance.js가 이 구간을 읽어 돌린다)
 const ROUNDS=3;
@@ -537,14 +551,25 @@ const duoOn=S=>S.chairs.some(c=>c.thief);
 function duoCat(S,k){return S.chairs[k].thief?'t':k===topIdx(S,0)?'b':'s'}
 // 내 종류 x, 상대 종류 y일 때 (내 칩 − 상대 칩)
 function duoDiff(x,y,H,M){if(x===y)return 0;const g={b:{s:H,t:0},s:{b:M,t:M},t:{b:H,s:0}};return g[x][y]-g[y][x]}
-// 서로 상대 버릇을 모를 때의 균형 비율: 큰 M/2H, 작은 1/2, 도둑 (H−M)/2H
-function duoEq(H,M){return{b:M/(2*H),s:.5,t:(H-M)/(2*H)}}
-const DUO_TILT={greedy:{b:.3},safe:{s:.5},coward:{s:.7,t:-.3},fox:{t:.5},bluff:{},loyal:{},calc:{}};
-const DUO_K={prior:2,ann:1,temp:.3,hit:.7};// 균형 비율의 무게·상대 선언 믿는 무게·무작위 정도(큰 의자 값 대비)·버릇이 맞을 때 확률
+// 결승은 칩 합이 아니라 3판 뒤 누가 앞서느냐: 판·칩 차·동점 유리 여부마다 이길 확률을 뒤에서부터 계산하고, 판마다 3×3 가위바위보의 균형 비율을 후회 맞춤(반복해서 덜 아쉬운 쪽으로)으로 푼다
+const DUO_HM=[[5,2],[5,3],[6,2],[6,3],[7,2],[7,3]];// makeChairs 결승 값(큰 5~7, 작은 2~3)과 맞출 것
+const duoMemo={};
+function duoV(r,d,tie){if(r>ROUNDS)return d>0?1:d<0?0:tie;const k=r+'|'+d+'|'+tie;if(!(k in duoMemo))duoMemo[k]=DUO_HM.reduce((a,[H,M])=>a+duoGame(r,d,tie,H,M).v,0)/DUO_HM.length;return duoMemo[k]}
+// A[x][y]=봇 x·상대 y일 때 봇이 이길 확률, p=봇 균형 비율, q=상대 균형 비율, v=이길 확률
+function duoGame(r,d,tie,H,M){const k=[r,d,tie,H,M].join('|');if(duoMemo[k])return duoMemo[k];
+  const A=[...'bst'].map(x=>[...'bst'].map(y=>duoV(r+1,d+duoDiff(x,y,H,M),tie))),rx=[0,0,0],ry=[0,0,0],sx=[0,0,0],sy=[0,0,0];
+  const nm=a=>{const z=a[0]+a[1]+a[2];return z?a.map(v=>v/z):[1/3,1/3,1/3]};
+  for(let t=1;t<=300;t++){const px=nm(rx),py=nm(ry),ux=A.map(w=>w[0]*py[0]+w[1]*py[1]+w[2]*py[2]),uy=[0,1,2].map(y=>A[0][y]*px[0]+A[1][y]*px[1]+A[2][y]*px[2]),v=ux[0]*px[0]+ux[1]*px[1]+ux[2]*px[2];
+    for(let i=0;i<3;i++){rx[i]=Math.max(0,rx[i]+ux[i]-v);ry[i]=Math.max(0,ry[i]+v-uy[i]);sx[i]+=t*px[i];sy[i]+=t*py[i]}}
+  const p=nm(sx),q=nm(sy);let v=0;for(let x=0;x<3;x++)for(let y=0;y<3;y++)v+=p[x]*q[y]*A[x][y];
+  return duoMemo[k]={A,p,q,v};
+}
+const DUO_TILT={greedy:{b:.6},safe:{s:.5},coward:{s:.7,t:-.3},fox:{t:.5},bluff:{},loyal:{},calc:{}};
+const DUO_K={prior:2,ann:1,hit:.7,beta:5};// 균형 비율의 무게·상대 선언 믿는 무게·버릇이 맞을 때 확률·짐작을 얼마나 믿고 맞받나
 const DUO_BEAT={b:'t',t:'s',s:'b'};// x를 이기는 것
 // 상대 다음 수 짐작: 버릇 후보(고른 비율대로·같은 것 또 고름·지난 것을 이기는 쪽으로 돎·반대로 돎·내 지난 수를 이기려 함) 중 지금까지 잘 맞은 쪽을 믿는다
-function duoPred(S,o,b,H,M){
-  const ho=(S.duo&&S.duo[o.id])||[],hb=(S.duo&&S.duo[b.id])||[],eq=duoEq(H,M),one=x=>{const d={b:(1-DUO_K.hit)/2,s:(1-DUO_K.hit)/2,t:(1-DUO_K.hit)/2};d[x]=DUO_K.hit;return d};
+function duoPred(S,o,b,eq){
+  const ho=(S.duo&&S.duo[o.id])||[],hb=(S.duo&&S.duo[b.id])||[],one=x=>{const d={b:(1-DUO_K.hit)/2,s:(1-DUO_K.hit)/2,t:(1-DUO_K.hit)/2};d[x]=DUO_K.hit;return d};
   const ex={F:(o2)=>{const c={};for(const x of'bst')c[x]=eq[x]*DUO_K.prior;for(const x of o2)c[x]++;const z=c.b+c.s+c.t;for(const x of'bst')c[x]/=z;return c},
     R:(o2)=>o2.length?one(o2[o2.length-1]):null,U:(o2)=>o2.length?one(DUO_BEAT[o2[o2.length-1]]):null,
     D:(o2)=>o2.length?one(DUO_BEAT[DUO_BEAT[o2[o2.length-1]]]):null,C:(o2,b2)=>b2.length?one(DUO_BEAT[b2[b2.length-1]]):null};
@@ -557,8 +582,9 @@ function duoPred(S,o,b,H,M){
 }
 function duoPick(S,b){
   const o=alive(S).find(p=>p!==b),ks=S.chairs.map((c,k)=>k),kOf=x=>ks.find(k=>duoCat(S,k)===x),H=S.chairs[kOf('b')].v,M=S.chairs[kOf('s')].v;
-  const P=duoPred(S,o,b,H,M),tilt=DUO_TILT[b.type]||{},T=H*DUO_K.temp*(b.type==='bluff'?1.6:b.type==='calc'?.8:1);
-  const sc=[...'bst'].map(x=>Math.exp([...'bst'].reduce((a,y)=>a+P[y]*duoDiff(x,y,H,M),0)/T+(tilt[x]||0)));
+  const pre=p=>p.total-p.stage,tie=pre(b)>pre(o)?1:pre(b)<pre(o)?0:.5,g=duoGame(S.round,b.stage-o.stage,tie,H,M);
+  const P=duoPred(S,o,b,{b:g.q[0],s:g.q[1],t:g.q[2]}),tilt=DUO_TILT[b.type]||{},s=2*S.R();// s: 판마다 성향 세기를 흔든다(조커는 짐작을 덜 믿어 들쭉날쭉, 레오는 더 믿어 날카롭게)
+  const sc=[...'bst'].map((x,i)=>g.p[i]*Math.exp(DUO_K.beta*(b.type==='bluff'?.6:b.type==='calc'?1.25:1)*[...'bst'].reduce((a,y,j)=>a+P[y]*g.A[i][j],0)+s*(tilt[x]||0)));
   return kOf('bst'[pickW(sc,S.R)]);
 }
 // 봇 선택: 균형 확률에서 뽑되, 남이 선언한 의자는 '말한 대로' 비율(최대 TRUST_CAP)만큼 덜 가고, 성격만큼 기운다
@@ -583,7 +609,7 @@ function startRound(S){
   for(const b of bots)S.plan[b.id]=choose(S,b);
   const t0=topIdx(S,0),t1=topIdx(S,1),n=S.chairs.length;
   for(const b of bots){let a=null;
-    if(b.type==='loyal'&&(!duoOn(S)||R()<.35))a=S.plan[b.id];// 결승에선 다 말하면 읽히니 가끔만
+    if(b.type==='loyal'&&(!duoOn(S)||R()<.25))a=S.plan[b.id];// 결승에선 다 말하면 읽히니 가끔만
     else if(b.type==='greedy'&&R()<.45){a=t0;S.plan[b.id]=t0}
     else if(b.type==='bluff')a=R()<.4?S.plan[b.id]:(R()<.6?t0:t1);
     else if(b.type==='fox'&&R()<.6)a=R()<.4?S.plan[b.id]:(S.plan[b.id]+1+Math.floor(R()*(n-1)))%n;
@@ -619,7 +645,7 @@ function spiteTarget(S,p){
 function finalPick(S,p){
   const R=S.R,a=S.ann[p.id];
   if(p.type==='loyal'&&a!=null)return a;
-  if(p.type==='greedy'&&a!=null&&R()<(duoOn(S)?.3:.75))return a;
+  if(p.type==='greedy'&&a!=null&&!duoOn(S)&&R()<.75)return a;
   if(duoOn(S))return choose(S,p);
   if(p.type==='fox'){const t=leaderOrRival(S,p);if(t&&R()<.5)return S.ann[t.id]}
   if(SPITE[p.type]){const L=spiteTarget(S,p);if(L&&R()<SPITE[p.type])return S.ann[L.id]}
@@ -680,13 +706,13 @@ function lobby(){
   hideCard();renderCat();SURV.card();show('lobby');
 }
 function rules(){
-  openDlg(`<h3>마지막 의자 규칙</h3><ol>
+  openDlg(`<h3>마지막 의자 규칙</h3>${ruleBody(SUMS.chair,`<ol>
 <li>매 라운드 의자마다 칩 값이 붙어요. <b>?</b> 의자는 앉아 봐야 알아요(−3 ~ +9).</li>
 <li>모두 <b>몰래</b> 의자 하나를 골라요. 라운드마다 <b>20초</b> 안에 고르고(고른 사람 얼굴에 ✓), 모두 고르면 한꺼번에 공개돼요. 시간이 다 되면 고른 의자(안 골랐으면 아무 의자)에 앉아요.</li>
 <li><b>혼자 고른 사람만</b> 앉아서 칩을 받아요. 겹치면 모두 0칩.</li>
 <li>3라운드가 한 바퀴예요. 바퀴가 끝나면 그 바퀴 칩이 <b>가장 적은 사람이 탈락</b>하고 의자가 하나 치워져요. 동점이면 전체 누적 칩이 적은 사람이 떠나요.</li>
 <li>앉기 전에 <b>📢 선언</b>으로 "나는 ○번"이라고 말할 수 있어요. 거짓말도 돼요. 봇도 말해요. 얼굴 옆 <b>📢2/3</b>은 '선언 3번 중 2번 말한 대로 앉음'이에요(초록=믿을 만함, 빨강=거짓말쟁이).</li>
-<li><b>결승(2명)</b>엔 큰 의자·작은 의자·<b>도둑 의자</b>가 놓여요. 도둑 의자에 앉았는데 상대가 큰 의자에 앉으면 그 칩을 빼앗아 와요(아니면 0칩). 큰 의자는 작은 의자를, 작은 의자는 도둑 의자를, 도둑 의자는 큰 의자를 이겨요. 끝까지 남은 한 사람이 우승.</li></ol>
+<li><b>결승(2명)</b>엔 큰 의자·작은 의자·<b>도둑 의자</b>가 놓여요. 도둑 의자에 앉았는데 상대가 큰 의자에 앉으면 그 칩을 빼앗아 와요(아니면 0칩). 큰 의자는 작은 의자를, 작은 의자는 도둑 의자를, 도둑 의자는 큰 의자를 이겨요. 끝까지 남은 한 사람이 우승.</li></ol>`)}
 <button class="btn" data-close>알겠어요</button><button class="btn ghost" data-intro style="margin-top:8px">딜러 설명 다시 보기</button>`);
 }
 function openDlg(html,cls){$('#box').innerHTML=html;$('#box').className='box'+(cls?' '+cls:'');$('#dlg').className='dlg'+(cls?' '+cls:'');$('#dlg').hidden=false;const b=$('#box .btn');if(b)b.focus({preventScroll:true})}
@@ -914,13 +940,22 @@ const INTRO={chair:{kick:'GAME 01',slides:[
    line:'그럼, 게임을 시작하겠습니다.'},
 ]}};
 let IX=null,typ=null;
+// 규칙 요약(목표 한 줄 + 핵심 3줄): 규칙 창 맨 위·소개 마지막 장·판 위 목표 줄에 같이 쓴다(대표 12-07 '게임 설명이 어렵다'). 게임 파일은 goal·core로 넣는다
+const SUMS={chair:{goal:'끝까지 남아 마지막 의자에 앉기',core:['라운드마다 모두 몰래 의자 하나를 골라요. 혼자 고른 사람만 칩을 받아요.','3라운드마다 그동안 칩이 가장 적은 사람이 탈락하고 의자가 치워져요.','앉기 전에 갈 의자를 말할 수 있어요. 거짓말도 돼요.']}};
+const sumLi=m=>m.core.map(x=>`<li>${esc(x)}</li>`).join('');
+const ruleBody=(m,full)=>m&&m.goal?`<div class="rgoal"><small>목표</small>${esc(m.goal)}</div><ol class="rcore">${sumLi(m)}</ol><details class="rmore"><summary>자세한 규칙</summary>${full}</details>`:full;
+const sumCard=m=>`<div class="isum"><small>정리하면</small><div class="isg">${esc(m.goal)}</div><ol>${sumLi(m)}</ol></div>`;
+const SUMK='lastseat_sum',sumSeen=()=>{try{return JSON.parse(localStorage.getItem(SUMK))||{}}catch(e){return{}}};
+function markSum(id){const o=sumSeen();if(o[id])return;o[id]=1;try{localStorage.setItem(SUMK,JSON.stringify(o))}catch(e){}}
+// 건너뛰기: 이 게임 요약을 아직 못 봤으면 마지막 장(요약)으로, 봤으면 바로 닫기
+function skipIntro(){if(IX&&IX.mode!=='review'&&SUMS[IX.id]&&!sumSeen()[IX.id]&&IX.i<IX.g.slides.length-1){if(typ){clearInterval(typ.h);typ=null}IX.i=IX.g.slides.length-1;slide()}else closeIntro(true)}
 function openIntro(mode,id='chair',then){
   if(!INTRO[id])return;
   IX={g:INTRO[id],i:0,mode,id,then};$('#iKick').textContent=IX.g.kick;$('#intro').hidden=false;slide();$('#iNext').focus({preventScroll:true});
 }
 function slide(){
-  const sl=IX.g.slides,s=sl[IX.i],lastS=IX.i===sl.length-1;
-  $('#iStage').innerHTML=s.art;$('#iMemo').textContent='';
+  const sl=IX.g.slides,s=sl[IX.i],lastS=IX.i===sl.length-1,sm=lastS&&SUMS[IX.id];
+  $('#iStage').innerHTML=sm?sumCard(sm):s.art;if(sm)markSum(IX.id);$('#iMemo').textContent='';
   $('#iDots').innerHTML=sl.map((x,j)=>`<i class="${j===IX.i?'on':''}"></i>`).join('');
   $('#iNext').textContent=lastS?(IX.mode==='start'?'게임 시작':IX.mode==='ready'?'준비 완료':'돌아가기'):'다음';$('#iPrev').disabled=IX.i===0;
   typeLine(s.line,()=>{$('#iMemo').textContent=s.memo||''});
@@ -947,7 +982,7 @@ const SLOW=new URLSearchParams(location.search).has('slow'); // 화면 시험에
 // 게임 진행 빠르기: 봇 생각·결과 보여 주는 틈을 모두 이 배율만큼 늘린다(대표 12-06 '봇 플레이가 너무 빨라 순식간에 넘어감' → 1.5배)
 const PACE=1.5;
 const DEV=new URLSearchParams(location.search).get('dev'); // 만드는 중인 게임 파일을 시험으로 불러오기(?dev=<id>)
-const GVER='20261207g';
+const GVER='20261207h';
 // f:1 = 파일이 있음(없는 건 '곧 열려요'로만 보인다)
 // 12-06 대표 결정으로 목록에서 뺀 게임(파일은 games/에 남김): memory 짝 맞추기·blackjack 블랙잭·spot 틀린 그림 찾기·recall 순간 기억·omok 오목
 const PLAN=[
@@ -995,7 +1030,7 @@ let TAB='main',CUR=null,LASTID=null;
 const LS={register(g){
   if(!g||!PLAN.find(x=>x.id===g.id)||typeof g.play!=='function'||!g.title){console.error('게임 등록 실패:',g&&g.id);return}
   if(g.css){const st=document.createElement('style');st.textContent=g.css;document.head.appendChild(st)}
-  g.no=g.no||PLAN.find(x=>x.id===g.id).no;GAMES[g.id]=g;if(g.intro)INTRO[g.id]=g.intro;
+  g.no=g.no||PLAN.find(x=>x.id===g.id).no;GAMES[g.id]=g;if(g.intro)INTRO[g.id]=g.intro;if(g.goal&&Array.isArray(g.core))SUMS[g.id]=g;
   if(!$('#lobby').hidden)renderCat();
   if(AUTO===g.id)startGame(g.id);
 }};
@@ -1020,7 +1055,7 @@ function renderCat(){
     return`<div class="gm${ok?'':' lock'}"><div class="t"><span class="no">${esc(x.no)}</span><b>${esc(g?g.title:x.t)}</b><div class="d">${esc(g&&g.desc||x.d)}${ok?'':' 곧 열려요.'}</div>${r?`<div class="d">내 기록 ${r.p}판 · 1위 ${r.w}번</div>`:''}</div>${ok?`<button class="btn ghost sm" data-play="${x.id}">시작</button>`:''}</div>`}).join('');
 }
 function gameRules(id){const g=GAMES[id];if(!g)return;
-  openDlg(`<h3>${esc(g.title)} 규칙</h3>${g.rules||''}<button class="btn" data-close>알겠어요</button>${g.intro?`<button class="btn ghost" data-intro="${id}" style="margin-top:8px">딜러 설명 다시 보기</button>`:''}`)}
+  openDlg(`<h3>${esc(g.title)} 규칙</h3>${ruleBody(SUMS[id],g.rules||'')}<button class="btn" data-close>알겠어요</button>${g.intro?`<button class="btn ghost" data-intro="${id}" style="margin-top:8px">딜러 설명 다시 보기</button>`:''}`)}
 // o.players: 정해진 참가자(서바이벌), o.then(res): 끝나면 결과 화면 대신 부름
 // 관전(서바이벌에서 탈락한 뒤·봇끼리 1:1): 내 자리에 봇 하나를 앉혀 자동으로 두게 하고 그 봇 시점으로 보여 준다.
 // 게임 파일은 그대로 두고, 화면에 나오는 '당신'만 그 봇 이름으로 바꾼다. o={name, skip(), quit()?}
@@ -1041,7 +1076,7 @@ function startGame(id,o={}){
   const P=o.players||[CAST[0],...shuffle(BOTS.slice(),R).slice(0,n-1)].map(p=>({id:p.id,name:p.name,c:p.c,type:p.type||null,me:p.id==='me'}));
   const run={g,dead:false,over:false,sv:!!o.then},talk=document.createElement('div');
   talk.className='talk';talk.setAttribute('aria-live','polite');
-  $('#ptitle').textContent=g.title;$('#ppill').textContent='';$('#pbody').innerHTML='';$('#pbar').innerHTML='';$('#phint').textContent='';
+  $('#ptitle').textContent=g.title;$('#pgoal').innerHTML=g.goal?`<b>목표</b>${esc(g.goal)}`:'';$('#ppill').textContent='';$('#pbody').innerHTML='';$('#pbar').innerHTML='';$('#phint').textContent='';
   // 차례 띠: 참가자 얼굴 줄 + 지금 누구 차례인지. 내 입력을 기다리면 저절로 '당신 차례'(금색)
   const nm=id=>(P.find(p=>p.id===id)||{}).name||'';let myTurn=false,hintTx='';
   const myLab=()=>{const h=hintTx.split(/[.!?]\s/)[0].replace(/[.!?]$/,'');return'당신 차례'+(h&&h.length<=22?' · '+h:'')};
@@ -1105,7 +1140,7 @@ document.addEventListener('click',e=>{
   else if(t.id==='again'){LASTID==='survival'?SURV.start(false):LASTID&&LASTID!=='chair'?startGame(LASTID):start()}
   else if(t.id==='iNext')introNext();
   else if(t.id==='iPrev')introPrev();
-  else if(t.id==='iSkip')closeIntro(true);
+  else if(t.id==='iSkip')skipIntro();
   else if(t.id==='ann')announce();
   else if(t.id==='sit')sit();
   else if(t.id==='nxt')onNext();

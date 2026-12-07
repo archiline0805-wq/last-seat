@@ -46,7 +46,7 @@ function mlEval(S,p){const b=S.b,q=3-p;
     if(mlCount(S,p)>3)v+=mp*4;if(mlCount(S,q)>3)v-=mq*4}
   return v}
 // 봇 실력: s 강함 / m 보통 / w 약함. noise=비슷한 수 중 무작위. 12-06 '생각하는 사람'(2수 앞, 실수 5%)이 봇 평균 55~70% 이기게 낮춤(전: 강함 12수 앞 → 47%)
-const ML_LV={s:{d:3,n:4000,noise:15,err:.03},m:{d:2,n:2000,noise:40,err:.08},w:{d:1,n:500,noise:60,err:.25}};
+const ML_LV={s:{d:3,n:4000,noise:15,err:.03},m:{d:2,n:2000,noise:40,err:.08},w:{d:2,n:1200,noise:50,err:.15}};
 const mlLevel=t=>({calc:'s',fox:'s',safe:'w',coward:'w'})[t]||'m';
 // 미니맥스(알파베타, 반복 깊이, 읽는 판 수 제한). seen=이 판에 나온 판 수(반복 무승부를 알고 피하거나 노림)
 function mlThink(S,lv,R,k=1,seen=null){
@@ -106,6 +106,7 @@ LS.register({
   sim(R,players){players=players.map(p=>({...p,type:p.type||'calc'})); // 나는 type이 없으면 calc
     const a=R()<.5,side={1:players[a?0:1],2:players[a?1:0]},{S,o}=mlGame(R,side,.35),w=mlWinner(S,o);
     const order=[side[w].id,side[3-w].id];return{order,score:{[order[0]]:o==='D'?0:1,[order[1]]:0},draw:o==='D'}},
+  goal:"상대 말을 2개만 남기기",core:["번갈아 말 9개를 놓고, 다 놓으면 한 칸씩 옮겨요.","세 개를 한 줄로 만들면 상대 말 하나를 잡아요.","말이 3개만 남으면 아무 빈 점으로나 날아갈 수 있어요."],
   rules:`<ol><li>각자 말 <b>9개</b>. 먼저 두는 쪽은 무작위예요. 번갈아 빈 점에 하나씩 놓아요.</li>
 <li>선을 따라 <b>세 개를 한 줄</b>로 만들면 '밀'이에요. 밀을 만들 때마다 <b>상대 말 1개</b>를 골라 잡아요.</li>
 <li>밀 안에 있는 상대 말은, 밀 밖에 다른 말이 있으면 잡을 수 없어요.</li>
