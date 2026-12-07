@@ -35,7 +35,9 @@ const FB={apiKey:'AIzaSyDmCfjMQlzAbezrb6C77NvJK617oOwbCb4',authDomain:'last-seat
 const ID_RE=/^[a-z0-9]{4,12}$/,idMail=id=>id+'@last-seat-dd243.firebaseapp.com';
 // 관리자 계정(bless2002)의 회원 번호: 관리 단추를 보일지만 정한다. 진짜 권한은 firestore.rules의 isAdmin()
 const ADMIN='bg8cEZWGK4QqH8Ig6ckZ5x6ua9o1';
-let fa=null,db=null,uid='',me='',sent='',mode='in',banned=false;
+let fa=null,db=null,uid='',me='',sent='',mode='in',banned=false,first=true,gateOk;
+// 초대 링크(?room=)로 온 사람은 가입 창을 닫거나 계정 기록을 다 읽은 뒤에 방에 들어간다(online.js가 기다림 — 닉네임이 보이게)
+window.lsGate=new Promise(r=>gateOk=r);
 const get=k=>{try{return localStorage.getItem(k)}catch(e){return null}},put=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
 const local=()=>Object.fromEntries(ACC_KEYS.map(k=>[k,get(k)]));
 const accErr=e=>{const c=e&&e.code||'';return /already-in-use/.test(c)?'이미 있는 아이디예요. 다른 아이디를 쓰거나 로그인해 주세요'
@@ -64,36 +66,45 @@ function push(){
 }
 // 로그인되면 계정 기록을 먼저 읽어 합친 뒤에만 올린다. 못 읽으면 덮어쓰지 않게 연결하지 않는다
 async function useAcc(u){
-  uid='';sent='';
-  if(!u||u.isAnonymous){me='';const m=banned?'이용이 정지된 계정이에요 · 손님으로는 할 수 있어요':'';banned=false;return ui(m)}
+  uid='';sent='';const f=first;first=false;
+  if(!u||u.isAnonymous){me='';const m=banned?'이용이 정지된 계정이에요 · 손님으로는 할 수 있어요':'';banned=false;ui(m);if(f)m?gateOk():ask();return}
   me=(u.email||'').split('@')[0];ui('계정 기록을 불러오는 중…');
   // 관리자가 정지한 계정은 기록을 합치거나 올리지 않고 로그아웃한다(못 읽으면 정지 아님으로 본다 — 온라인 방은 규칙이 따로 막음)
   // 정지 여부와 저장 기록을 같이 읽는다(차례로 읽으면 서버 왕복이 한 번 더). 정지면 읽은 기록은 버린다
   const [bn,s]=await Promise.all([db.doc('bans/'+u.uid).get().catch(()=>null),db.doc('saves/'+u.uid).get().catch(e=>({err:e}))]);
-  if(bn&&bn.exists){banned=true;me='';try{await fa.signOut()}catch(x){}return}
+  if(bn&&bn.exists){banned=true;me='';gateOk();try{await fa.signOut()}catch(x){}return}
   try{
     if(s.err)throw s.err;const r=s.exists&&typeof s.data().d==='string'?JSON.parse(s.data().d):{};
     const m=accMerge(local(),r&&typeof r==='object'?r:{},PLAN.map(x=>x.id));for(const k of ACC_KEYS)put(k,m[k]);accName();
-  }catch(e){return ui('계정에 연결하지 못했어요 · 이 기기에만 저장돼요 · 다시 열면 연결돼요')}
-  uid=u.uid;ui();push();
+  }catch(e){gateOk();return ui('계정에 연결하지 못했어요 · 이 기기에만 저장돼요 · 다시 열면 연결돼요')}
+  uid=u.uid;ui();push();gateOk();
   if(!$('#lobby').hidden)lobby();
 }
-function open(m){
+// 처음 열었을 때 로그인 안 했으면 탭마다 한 번 가입 창을 먼저 띄운다(12-07 대표: 가입하는 줄 몰라 손님으로만 함).
+// 오프닝 연출이 끝난 뒤, 로비에서 다른 창이 없을 때만. 창이 닫히면 초대 링크 입장을 풀어 준다(로그인했으면 계정 기록을 다 읽은 뒤 useAcc가 푼다)
+function ask(){
+  let seen=null;try{seen=sessionStorage.getItem('ls_ac');sessionStorage.setItem('ls_ac','1')}catch(e){}
+  if(seen||(typeof AUTO!=='undefined'&&AUTO))return gateOk();
+  const t=setInterval(()=>{if(!$('#op').hidden)return;clearInterval(t);
+    if(uid||$('#lobby').hidden||!$('#dlg').hidden)return gateOk();
+    open('up',1);const w=setInterval(()=>{if(!$('#dlg').hidden)return;clearInterval(w);const u=fa.currentUser;if(!u||u.isAnonymous)gateOk()},300)},300);
+}
+function open(m,w){
   mode=m;
   if(m==='me')return openDlg(`<h3>내 계정</h3><p class="mu">아이디 <b>${esc(me)}</b>로 로그인 중이에요. 다른 기기에서 이 아이디로 로그인하면 기록이 이어져요.</p>
 <form class="acf acn" novalidate><label>닉네임<input name="nick" maxlength="6" autocomplete="off" value="${esc(CAST[0].name==='나'?'':CAST[0].name)}" placeholder="한글·영어·숫자 1~6자"></label><small class="err" role="alert"></small><button class="btn" type="submit">닉네임 바꾸기</button></form>
 <div class="two acx" style="margin-top:10px"><button class="btn ghost" data-ac="out">로그아웃</button><button class="btn ghost" data-ac="del">계정 삭제</button></div><button class="btn ghost" data-close style="margin-top:8px">닫기</button>`);
   if(m==='del')return openDlg(`<h3>계정을 지울까요?</h3><p class="mu">계정과 계정에 저장된 기록이 지워지고 되돌릴 수 없어요. 이 기기의 기록은 남아요.</p><button class="btn" data-ac="del2">계정 지우기</button><button class="btn ghost" data-close style="margin-top:8px">그만두기</button>`);
   const up=m==='up';
-  openDlg(`<h3>${up?'가입하기':'로그인'}</h3><p class="mu">${up?'지금 기록이 그대로 계정에 올라가요.':'로그인하면 이 기기 기록과 합쳐서 폰과 PC 어디서든 이어져요.'}</p>
+  openDlg(`<h3>${w?'가입하고 시작해요':up?'가입하기':'로그인'}</h3><p class="mu">${w?'가입하면 <b>전체 순위</b>에 이름이 오르고, 기록이 <span style="white-space:nowrap">폰·PC</span> 어디서든 이어져요. 아이디·비밀번호·닉네임만 정하면 끝나요.'+(/[?&]room=/.test(location.search)?' 창을 닫으면 초대받은 방으로 들어가요.':''):up?'지금 기록이 그대로 계정에 올라가요.':'로그인하면 이 기기 기록과 합쳐서 폰과 PC 어디서든 이어져요.'}</p>
 <form class="acf" novalidate><label>아이디<input name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="12" placeholder="영어 소문자·숫자 4~12자"></label>
 <label>비밀번호<input name="password" type="password" autocomplete="${up?'new-password':'current-password'}" maxlength="64" placeholder="6자 이상"></label>
 ${up?`<label>비밀번호 확인<input name="password2" type="password" autocomplete="new-password" maxlength="64" placeholder="한 번 더"></label>
 <label>닉네임<input name="nick" maxlength="6" autocomplete="off" placeholder="게임에 보일 이름 · 한글·영어·숫자 1~6자"></label>`:''}
 ${up?'<small>비밀번호는 잊으면 찾을 수 없어요. 구글 Firebase가 암호로 보관하고, 게임엔 아이디·닉네임·기록만 남아요.</small>':''}<small class="err" role="alert"></small>
 <button class="btn" type="submit">${up?'가입하기':'로그인'}</button></form>
-<div class="two acx"><button class="btn ghost" data-ac="${up?'in':'up'}">${up?'계정 있어요':'처음이에요'}</button><button class="btn ghost" data-close>닫기</button></div>`);
-  $('#box input').focus();
+<div class="two acx"><button class="btn ghost" data-ac="${up?'in':'up'}">${up?'계정 있어요':'처음이에요'}</button><button class="btn ghost" data-close>${w?'손님으로 할게요':'닫기'}</button></div>`);
+  if(!w)$('#box input').focus();// 처음 뜨는 창은 폰 자판이 바로 올라와 화면을 가리지 않게
 }
 document.addEventListener('click',async e=>{
   const t=e.target.closest('#acBtn,#acAdm,[data-ac]');if(!t)return;const a=t.dataset.ac;
@@ -141,5 +152,5 @@ const ld=u=>new Promise((ok,no)=>{const e=document.createElement('script');e.src
   await Promise.all(FB_JS.map(ld));
   const app=firebase.initializeApp(FB);fa=app.auth();db=app.firestore();fa.onAuthStateChanged(useAcc);
   setInterval(push,15000);document.addEventListener('visibilitychange',()=>{if(document.hidden)push()});
-}catch(e){ui('계정에 연결하지 못했어요 · 이 기기에만 저장돼요');$('#acBtn').hidden=true}})();
+}catch(e){gateOk();ui('계정에 연결하지 못했어요 · 이 기기에만 저장돼요');$('#acBtn').hidden=true}})();
 })();

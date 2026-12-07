@@ -215,7 +215,11 @@ const msg=t=>{$('#olMsg').textContent=t||''};
 
 // 파이어베이스(account.js가 켠 앱을 그대로 씀)와 로그인: 계정이면 그 uid, 아니면 손님(익명). 로비를 열 때 방 목록을 부르며 한 번 로그인한다
 let connP=null;
-const conn=()=>connP||(connP=conn1().catch(e=>{connP=null;throw e}));
+// 가입·로그인·로그아웃으로 사용자가 바뀌어도 늘 지금 사용자로 쓴다(12-07: 목록을 손님으로 연 뒤 가입하면 옛 손님 번호로 방을 만들다 막혔음)
+async function conn(){
+  await(connP||(connP=conn1().catch(e=>{connP=null;throw e})));
+  if(FAKE)return;const fa=firebase.auth();if(!fa.currentUser)await fa.signInAnonymously();U=fa.currentUser.uid;
+}
 async function conn1(){
   if(FAKE){U='fakehost0';return}
   for(let i=0;i<75&&!(window.firebase&&firebase.apps&&firebase.apps.length);i++)await new Promise(r=>setTimeout(r,200));
@@ -549,9 +553,9 @@ document.addEventListener('submit',e=>{
   if(!olOkCode(c))return msg('방 코드 4자를 확인해 주세요');
   run(()=>join(c));
 });
-// 링크(주소?room=코드)로 열면 그 방으로
+// 링크(주소?room=코드)로 열면 그 방으로. 실제 사이트에선 첫 가입 창·계정 기록을 기다렸다가(account.js lsGate) 들어간다
 const q=(new URLSearchParams(location.search).get('room')||'').toUpperCase();
-if(olOkCode(q))run(()=>join(q));
+if(olOkCode(q))run(async()=>{if(window.lsGate)await window.lsGate;await join(q)});
 else list(true).catch(e=>{warn(e);msg('');$('#olList').innerHTML='<p class="olnone">목록을 불러오지 못했어요. 새로고침을 눌러 주세요.</p>'});
 if(FAKE)window.OLF={F,C:()=>C,p:()=>C&&pData(F.p)};// 화면 시험이 가짜 참가자를 넣는 곳
 })();
