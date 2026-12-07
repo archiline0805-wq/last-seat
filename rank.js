@@ -3,7 +3,7 @@
 //  규칙(firestore.rules)이 한 번에 판 +1·우승 +1, 30초에 한 번만 허락 → 끝난 판은 이 기기에 쌓아 두었다가 하나씩 올린다
 //  손님 판·온라인 판·서바이벌 속 미니게임·화면 시험(?auto)은 세지 않는다. ?rkfake = 파이어베이스 없이 가짜 순위(화면 시험)
 // CORE START — 화면과 상관없는 계산·검사(시험 sim/rank.test.js)
-const RK_TABS=[['sw','서바이벌 우승'],['sr','서바이벌 승률'],['gr','게임 승률']],RK_MIN={sr:10,gr:20},RK_TOP=50,RK_POOL=100,RK_GAP=31000;
+const RK_TABS=[['sw','서바이벌 우승'],['sr','서바이벌 승률'],['gr','게임 승률']],RK_MIN={sr:3,gr:10},RK_TOP=50,RK_POOL=100,RK_GAP=31000;
 const rkInt=v=>Number.isInteger(v)&&v>=0&&v<=100000;
 // 서버에서 온 칸은 규칙을 통과했어도 다시 검사한다(남이 쓴 글). 이상하면 버림
 function rkRow(id,d){
@@ -23,7 +23,7 @@ function rkNext(cur,q){
 // 쌓인 판 검사(이 기기 저장소에서 읽은 것): 이상하면 비운다
 function rkQ(o,u){return o&&o.u===u&&rkInt(o.sp)&&rkInt(o.sw)&&rkInt(o.gp)&&rkInt(o.gw)&&o.sw<=o.sp&&o.gw<=o.gp?o:{u,sp:0,sw:0,gp:0,gw:0}}
 const rkVal=(t,r)=>t==='sw'?r.sw:t==='sr'?r.sw/r.sp:r.gw/r.gp;
-// 탭별 순위: 우승 수(같으면 판 적은 쪽) · 승률(10판·20판 이상, 같으면 판 많은 쪽). 값이 같으면 같은 등수
+// 탭별 순위: 우승 수(같으면 판 적은 쪽) · 승률(RK_MIN판 이상, 같으면 판 많은 쪽 — 대표 12-07 '기준 낮춰줘'로 10·20 → 3·10). 값이 같으면 같은 등수
 function rkSort(rows,t){
   const n=r=>t==='gr'?r.gp:r.sp,ok=rows.filter(r=>t==='sw'?r.sw>0:n(r)>=RK_MIN[t]);
   ok.sort((a,b)=>rkVal(t,b)-rkVal(t,a)||(t==='sw'?n(a)-n(b):n(b)-n(a))||(a.nm<b.nm?-1:a.nm>b.nm?1:0));
