@@ -28,7 +28,7 @@ function accName(){let n=null;try{n=localStorage.getItem('lastseat_nick')}catch(
 accName();if(CAST[0].name!=='나'&&!$('#lobby').hidden)lobby();
 
 (()=>{
-if(!/github\.io$/.test(location.hostname)&&!/[?&]fb\b/.test(location.search))return;
+if(typeof FB_JS==='undefined'||!FB_JS.length)return; // 실제 사이트·?fb만(index.html 머리의 FB_JS)
 // apiKey는 비밀번호가 아니라 이 프로젝트 이름표(누구나 볼 수 있음). 읽고 쓰는 권한은 Firestore 보안 규칙(firestore.rules)이 막는다
 const FB={apiKey:'AIzaSyDmCfjMQlzAbezrb6C77NvJK617oOwbCb4',authDomain:'last-seat-dd243.firebaseapp.com',projectId:'last-seat-dd243',storageBucket:'last-seat-dd243.firebasestorage.app',messagingSenderId:'122487906860',appId:'1:122487906860:web:6b672eafc0944da624a789'};
 // 아이디는 메일 모양으로 바꿔 Firebase 비밀번호 로그인에 쓴다. 비밀번호는 Firebase가 보관하고 이 게임엔 남지 않는다
@@ -68,10 +68,11 @@ async function useAcc(u){
   if(!u||u.isAnonymous){me='';const m=banned?'이용이 정지된 계정이에요 · 손님으로는 할 수 있어요':'';banned=false;return ui(m)}
   me=(u.email||'').split('@')[0];ui('계정 기록을 불러오는 중…');
   // 관리자가 정지한 계정은 기록을 합치거나 올리지 않고 로그아웃한다(못 읽으면 정지 아님으로 본다 — 온라인 방은 규칙이 따로 막음)
-  const bn=await db.doc('bans/'+u.uid).get().catch(()=>null);
+  // 정지 여부와 저장 기록을 같이 읽는다(차례로 읽으면 서버 왕복이 한 번 더). 정지면 읽은 기록은 버린다
+  const [bn,s]=await Promise.all([db.doc('bans/'+u.uid).get().catch(()=>null),db.doc('saves/'+u.uid).get().catch(e=>({err:e}))]);
   if(bn&&bn.exists){banned=true;me='';try{await fa.signOut()}catch(x){}return}
   try{
-    const s=await db.doc('saves/'+u.uid).get(),r=s.exists&&typeof s.data().d==='string'?JSON.parse(s.data().d):{};
+    if(s.err)throw s.err;const r=s.exists&&typeof s.data().d==='string'?JSON.parse(s.data().d):{};
     const m=accMerge(local(),r&&typeof r==='object'?r:{},PLAN.map(x=>x.id));for(const k of ACC_KEYS)put(k,m[k]);accName();
   }catch(e){return ui('계정에 연결하지 못했어요 · 이 기기에만 저장돼요 · 다시 열면 연결돼요')}
   uid=u.uid;ui();push();
@@ -134,9 +135,10 @@ document.addEventListener('submit',async e=>{
   catch(x){if(up){put('lastseat_nick',old);accName()}err(accErr(x));b.disabled=false;b.textContent=up?'가입하기':'로그인'}
 });
 ui();
-const V='https://www.gstatic.com/firebasejs/12.6.0/',ld=u=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=V+u;e.onload=ok;e.onerror=no;document.head.appendChild(e)});
+// async=false: 셋을 같이 받으면서도 넣은 순서대로 실행한다(app이 먼저여야 auth·firestore가 붙음). 머리에서 미리 받아 둔 것을 그대로 씀
+const ld=u=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=u;e.async=false;e.onload=ok;e.onerror=no;document.head.appendChild(e)});
 (async()=>{try{
-  await ld('firebase-app-compat.js');await Promise.all([ld('firebase-auth-compat.js'),ld('firebase-firestore-compat.js')]);
+  await Promise.all(FB_JS.map(ld));
   const app=firebase.initializeApp(FB);fa=app.auth();db=app.firestore();fa.onAuthStateChanged(useAcc);
   setInterval(push,15000);document.addEventListener('visibilitychange',()=>{if(document.hidden)push()});
 }catch(e){ui('계정에 연결하지 못했어요 · 이 기기에만 저장돼요');$('#acBtn').hidden=true}})();
