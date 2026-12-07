@@ -190,7 +190,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .olurl{margin-top:8px;min-height:17px;font-size:12.5px;color:var(--gold2);word-break:break-all;-webkit-user-select:text;user-select:text}
 .olseats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .ols{display:flex;align-items:center;gap:8px;min-width:0;min-height:48px;padding:7px 8px;border:1px solid rgba(255,255,255,.06);border-radius:5px;background:rgba(0,0,0,.2)}
-.ols>div{min-width:0}.ols b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ols>div,.ols>.olt{min-width:0}.olkick{width:100%;font:inherit;color:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}.olkick .mono{position:relative}.olx{position:absolute;top:-5px;right:-6px;width:15px;height:15px;border-radius:50%;display:grid;place-items:center;font-size:8px;font-weight:800;line-height:1;color:#f3a29a;background:#24161a;border:1px solid rgba(224,87,77,.65)}@media (hover:hover){.olkick:hover{border-color:rgba(224,87,77,.5)}.olkick:hover .olx{color:var(--red)}}.ols b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ols small{display:block;font-size:11px;color:var(--gold)}
 .ols.e{border-style:dashed;border-color:rgba(255,255,255,.1)}.ols.e b{color:var(--mu);font-weight:700}.ols.e small{color:#6f695e}
 #olQuit{width:40px;height:40px}
@@ -247,8 +247,9 @@ function myK(k){
   if(FAKE)F.k[U]={r:C.V.rk,k};else sub('k').set({r:C.V.rk,k,t:SV()}).catch(warn);
   my({d:true});
 }
-function enter(code,host){
-  C={code,host,hostId:host?U:'',PD:{},KD:{},room:null,V:null,key:null,rk:0,skew:null,hb:0,lastW:Date.now(),my:{nm:myName(),r:0,a:-1,d:false},said:new Set()};
+// ts0: 방이 생긴 시각(ms) — 같은 코드 옛 방의 강퇴 기록은 무시하려고
+function enter(code,host,ts0){
+  C={code,host,ts0,hostId:host?U:'',PD:{},KD:{},room:null,V:null,key:null,rk:0,skew:null,hb:0,lastW:Date.now(),my:{nm:myName(),r:0,a:-1,d:false},said:new Set()};
   try{history.replaceState(null,'',location.pathname+'?'+(FAKE?'olfake&':FB?'fb&':'')+'room='+code)}catch(e){}
   if(FAKE){const c=C;setTimeout(()=>C===c&&roomData({...F.room},true),20)}
   else{const r=rref(code);
@@ -258,7 +259,9 @@ function enter(code,host){
       roomData({st:d.st,host:d.host,hb:ms(d.hb),n:d.n,pub:d.pub,lk:d.lk===true,g:typeof d.g==='string'?d.g:''},!s.metadata.hasPendingWrites&&!s.metadata.fromCache);
     },e=>{warn(e);leave('연결이 끊겼어요.')}),
     r.collection('p').onSnapshot(q=>{const o={};q.forEach(x=>{const d=x.data({serverTimestamps:'estimate'});o[x.id]={...d,t:ms(d.t)}});pData(o)},warn)];
-    if(host)C.un.push(r.collection('k').onSnapshot(q=>{const o={};q.forEach(x=>o[x.id]=x.data());kData(o)},warn));}
+    if(host)C.un.push(r.collection('k').onSnapshot(q=>{const o={};q.forEach(x=>o[x.id]=x.data());kData(o)},warn));
+    // 방장이 나를 내보내면 b/{내 uid}가 생긴다(이 방이 생긴 뒤 기록만) → 로비로
+    else C.un.push(r.collection('b').doc(U).onSnapshot(s=>{if(s.exists&&!(ms(s.data({serverTimestamps:'estimate'}).t)<C.ts0))leave('방장이 이 방에서 내보냈어요.')},warn));}
   C.iv=setInterval(tick,250);
   msg('');roomView();show('room');
 }
@@ -282,12 +285,14 @@ async function join(code,pw){
   if(d.host!==U&&Date.now()-ms(d.hb)>OL_LIVE)return msg('방장이 자리를 비운 방이에요');
   if(d.st!=='wait'&&!inGame)return msg('이미 게임 중인 방이에요');
   if(d.st==='wait'&&d.host!==U&&d.n>=OL_MAX)return msg('방이 꽉 찼어요');
+  // 이 방에서 내보내진 사람(이 방이 생긴 뒤 기록)은 못 들어온다 — 규칙도 막지만 먼저 알려 준다
+  if(d.host!==U){const k=await rref(code).collection('b').doc(U).get();if(k.exists&&!(ms(k.data().t)<ms(d.ts)))return msg('방장이 내보낸 방이라 들어갈 수 없어요')}
   // 잠긴 방: 이미 들어와 있던 사람(새로 고침)은 그대로, 아니면 비밀번호를 j/{내 uid}에 적어 본다 — 틀리면 규칙이 막는다
   if(d.lk===true&&d.host!==U&&!inGame&&!(await rref(code).collection('p').doc(U).get()).exists){
     if(pw==null)return msg(''),pwDlg(code);
     try{await rref(code).collection('j').doc(U).set({pw})}catch(e){if(e&&e.code==='permission-denied')return msg(''),pwDlg(code,'비밀번호가 달라요');throw e}
   }
-  enter(code,d.host===U);if(!inGame)my({});// 하던 판에 다시 들어오면 내 문서는 그대로
+  enter(code,d.host===U,ms(d.ts));if(!inGame)my({});// 하던 판에 다시 들어오면 내 문서는 그대로
   // 규칙을 아는 사람은 건너뛰고, 모르는 사람은 읽는 동안 방장이 기다린다(대표 12-06)
   if(!inGame&&d.st==='wait'&&d.host!==U&&!AUTO)openIntro('ready','chair',ready);
 }
@@ -328,9 +333,17 @@ async function run(f){
 function bye(c){
   if(FAKE){if(c.host)F.room=null;delete F.p[U];delete F.k[U];return}
   const r=rref(c.code),b=db.batch();
-  if(c.host){for(const id of Object.keys(c.PD))b.delete(r.collection('p').doc(id));for(const id of Object.keys(c.KD))b.delete(r.collection('k').doc(id));if(c.lkd)b.delete(r.collection('x').doc('pw'));b.delete(r)}
+  if(c.host){for(const id of Object.keys(c.PD))b.delete(r.collection('p').doc(id));for(const id of Object.keys(c.KD))b.delete(r.collection('k').doc(id));if(c.lkd)b.delete(r.collection('x').doc('pw'));for(const id of c.kicked||[])b.delete(r.collection('b').doc(id));b.delete(r)}
   else{b.delete(r.collection('p').doc(U));b.delete(r.collection('k').doc(U))}
   b.commit().catch(warn);
+}
+// 강퇴(대기실에서만, 방장): 자리(p·k)를 지우고 b/{uid}에 올린다 → 그 사람 화면은 로비로, 이 방엔 다시 못 들어옴(규칙)
+function kick(id){
+  const c=C;if(!c||!c.host||id===U||!c.PD[id]||!c.room||c.room.st!=='wait')return;
+  (c.kicked||(c.kicked=new Set())).add(id);
+  if(FAKE){delete F.p[id];delete F.k[id];pData(F.p);return}
+  const r=rref(c.code),b=db.batch();b.set(r.collection('b').doc(id),{t:SV()});b.delete(r.collection('p').doc(id));b.delete(r.collection('k').doc(id));
+  b.commit().catch(e=>{warn(e);if(C===c)openDlg('<h3>내보내지 못했어요</h3><p class="mu">조금 뒤 다시 해 주세요.</p><button class="btn" data-close>확인</button>')});
 }
 // 비밀번호 창: code가 있으면 들어가기, 없으면 방장이 걸기. 확인하면 submit(아래)이 이어서 한다
 function pwDlg(code,err){
@@ -386,12 +399,14 @@ function tick(){
 // ── 대기실 ──
 function toRoom(){closeDlg();hideCard();clearTimers();phase='idle';C.V=null;vWatch(null);C.key=null;C.rk=0;ready();roomView();show('room')}
 function roomView(){
-  const L=olOrder(C.PD,C.hostId).slice(0,OL_MAX),g=$('#olGo'),cols=olCols(C.code);
+  const L=olOrder(C.PD,C.hostId).slice(0,OL_MAX),g=$('#olGo'),cols=olCols(C.code),kickable=id=>C.host&&id!==U&&!!(C.room&&C.room.st==='wait');
   $('#olCode').textContent=C.code;$('#olPill').textContent=`${L.length}/${OL_MAX}명`;
   $('#olSeats').innerHTML=Array.from({length:OL_MAX},(x,i)=>{const p=L[i];
     if(!p)return`<div class="ols e"><span class="mono" style="--c:#5d584f">?</span><div><b>빈 자리</b><small>시작하면 봇</small></div></div>`;
-    const tag=[p.id===C.hostId?'방장':rdy(p.id)?'준비 완료':'규칙 보는 중…',p.id===U?'나':''].filter(Boolean).join(' · ');
-    return`<div class="ols"><span class="mono" style="--c:${cols[i]}">${esc(p.nm[0])}</span><div><b>${esc(p.nm)}</b><small>${tag||'참가'}</small></div></div>`}).join('');
+    const tag=[p.id===C.hostId?'방장':rdy(p.id)?'준비 완료':'규칙 보는 중…',p.id===U?'나':''].filter(Boolean).join(' · '),
+      k=kickable(p.id),in1=`<span class="mono" style="--c:${cols[i]}">${esc(p.nm[0])}${k?'<span class="olx" aria-hidden="true">✕</span>':''}</span><span class="olt"><b>${esc(p.nm)}</b><small>${tag||'참가'}</small></span>`;
+    // 방장 화면: 다른 사람 자리는 눌러서 내보내기(확인 창). ✕는 동그라미 위 작은 표시라 이름 칸을 줄이지 않는다
+    return k?`<button class="ols olkick" type="button" data-kick="${esc(p.id)}" aria-label="${esc(p.nm)} 내보내기">${in1}</button>`:`<div class="ols">${in1}</div>`}).join('');
   const nr=L.filter(p=>!rdy(p.id)).length;
   g.disabled=!C.host;g.textContent=C.host?(nr?`시작 · ${nr}명 규칙 보는 중`:'시작'):rdy(U)?'방장이 시작하면 바로 시작해요':'규칙을 다 보면 준비 완료돼요';
   // 방 설정은 방장만(관전은 방장 기기가 심판이라 방 문서에 없음). 설명 글이 지금 상태를 말해 줘서 색만으로 알리지 않는다
@@ -400,7 +415,7 @@ function roomView(){
   sw('#olPub',pub,pub?'열린 방 목록과 빈 방 바로 입장에 보여요':'코드나 링크를 아는 사람만 들어와요');
   sw('#olLk',lk,lk?(C.pw?`${C.pw} — 이 번호를 아는 사람만 들어와요`:'비밀번호를 아는 사람만 들어와요'):'꺼짐 — 누구나 들어올 수 있어요');
   sw('#olWa',wa,wa?'모두 떨어져도 봇끼리 남은 판을 봐요':'모두 떨어지면 남은 판은 바로 결과로 가요');
-  $('#olNote').textContent=C.host?(nr?'규칙을 보는 사람이 있어요. 다 보면 「준비 완료」로 바뀌어요.':L.length>1?'모두 모이면 시작하세요. 빈 자리는 봇이 앉아요.':'링크를 보내 친구를 부르세요. 혼자여도 시작할 수 있어요.'):'게임은 「마지막 의자」예요. 규칙은 판에서 ? 를 누르면 보여요.';
+  $('#olNote').textContent=C.host?(nr?'규칙을 보는 사람이 있어요. 다 보면 「준비 완료」로 바뀌어요.':L.length>1?'모두 모이면 시작하세요. 빈 자리는 봇이 앉아요. 자리를 누르면 내보낼 수 있어요.':'링크를 보내 친구를 부르세요. 혼자여도 시작할 수 있어요.'):'게임은 「마지막 의자」예요. 규칙은 판에서 ? 를 누르면 보여요.';
 }
 function go(){
   if(!C||!C.host||C.H&&C.H.ph!=='end')return;
@@ -508,13 +523,14 @@ document.addEventListener('click',e=>{
   else if(t.id==='home'||t.id==='quit'&&confirm(C.host?'방을 닫고 로비로 갈까요? 모두의 게임이 끝나요.':'방에서 나갈까요? 내 자리는 봇이 맡아요.'))leave();
 },true);
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-ol],#olQuit,#olCopy,#olGo,#olPub,#olLk,#olWa');if(!t)return;
+  const t=e.target.closest('[data-ol],[data-kick],#olQuit,#olCopy,#olGo,#olPub,#olLk,#olWa');if(!t)return;
   // 방 만들기는 목록에 보이는 방으로(방장이 대기실에서 숨길 수 있음)
   if(t.dataset.ol==='make')run(()=>make(true));
   else if(t.dataset.ol==='list')run(list);
   else if(t.dataset.ol==='pg'){LP+=+t.dataset.d;drawList()}
   else if(t.dataset.ol==='join'){const c=t.dataset.code;if(olOkCode(c))run(()=>join(c))}
   else if(t.id==='olPub'){if(C&&C.host&&C.room&&C.room.st==='wait')hw({pub:!C.room.pub})}
+  else if(t.dataset.kick){const id=t.dataset.kick,p=C&&C.PD[id];if(p&&confirm(`${p.nm}님을 내보낼까요? 이 방에는 다시 들어올 수 없어요.`))kick(id)}
   else if(t.id==='olLk'){if(C&&C.host&&C.room&&C.room.st==='wait'){if(C.room.lk){C.pw=null;hw({lk:false})}else pwDlg(null)}}
   else if(t.id==='olWa'){if(C&&C.host){C.wa=C.wa===false;roomView()}}
   else if(t.dataset.ol==='auto')run(auto);

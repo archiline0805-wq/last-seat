@@ -4,7 +4,7 @@
 // index.html 본 스크립트보다 먼저 읽히므로, 읽힐 때는 함수만 만들고 아무것도 부르지 않는다.
 
 // CORE START — 화면과 상관없는 규칙(시험 sim/survival.test.js가 이 구간을 읽는다). 공용: rng, shuffle, BOTS
-const SV_START=5,SV_JP=2,SV_SHIELD=8,SV_BET=2,SV_REWARD=[4,2,1],SV_GHOST=2,SV_RAND=.25;
+const SV_START=5,SV_JP=2,SV_SHIELD=8,SV_BET=2,SV_REWARD=[4,2,1],SV_GHOST=2,SV_RAND=.3;// SV_RAND: 봇이 표·지목을 아무나 하는 비율(12-07 금고를 바꾼 뒤 .25면 칩 가장 적은 사람 지목이 30%를 넘었다)
 const SV_JP_P={loyal:.9,coward:.7,calc:.5,bluff:.5,greedy:.35,fox:.3,safe:.25};
 const SV_BUY_P={coward:.8,safe:.6,calc:.5,loyal:.3};
 const SV_SPLIT_P={coward:.9,loyal:.8,safe:.7,bluff:.4,fox:.3,greedy:.1};
@@ -25,10 +25,13 @@ const svP=(st,id)=>st.ps.find(p=>p.id===id);
 const svAlive=st=>st.ps.filter(p=>p.alive);
 // 우승 상금 = 치워진 의자들의 칩(탈락자는 칩이 그대로 멈춰 있다)
 const svPot=st=>st.ps.reduce((s,p)=>s+(p.alive?0:p.chips),0);
-// 아침 공동 금고: 넣은 사람이 절반 이상이면 (넣은 칩×3)을 모두가 똑같이 나눔, 모자라면 넣은 칩은 사라짐
+// 아침 공동 금고: 넣은 사람이 절반 넘게(svNeed) 넣으면 넣은 사람은 칩 3개를 돌려받고(+1), 모두가 보너스(넣은 칩×1.5를 똑같이)를 받음. 모자라면 넣은 칩은 사라짐
+// (예전엔 절반 이상이면 넣은 칩×3을 모두 똑같이 나눠서 안 넣은 사람이 늘 2개 앞섰다 → 대표 12-07 '안 넣는 게 무조건 이득'. 이제 성공 확률 2/3쯤이 손익 갈림.
+//  '절반 이상'으로 두면 봇이 70% 넘게 성공시켜 늘 넣기가 이득이라 '봇 표 읽기'가 1.17배 → 절반 넘게)
+const svNeed=n=>Math.floor(n/2)+1;
 function svJackpot(st,puts){
-  const al=svAlive(st),n=al.length,need=Math.ceil(n/2),ok=puts.length>=need,each=ok?Math.floor(puts.length*SV_JP*3/n):0;
-  for(const id of puts)svP(st,id).chips-=SV_JP;
+  const al=svAlive(st),n=al.length,need=svNeed(n),ok=puts.length>=need,each=ok?Math.floor(puts.length*SV_JP*1.5/n):0;
+  for(const id of puts)svP(st,id).chips+=(ok?SV_JP+1:0)-SV_JP;
   if(ok)for(const p of al)p.chips+=each;
   return{ok,need,each,n};
 }
@@ -86,7 +89,7 @@ function svTally(st,nom,order,votes,R){const T=svTargets(st,nom),cnt={},gh={};
 // 봇 지목(후보 c 중에서, 그날 표 기준과 같음). 의리는 투표한 밤엔 표를 더 받은 사람, 허세·겁쟁이는 무작위
 function svNominate(st,nom,order,R,c=svCands(st,nom),puts=[],ranked=false){
   const c0=c[0];c=shuffle(c.slice(),R);if(ranked&&svType(nom)==='loyal')return c0;
-  const f=svCrit(st,nom,order,puts,R);return f?c.reduce((a,b)=>f(b)>f(a)?b:a):c[0];
+  const f=R()<SV_RAND?null:svCrit(st,nom,order,puts,R);return f?c.reduce((a,b)=>f(b)>f(a)?b:a):c[0];
 }
 // 표 순위에서 후보 둘: 1·2위가 숨은 방패를 꺼내면(use(id,순위)→true) 방패가 되고 다음 사람이 올라온다. 이어서 후보가 된 날을 센다
 function svPickCands(st,nom,rank,use){const rk=rank.slice(),i=rk.slice(0,2).findIndex((id,r)=>svCanIdol(st,id,nom)&&use(id,r));let idol=null;
@@ -344,23 +347,23 @@ const SPLIT_LINE={greedy:'나눠? 난 혼자 다 가져.',safe:'셋이 나누면
 function comeback(){if(!st.back)return;const m=svP(st,'me');m.alive=true;m.out=0;st.outs=st.outs.filter(id=>id!=='me');delete st.ghost.me;st.back=false;
   say(null,'재도전에 성공한 당신의 의자가 다시 놓였습니다. 남긴 빈 의자 표는 거둬들입니다.')}
 async function jackpot(){
-  const R=run,al=alive(),n=al.length,need=Math.ceil(n/2),me=svP(st,'me');render('am');
-  say(null,`공동 금고입니다. ${need}명 이상이 칩 ${SV_JP}개씩 넣으면 금고가 세 배가 됩니다.`);
+  const R=run,al=alive(),n=al.length,need=svNeed(n),me=svP(st,'me');render('am');
+  say(null,`공동 금고입니다. ${need}명 이상이 칩 ${SV_JP}개씩 넣으면 열립니다. 넣은 사람은 ${SV_JP+1}개를 돌려받고, 모두 보너스를 받습니다.`);
   const plan={};for(const p of al)if(p.id!=='me')plan[p.id]=svJpBot(st,p.id,Math.random);
   for(const p of shuffle(al.filter(p=>p.id!=='me'),Math.random).slice(0,3)){await wait(700);say(p.id,JP_LINE[svType(p.id)](plan[p.id]))}
   await wait(500);
   const mine=me.alive&&me.chips>=SV_JP?await ask(`<div class="kick">MORNING</div><h3>공동 금고에 넣을까요?</h3>
-<p class="mu">넣은 사람이 <b>${need}명 이상</b>이면 넣은 칩의 3배를 ${n}명이 똑같이 나눕니다. 안 넣은 사람도 받습니다. 모자라면 넣은 칩은 사라집니다.${n>=4?'<br>성공하면 넣은 사람 가운데 한 명이 <b>숨은 방패</b>를 몰래 받습니다.':''}<br>지금 칩 ${me.chips}개.</p>`,
+<p class="mu">넣은 사람이 <b>${need}명 이상</b>이면 성공: 넣은 사람은 칩 ${SV_JP+1}개를 돌려받고(+1), <b>모두</b>가 보너스를 똑같이 받습니다(넣은 사람이 많을수록 큼). 모자라면 넣은 칩 ${SV_JP}개는 사라집니다.${n>=4?'<br>성공하면 넣은 사람 가운데 한 명이 <b>숨은 방패</b>를 몰래 받습니다.':''}<br>지금 칩 ${me.chips}개.</p>`,
     [{t:`넣는다 (칩 ${SV_JP}개)`,v:1},{t:'안 넣는다',v:0,ghost:1}],Math.random()<.5?1:0):0;
   if(R.dead)return null;
   const puts=al.map(p=>p.id).filter(id=>id==='me'?mine:plan[id]),jp=svJackpot(st,puts),idol=svIdolDraw(st,puts,jp.ok,Math.random);render('am');
   const liars=al.filter(p=>p.id!=='me'&&['fox','bluff'].includes(svType(p.id))&&!plan[p.id]).map(p=>p.id);
-  await ask(`<div class="kick">MORNING · RESULT</div><h3>${jp.ok?'금고가 세 배가 되었습니다':'금고가 깨졌습니다'}</h3>
+  await ask(`<div class="kick">MORNING · RESULT</div><h3>${jp.ok?'금고가 열렸습니다':'금고가 깨졌습니다'}</h3>
 <div class="mu">넣은 사람 ${puts.length}명 / 필요 ${need}명</div>${ms1(puts)}
-<div class="sv-big${jp.ok?'':' sm'}">${jp.ok?`모두 +${jp.each}칩`:'넣은 칩은 사라졌습니다'}</div>
+<div class="sv-big${jp.ok?'':' sm'}">${jp.ok?`넣은 사람 +${jp.each+1} · 안 넣은 사람 +${jp.each}`:'넣은 칩은 사라졌습니다'}</div>
 ${idol?`<div class="sv-idol">${idol==='me'?'금고에서 <b>숨은 방패</b>가 나왔습니다. <b>당신이</b> 받았습니다. 다른 사람은 모릅니다.':'넣은 사람 가운데 누군가 <b>숨은 방패</b>를 받았습니다.'}</div>`:''}
 ${liars.length?`<div class="mu" style="font-size:12.5px">넣겠다던 ${esc(liars.map(nm).join(', '))}의 칩은 금고에 없었습니다.</div>`:''}`,ok1('낮으로'),1);
-  say(null,jp.ok?`모두 칩 ${jp.each}개씩 받았습니다.`:'넣은 사람만 칩을 잃었습니다.');
+  say(null,jp.ok?`넣은 사람은 칩 ${jp.each+1}개, 안 넣은 사람은 ${jp.each}개를 얻었습니다.`:'넣은 사람만 칩을 잃었습니다.');
   return puts;
 }
 // 셋 남은 아침: 금고 대신 나눠 앉기. 찬반 숫자만 공개
@@ -614,7 +617,7 @@ const INTRO_SV=()=>({kick:'SURVIVAL',slides:[
 ]});
 function rules(){SUMS.survival=SV_SUM;INTRO.survival=INTRO.survival||INTRO_SV();openDlg(`<h3>서바이벌 규칙</h3>${ruleBody(SV_SUM,`<ol>
 <li>모두 칩 ${SV_START}개로 시작합니다. 하루는 아침·낮·저녁·밤입니다.</li>
-<li><b>아침 공동 금고</b>: 칩 ${SV_JP}개를 넣을지 몰래 정합니다. 절반 이상이 넣으면 넣은 칩의 3배를 모두가 똑같이 나누고, 넣은 사람 중 한 명이 <b>숨은 방패</b>를 받습니다. 모자라면 넣은 칩은 사라집니다.</li>
+<li><b>아침 공동 금고</b>: 칩 ${SV_JP}개를 넣을지 몰래 정합니다. 절반 넘게 넣으면 넣은 사람은 칩 ${SV_JP+1}개를 돌려받고(+1) 모두가 보너스를 똑같이 받으며, 넣은 사람 중 한 명이 <b>숨은 방패</b>를 받습니다. 모자라면 넣은 칩은 사라집니다.</li>
 <li><b>낮 메인 게임</b>: 1·2·3등은 칩 4·2·1개, 1등은 그날 밤 <b>방패</b>. 방패는 칩 ${SV_SHIELD}개부터 살 수 있고, 살 때마다 3개씩 비싸지며 이틀 연속은 안 됩니다.</li>
 <li><b>저녁 투표</b>(5명 이상): 방패 없는 사람에게 한 표씩. 빈 의자 표를 더해 1·2위가 후보입니다. 후보가 숨은 방패를 꺼내면 다음 순위가 올라옵니다. 이틀 연속 후보였던 사람은 하루 쉽니다.</li>
 <li><b>밤</b>: 꼴찌가 후보 중 한 명을 지목하고(4명 이하면 투표 없이), 지목당한 사람이 게임을 골라 1:1 벼랑 끝. 진 사람은 떠나며 <b>빈 의자 표</b>를 남기고, 칩은 우승 상금이 됩니다.</li>

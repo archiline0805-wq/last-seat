@@ -61,7 +61,7 @@ service cloud.firestore {
       allow delete: if (request.auth != null && request.auth.uid == uid) || isAdmin();
     }
 
-    // 친구와 온라인(online.js): 방 문서는 방장만 쓰고, 참가자는 p/{내 uid}·k/{내 uid}에만 쓴다. 읽기는 로그인(손님 포함)한 사람(k만 본인·방장)
+    // 친구와 온라인(online.js): 방 문서는 방장만 쓰고(강퇴 기록 b도), 참가자는 p/{내 uid}·k/{내 uid}에만 쓴다. 읽기는 로그인(손님 포함)한 사람(k만 본인·방장)
     // 방 문서: st 상태, host 방장 uid, ts 만든 시각, hb 하트비트(늘 서버 시각), n 사람 수, pub 빈 방 입장에 보임, g 공개 게임 상태(2만 자 이하), lk 비밀번호 방(없으면 아님 — 옛 화면 호환)
     function okRoom(d) {
       return d.keys().hasOnly(['st', 'host', 'ts', 'hb', 'n', 'pub', 'g', 'lk'])
@@ -75,6 +75,11 @@ service cloud.firestore {
     }
     function roomHost(code) {
       return request.auth != null && get(/databases/$(database)/documents/rooms/$(code)).data.host == request.auth.uid;
+    }
+    // 방장이 내보낸 사람: 이 방이 생긴 뒤(ts)에 쓰인 b/{uid}만 센다(같은 코드로 새로 연 방엔 옛 기록이 안 걸림)
+    function kicked(code, uid) {
+      return exists(/databases/$(database)/documents/rooms/$(code)/b/$(uid))
+        && get(/databases/$(database)/documents/rooms/$(code)/b/$(uid)).data.t >= get(/databases/$(database)/documents/rooms/$(code)).data.ts;
     }
     // 참가자 문서 p: nm 닉네임(account.js NICK_RE와 같음), r 라운드 번호, a 선언한 의자(-1=안 함), d 이 라운드에 골랐음(✓), t 쓴 시각
     function okP(d) {
@@ -112,7 +117,7 @@ service cloud.firestore {
         allow read: if request.auth != null;
         // 비밀번호 방(lk)이면 방장이 아닌 사람은 j/{내 uid}에 맞는 번호를 먼저 적어야 들어온다
         allow create: if request.auth != null && request.auth.uid == uid && okP(request.resource.data)
-          && exists(/databases/$(database)/documents/rooms/$(code)) && !banned()
+          && exists(/databases/$(database)/documents/rooms/$(code)) && !banned() && !kicked(code, uid)
           && (!get(/databases/$(database)/documents/rooms/$(code)).data.get('lk', false)
             || get(/databases/$(database)/documents/rooms/$(code)).data.host == uid
             || get(/databases/$(database)/documents/rooms/$(code)/j/$(uid)).data.pw == get(/databases/$(database)/documents/rooms/$(code)/x/pw).data.pw);
@@ -128,6 +133,13 @@ service cloud.firestore {
         allow create: if request.auth != null && request.auth.uid == uid && okK(request.resource.data)
           && exists(/databases/$(database)/documents/rooms/$(code));
         allow update: if request.auth != null && request.auth.uid == uid && okK(request.resource.data);
+      }
+      // 내보낸 사람 b/{uid}(t 내보낸 시각): 방장만 쓰고(자기 자신은 안 됨) 지운다. 읽기는 본인·방장
+      match /b/{uid} {
+        allow read: if isAdmin() || (request.auth != null && (request.auth.uid == uid || roomHost(code)));
+        allow create, update: if roomHost(code) && uid != request.auth.uid
+          && request.resource.data.keys().hasOnly(['t']) && request.resource.data.t == request.time;
+        allow delete: if isAdmin() || roomHost(code);
       }
       // 방 비밀번호 x/pw(숫자 4~8자리): 방장만 쓰고 아무도 못 읽는다
       match /x/{d} {
