@@ -1005,7 +1005,7 @@ const SLOW=new URLSearchParams(location.search).has('slow'); // 화면 시험에
 // 게임 진행 빠르기: 봇 생각·결과 보여 주는 틈을 모두 이 배율만큼 늘린다(대표 12-06 '봇 플레이가 너무 빨라 순식간에 넘어감' → 1.5배)
 const PACE=1.5;
 const DEV=new URLSearchParams(location.search).get('dev'); // 만드는 중인 게임 파일을 시험으로 불러오기(?dev=<id>)
-const GVER='20261207m';
+const GVER='20261207n';
 // f:1 = 파일이 있음(없는 건 '곧 열려요'로만 보인다)
 // 12-06 대표 결정으로 목록에서 뺀 게임(파일은 games/에 남김): memory 짝 맞추기·blackjack 블랙잭·spot 틀린 그림 찾기·recall 순간 기억·omok 오목
 const PLAN=[
@@ -1024,6 +1024,8 @@ const PLAN=[
   {id:'race',cat:'main',t:'몰래 응원 경주',d:'응원할 말을 숨기고 밀어 주고 끌어내리기.',f:1},
   {id:'pact',cat:'main',t:'약속의 잔',d:'서로 고른 둘이 짝. 잔을 나눌지 혼자 마실지 몰래 골라요.',f:1},
   {id:'tablefit',cat:'main',t:'합석',d:'정원이 딱 차는 테이블에만 칩. 모자라도 넘쳐도 꽝.',f:1},
+  {id:'jar',cat:'main',t:'쌓이는 항아리',d:'커지는 항아리를 언제 들고 나갈까. 혼자 손 넣은 사람만 가져가요.',f:1},
+  {id:'gauge',cat:'main',t:'모두의 눈금',d:'평균×배수 목표에 가장 가까운 숫자를 몰래. 겹치면 무효',f:1},
   {id:'chicken',cat:'cliff',t:'정면 승부',d:'무게 카드 1~6을 한 번씩 내고 마주 달리기. 피할까 버틸까.',f:1},
   {id:'duel9',cat:'cliff',t:'숫자 결투',d:'1~9 카드를 몰래 내 상금을 따요. 낸 카드는 공개돼요.',f:1},
   {id:'holdem',cat:'cliff',t:'홀덤 한 판',d:'간단한 텍사스 홀덤.',f:1},
@@ -1032,6 +1034,11 @@ const PLAN=[
   {id:'rps',cat:'cliff',t:'선언 가위바위보',d:'낼 손을 먼저 말하고 몰래 내요. 거짓말도 됩니다.',f:1},
   {id:'bomb',cat:'cliff',t:'폭탄 상자',d:'숨긴 폭탄과 진실 또는 거짓 힌트. 어디서 멈출까요.',f:1},
   {id:'tug',cat:'cliff',t:'칩 줄다리기',d:'몰래 건 칩이 많은 쪽이 줄을 당겨요.',f:1},
+  {id:'eqguess',cat:'cliff',t:'수식 맞히기',d:'7칸 수식을 몰래 정하고 동시에 맞히는 1:1. 3판 2선승',f:1},
+  {id:'flippoker',cat:'cliff',t:'뒤집힌 포커',d:'8초 본 카드 12장을 외워, 번갈아 한 칸씩 가져가 족보를 겨뤄요.',f:1},
+  {id:'memcalc',cat:'cliff',t:'기억 계산 버저',d:'4초 본 숫자판에서 목표 수가 되는 두 칸을 버저로 먼저 맞혀요.',f:1},
+  {id:'targetbet',cat:'cliff',t:'목표 숫자 베팅',d:'목표 카드 두 장의 합에 가장 가깝게. 두 번째 목표는 늦게 열려요.',f:1},
+  {id:'halves',cat:'cliff',t:'반 나누기',d:'한 사람이 보석을 둘로 나누고 상대가 골라요. 서로 아는 보석이 달라요.',f:1},
   {id:'magic',cat:'puzzle',t:'마방진',d:'가로·세로·대각선 합이 모두 같게.',f:1},
   {id:'link',cat:'puzzle',t:'선 잇기',d:'같은 색 점끼리 이어 판의 모든 칸을 채워요.',f:1},
   {id:'knight',cat:'puzzle',t:'나이트 투어',d:'말 한 마리로 ✕ 칸을 뺀 모든 칸을 한 번씩.',f:1},
@@ -1045,6 +1052,7 @@ const PLAN=[
   {id:'kalah',cat:'final',t:'만칼라',d:'씨앗을 뿌려 더 많이 모으는 전통 놀이. 선후 바꿔 두 판.',f:1},
   {id:'bid4',cat:'final',t:'경매 사목',d:'칸마다 몰래 칩을 걸어 더 건 쪽이 돌을 놓아요. 넷을 한 줄로.',f:1},
   {id:'seize',cat:'final',t:'의자 쟁탈',d:'둘이 동시에 몰래 움직여 의자를 차지해요.',f:1},
+  {id:'linkduel',cat:'final',t:'선 잇기 대결',d:'숫자 말을 번갈아 놓아 길을 조여요. 못 이을 판이면 막혔다!를 외쳐요.',f:1},
 ];
 const CATS=[['main','메인 게임','GAME'],['cliff','벼랑 끝','CLIFF'],['puzzle','<span class="tw">재도전 </span>퍼즐','PUZZLE'],['final','결승 보드','FINAL']];
 PLAN.forEach(x=>{const c=CATS.find(c=>c[0]===x.cat),i=PLAN.filter(y=>y.cat===x.cat).indexOf(x)+1;x.no=`${c[2]} ${String(i).padStart(2,'0')}`});
