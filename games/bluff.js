@@ -15,26 +15,30 @@ const blOver=S=>S.round>=BL_ROUNDS;
 function blTrue(S,q,c,N){
   const cnt=Array(10).fill(4);for(const x of q.hand)cnt[x]--;for(const x of S.shown)cnt[x]--;
   let pool=0,lo=0;for(let v=1;v<=9;v++){const m=Math.max(0,cnt[v]);pool+=m;if(v<N)lo+=m}
-  const h=c.hand.length;let none=1;for(let i=0;i<h;i++)none*=Math.max(0,lo-i)/Math.max(1,pool-i);
-  const A=1-none,H=(c.truths+.4)/(c.lies+c.truths+1); // H: 뒤집힌 기록으로 본 '정직할 믿음'(처음 0.4, 참이 드러날수록 오름)
+  // 겁쟁이는 한 사람이 같은 큰 숫자(7 이상)를 세 번째 부르면 다시 센다: 앞의 말(안 뒤집힘)이 다 참이려면 처음 카드(손 + 낸 k장)에
+  // 그 숫자 이상이 k+1장 있어야 한다(초기하분포). 예전엔 지금 손만 봐서 '늘 7 이상'이 겁쟁이 판 66%였다(2026-12-07)
+  const k0=q.type==='coward'&&N>=7?S.log.filter(x=>x.c===c.id&&!x.doubt&&x.N===N).length:0,k=k0>=2?k0:0,m=c.hand.length+k,hi=pool-lo;
+  const Cb=(n,r)=>{if(r<0||r>n)return 0;let x=1;for(let i=0;i<r;i++)x=x*(n-i)/(i+1);return x};
+  let A=0;for(let j=k+1;j<=m;j++)A+=Cb(hi,j)*Cb(lo,m-j);A/=Cb(pool,m)||1;
+  const H=(c.truths+.4)/(c.lies+c.truths+1); // H: 뒤집힌 기록으로 본 '정직할 믿음'(처음 0.4, 참이 드러날수록 오름)
   return A+(1-A)*H;
 }
 // 받는 사람 버릇: 두 번 넘게 판정했는데 한 번도 의심 안 함 = 잘 믿음, 늘 의심 = 잘 의심함
 const blSoft=q=>BL_SOFT.includes(q.type)&&!q.me||q.jq>=2&&!q.dq,blHard=q=>q.jq>=2&&q.dq===q.jq;
-// 봇이 받는 쪽일 때: 의심했을 때 기대 칩 − 믿었을 때 기대 칩 > 성격 기준 이면 의심
-const BL_DB={calc:0,safe:1.5,loyal:1.5,coward:3,greedy:-.5,bluff:-.5,fox:-1};
+// 봇이 받는 쪽일 때: 의심했을 때 기대 칩 − 믿었을 때 기대 칩 > 성격 기준 이면 의심(짠돌이·의리 1.5→1, 2026-12-07: '늘 7 이상'이 노아·케이 판 42%)
+const BL_DB={calc:0,safe:1,loyal:1,coward:3,greedy:-.5,bluff:-.5,fox:-1};
 function blBotDoubt(S,q,c,N){
   const P=blTrue(S,q,c,N),r=BL_PAY[N],pot=S.pot+1,d=P*(-2*r-pot)+(1-P)*(2*r+pot);
   return d-(-r)>(BL_DB[q.type]??0)+(S.R()-.5)*1.2;
 }
-// 봇이 말하는 쪽일 때: 카드와 말할 숫자
-const BL_SOFT=['coward','loyal','safe'],BL_LIE={greedy:.5,bluff:.7,fox:.8,calc:.6,coward:.2};
+// 봇이 말하는 쪽일 때: 카드와 말할 숫자. 겁쟁이는 셈을 하니 만만한 상대(BL_SOFT)에서 빼고, 낮춰 말하기는 70%만(2026-12-07)
+const BL_SOFT=['loyal','safe'],BL_LIE={greedy:.5,bluff:.7,fox:.8,calc:.6,coward:.2};
 function blBotClaim(S,p){
   const R=S.R,h=p.hand,best=h[h.length-1],low=h[0],q=S.P[blResp(S)],soft=blSoft(q),last=S.round===BL_ROUNDS-1;
   const T=c=>({card:c,N:Math.max(3,Math.min(9,c))});
   if(p.type==='loyal'||p.type==='safe'||blHard(q))return T(best);                   // 늘 의심하는 사람에겐 정직하게(의심받으면 2배)
   if(q.jq>=2&&!q.dq&&BL_LIE[p.type]&&R()<BL_LIE[p.type])return{card:low,N:Math.max(7,Math.min(9,best+2))}; // 늘 믿는 사람에겐 부풀린다
-  if(p.type==='coward')return{card:best,N:Math.max(3,best-1)};
+  if(p.type==='coward')return R()<.7?{card:best,N:Math.max(3,best-1)}:T(best);
   if(p.type==='greedy')return best<=6&&R()<.6?{card:best,N:best+2}:T(best);      // 낮으면 2 부풀림
   if(p.type==='bluff'&&R()<(soft?.55:.2))return{card:low,N:7+Math.floor(R()*3)};
   if(p.type==='fox'&&soft)return last?{card:best,N:Math.max(3,Math.min(9,best+1))}:{card:low,N:Math.max(7,best)};

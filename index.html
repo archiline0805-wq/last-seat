@@ -491,7 +491,7 @@ body::before{z-index:-1;opacity:1;background:url("data:image/svg+xml,%3Csvg xmln
   <div class="tip">화면을 누르면 넘어갑니다</div>
 </div>
 
-<script src="survival.js?v=20261207h"></script>
+<script src="survival.js?v=20261207i"></script>
 <script>
 // CORE START — 화면과 상관없는 게임 규칙(봇 시험 sim/balance.js가 이 구간을 읽어 돌린다)
 const ROUNDS=3;
@@ -606,7 +606,7 @@ function annLine(S,b,k){const n=(k+1)+'번',v=cv(S,k),R=S.R;
 function startRound(S){
   S.chairs=makeChairs(alive(S).length,S.R);S.ann={};S.plan={};S.lock={};
   const R=S.R,lines=[],bots=shuffle(alive(S).filter(p=>!p.me),R);
-  for(const b of bots)S.plan[b.id]=choose(S,b);
+  for(const b of bots)S.plan[b.id]=(b.type==='loyal'?blockPick(S,b):null)??choose(S,b);// 케이는 막을 의자를 미리 정해 선언하고 지킨다
   const t0=topIdx(S,0),t1=topIdx(S,1),n=S.chairs.length;
   for(const b of bots){let a=null;
     if(b.type==='loyal'&&(!duoOn(S)||R()<.25))a=S.plan[b.id];// 결승에선 다 말하면 읽히니 가끔만
@@ -649,13 +649,36 @@ function finalPick(S,p){
   if(duoOn(S))return choose(S,p);
   if(p.type==='fox'){const t=leaderOrRival(S,p);if(t&&R()<.5)return S.ann[t.id]}
   if(SPITE[p.type]){const L=spiteTarget(S,p);if(L&&R()<SPITE[p.type])return S.ann[L.id]}
+  const k=blockPick(S,p);if(k!=null)return k;
   return choose(S,p);
+}
+// 버릇 막기(12-07 '한두 판 하면 필승법이 보인다' — 친구 둘이 큰·둘째 의자를 늘 나눠 앉기): 공개된 결과로 사람마다 가장 큰·둘째 의자에 앉은 무게를 센다(최근일수록 무겁게)
+const HAB_DECAY=.75,BLOCK={fox:1,greedy:.9,calc:.9,bluff:.8,loyal:.7,safe:.5,coward:0};
+const isBot=p=>BOTS.some(b=>b.id===p.id);
+function habNote(S,picks){
+  if(duoOn(S))return;S.hab=S.hab||{};const t0=topIdx(S,0),t1=topIdx(S,1);
+  for(const[id,k]of Object.entries(picks)){const h=S.hab[id]||(S.hab[id]=[0,0,0]);for(let i=0;i<3;i++)h[i]*=HAB_DECAY;h[2]++;if(k===t0)h[0]++;else if(k===t1)h[1]++}
+}
+// 이 사람이 이번에 앉을 의자 짐작과 확신(0~1): 선언과 '말한 대로' 비율, 순위 버릇 중 더 확실한 쪽
+function habGuess(S,p){
+  const h=S.hab&&S.hab[p.id],r=h&&h[1]>h[0]?1:0,g=h?{k:topIdx(S,r),c:h[r]/(h[2]+1)}:{k:null,c:0};
+  return S.ann[p.id]!=null&&p.made&&trust(p)>g.c?{k:S.ann[p.id],c:trust(p)}:g;// 처음 선언은 버릇이 아니라 안 믿음
+}
+// 맡아 막기: 버릇이 뚜렷한 사람(확신 .4 넘음, 이 단계 칩 적은 순)마다 여유 있는 봇 하나(이 단계 칩 많은 순)가 맡아 성격만큼 그 의자로 간다
+// 막은 봇도 칩 0이라 꼴찌 봇이 막으면 소용없고, 여럿이 한 의자에 몰리면 봇끼리 손해 → 한 사람에 한 봇. 의자가 3보다 작으면 덜, 맥스는 큰 의자가 아니면 반만, 코코는 안 막음
+function blockPick(S,b){
+  const w=BLOCK[b.type]||0,t0=topIdx(S,0);if(!w||duoOn(S))return null;
+  const gs=alive(S).filter(p=>!isBot(p)).map(p=>({p,g:habGuess(S,p)})).filter(x=>x.g.c>.4).sort((x,y)=>x.p.stage-y.p.stage||y.g.c-x.g.c);
+  const j=alive(S).filter(p=>isBot(p)&&BLOCK[p.type]).sort((x,y)=>y.stage-x.stage||y.total-x.total||(x.id<y.id?-1:1)).indexOf(b);
+  if(j<0||j>=gs.length)return null;const g=gs[j].g;
+  return S.R()<w*Math.min(1,(g.c-.4)/.3)*Math.min(1,ev(S.chairs[g.k])/3)*(b.type==='greedy'&&g.k!==t0?.5:1)?g.k:null;
 }
 function playRound(S,mePick){
   const picks={};
   // S.lock: 화면에서 먼저 고른 봇(그 뒤 선언은 못 봄)
   for(const p of alive(S))picks[p.id]=p.me?(mePick!=null?mePick:choose(S,p)):S.lock&&S.lock[p.id]!=null?S.lock[p.id]:finalPick(S,p);
   if(duoOn(S)){S.duo=S.duo||{};for(const[id,k]of Object.entries(picks))(S.duo[id]||(S.duo[id]=[])).push(duoCat(S,k))}
+  habNote(S,picks);
   for(const[id,a]of Object.entries(S.ann)){const p=byId(S,id);p.made++;if(picks[id]===a)p.kept++}
   const who=S.chairs.map(()=>[]);
   for(const[id,k]of Object.entries(picks))who[k].push(id);
@@ -982,7 +1005,7 @@ const SLOW=new URLSearchParams(location.search).has('slow'); // 화면 시험에
 // 게임 진행 빠르기: 봇 생각·결과 보여 주는 틈을 모두 이 배율만큼 늘린다(대표 12-06 '봇 플레이가 너무 빨라 순식간에 넘어감' → 1.5배)
 const PACE=1.5;
 const DEV=new URLSearchParams(location.search).get('dev'); // 만드는 중인 게임 파일을 시험으로 불러오기(?dev=<id>)
-const GVER='20261207h';
+const GVER='20261207i';
 // f:1 = 파일이 있음(없는 건 '곧 열려요'로만 보인다)
 // 12-06 대표 결정으로 목록에서 뺀 게임(파일은 games/에 남김): memory 짝 맞추기·blackjack 블랙잭·spot 틀린 그림 찾기·recall 순간 기억·omok 오목
 const PLAN=[

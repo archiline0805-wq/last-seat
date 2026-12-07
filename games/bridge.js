@@ -3,38 +3,45 @@
 // 모두 추 1~5를 하나씩 가지고 4라운드. 매 라운드 추 하나를 몰래 올린다(한 번 쓴 추는 끝). 추 하나는 남는다.
 const BR_ROUNDS=4,BR_PEN=5,BR_W=[1,2,3,4,5],BR_K=2.45;
 function brNew(R,players){
-  return{R,n:players.length,round:0,limit:0,hist:[],P:players.map(p=>({id:p.id,type:p.type||'calc',me:!!p.me,pts:0,fell:0,got:0,left:BR_W.slice(),hab:[]}))};
+  return{R,n:players.length,round:0,limit:0,hist:[],P:players.map(p=>{const q={id:p.id,type:p.type||'calc',me:!!p.me,pts:0,fell:0,got:0,left:BR_W.slice(),hab:[]};q.pl=4*R()-1;return q})}; // pl: 큰 추를 아끼는 성향(−1 앞에서 씀 ~ 3 끝까지 아낌), 봇마다 판 시작 때 몰래 정함
 }
 // 한계: 인원 × 2.6 근처에서 라운드마다 ±2 흔들림(라운드 전에 공개)
 function brStart(S){S.limit=Math.round(S.n*BR_K)+Math.floor(S.R()*5)-2;return S.limit}
-// 남의 다음 추 어림(공개된 정보만): 늘 남은 것 중 가장 큰(작은) 추를 써 온 버릇이 보이면 그쪽, 봇끼리는 성격대로 기울이고, 사람은 고르게
-const BR_TILT={greedy:w=>w*w,coward:w=>(6-w)**2,safe:w=>6-w};
-function brModel(S,p){const m=[0,0,0,0,0,0],L=p.left,h=p.hab;
-  if(h.length>=2&&h.every(x=>x===h[0])&&h[0]!=='mid'){const t=h[0]==='hi'?Math.max(...L):Math.min(...L);for(const w of L)m[w]=.2/L.length;m[t]+=.8;return m}
-  const f=!p.me&&BR_TILT[p.type]||(()=>1),z=L.reduce((a,w)=>a+f(w),0);for(const w of L)m[w]=f(w)/z;return m}
-// 추 w를 올렸을 때: 안 무너질 확률, 무너지고 내가 가장 무거울 확률(남들 분포를 하나씩 더해 정확히 계산)
-function brOdds(S,id,w){
-  const ms=S.P.filter(p=>p.id!==id).map(q=>brModel(S,q));
+// 남의 이번 추 어림(공개된 정보만): 늘 남은 것 중 가장 큰(작은) 추를 써 온 버릇이 보이면 그쪽
+function brHab(p){const h=p.hab,L=p.left;if(h.length<2||!h.every(x=>x===h[0])||h[0]==='mid')return null;
+  const m=[0,0,0,0,0,0],t=h[0]==='hi'?Math.max(...L):Math.min(...L);for(const w of L)m[w]=.2/L.length;m[t]+=.8;return m}
+// 남들 추 확률 ms일 때 추 w를 올리면: 안 무너질 확률, 무너지고 내가 가장 무거울 확률(남들 분포를 하나씩 더해 정확히 계산)
+function brOdds(S,ms,w){
   const conv=cap=>{let d=[1];for(const m of ms){const e=new Array(d.length+5).fill(0);d.forEach((x,s)=>{if(x)for(let k=1;k<=cap;k++)e[s+k]+=x*m[k]});d=e}return d};
   const room=S.limit-w,all=conv(5),low=conv(w),sum=(d,f)=>d.reduce((a,x,s)=>a+(f(s)?x:0),0);
   return{ok:sum(all,s=>s<=room),heavy:sum(low,s=>s>room)};
 }
-const brEV=(S,id,w)=>{const o=brOdds(S,id,w);return{ev:w*o.ok-BR_PEN*o.heavy,...o}};
-// 봇: 남은 추마다 기대 점수를 보고 성격대로 고른다
-function brBot(S,p){
-  const R=S.R,L=p.left,fair=S.limit/S.n;
-  if(p.type==='loyal'){const o=L.slice().sort((a,b)=>Math.abs(a-fair)-Math.abs(b-fair)||a-b);return o[o.length>1&&R()<.3?1:0]} // 내 몫에 가까운 추(가끔 두 번째)
-  if(p.type==='bluff'&&R()<.4)return L[Math.floor(R()*L.length)];
-  let b=L[0],bv=-1e9;
-  for(const w of L){const o=brEV(S,p.id,w);let u=o.ev;
-    if(p.type==='greedy')u+=.8*w;
-    else if(p.type==='safe')u-=BR_PEN*o.heavy+(w===5?1.5:0);
-    else if(p.type==='coward')u=o.heavy<.06?w*o.ok:-10-w;
-    else if(p.type==='fox')u+=o.heavy<.15?.5*w:0;
-    u+=(R()-.5)*(p.type==='bluff'?3:p.type==='calc'?1:1.8); // 값어치가 비슷한 추끼리는 섞는다
-    if(u>bv){bv=u;b=w}}
-  return b;
-}
+// 성격별 추 값어치: 욕심은 무거운 추에 덤, 신중은 벌점·5를 더 싫어함, 겁쟁이는 '가장 무거울' 위험을 더 무서워함, 여우는 안전하면 무겁게
+function brU(S,p,ms,pl){const t=p.me?'calc':p.type,L=p.left,f=BR_ROUNDS-1-S.round,tot=L.reduce((a,b)=>a+b,0);return L.map(w=>{const o=brOdds(S,ms,w);let u=w*o.ok-BR_PEN*o.heavy;
+  if(t==='greedy')u+=.3*w;else if(t==='safe')u-=.25*BR_PEN*o.heavy+(w===5?1:0);else if(t==='coward')u-=.35*BR_PEN*o.heavy;else if(t==='fox')u+=o.heavy<.15?.5*w:0;
+  if(t==='loyal')u-=.5*Math.abs(w-S.limit/S.n);
+  if(f>0){const K=L.filter(x=>x!==w);u-=pl*Math.max(0,(tot-w-Math.max(...K))/f-BR_K)}
+  return u})}
+const BR_TAU={calc:.6,bluff:1,greedy:1.6}; // 흔들림: 계산은 덜, 욕심은 더(나머지 1.2). 사람이 많을수록 덜 흔들린다
+// 고르는 확률: 값어치가 클수록 자주(의리는 내 몫=한계÷인원에 가까운 추가 값어치가 큼), 허세는 .2 확률로 아무 추
+function brPick(S,p,u){const L=p.left,m=[0,0,0,0,0,0],t=p.me?'calc':p.type;
+  const tau=(BR_TAU[t]||1.2)*(4/S.n),mx=Math.max(...u),e=u.map(x=>Math.exp((x-mx)/tau)),z=e.reduce((a,b)=>a+b,0);
+  L.forEach((w,i)=>m[w]=e[i]/z);if(t==='bluff')for(const w of L)m[w]=m[w]*(1-.2)+.2/L.length;return m}
+// 라운드마다 모두의 추 확률을 한 번 어림: 다들 남의 추를 어림해 고른다는 걸 서로 아니까, 몇 번 주고받아 맞춘다(눈치 균형).
+// (12-07: 남을 '아무 추나 고르게'로만 어림하니 같은 성격 봇들이 똑같이 한 칸 아래로 끊어 함께 무너졌고, 버릇을 아는 사람이 90% 넘게 이겼다)
+function brDist(S){const k=S.round+':'+S.limit,c=S.P._brd;if(c&&c.k===k)return c.d;
+  let d={};for(const p of S.P){const m=[0,0,0,0,0,0];for(const w of p.left)m[w]=1/p.left.length;d[p.id]=m}
+  const fix={};for(const p of S.P){const h=brHab(p);if(h){d[p.id]=h;fix[p.id]=1}}
+  for(let it=0;it<8;it++){const nd={};
+    for(const p of S.P){if(fix[p.id]){nd[p.id]=d[p.id];continue}
+      const ms=S.P.filter(q=>q!==p).map(q=>d[q.id]),m=brPick(S,p,brU(S,p,ms,1));nd[p.id]=d[p.id].map((x,w)=>x*(1-.4)+m[w]*.4)} // 남의 성향 pl은 모르니 가운데(1)로
+    d=nd}
+  S.P._brd={k,d,own:{}};return d}
+const brEV=(S,id,w)=>{const d=brDist(S),o=brOdds(S,S.P.filter(q=>q.id!==id).map(q=>d[q.id]),w);return{ev:w*o.ok-BR_PEN*o.heavy,...o}};
+// 봇: 남들은 어림한 확률로 두고, 내 성향(큰 추를 언제 쓸지, 판 시작 때 정함)대로 값어치를 매겨 확률대로 고른다
+function brBot(S,p){const d=brDist(S),c=S.P._brd.own;
+  if(!c[p.id])c[p.id]=brPick(S,p,brU(S,p,S.P.filter(q=>q.id!==p.id).map(q=>d[q.id]),p.pl==null?1:p.pl));
+  const m=c[p.id];return p.left[pickW(p.left.map(w=>m[w]),S.R)]}
 // 남은 추가 아니면 가장 작은 남은 추로
 const brFix=(p,w)=>p.left.includes(+w)?+w:p.left[0];
 function brPlay(S,ws){

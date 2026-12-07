@@ -30,10 +30,11 @@ function auEV(S,p,val=1,two=1){
 }
 // 봇 입찰: 남의 버릇을 읽어 기대 이익이 큰 값 근처에서 무작위(같은 값어치끼리 섞음). 성격은 보물 욕심(val)·2등 선호(two)·흔들림(t)
 const AU_HUNT={calc:.7,fox:.7,greedy:.5,bluff:.3,safe:.3,coward:.2};
-const AU_T={greedy:[1.3,.9,1.2],safe:[.85,1,1],calc:[1,1,.5],bluff:[1.1,1,2],loyal:[1,1,1],fox:[.95,1.3,.8],coward:[.7,1,1.2]};
+// 허세 흔들림 2→1.5, 아무 값 20→10%(2026-12-07): 조커 셋 판에서 '남의 버릇 읽기'가 52.8%(1200판)
+const AU_T={greedy:[1.3,.9,1.2],safe:[.85,1,1],calc:[1,1,.5],bluff:[1.1,1,1.5],loyal:[1,1,1],fox:[.95,1.3,.8],coward:[.7,1,1.2]};
 function auBotBid(S,p){
   const R=S.R,[val,two,t]=AU_T[p.type]||AU_T.calc,cap=p.chips;
-  if(p.type==='bluff'&&R()<.2)return Math.min(cap,Math.round(auValue(S)*(.3+R())));
+  if(p.type==='bluff'&&R()<.1)return Math.min(cap,Math.round(auValue(S)*(.3+R())));
   // 버릇 맞서기: 지난 세 번 입찰 비율이 거의 같은 사람이 있으면 그 사람 예상 값 +1(2등 자리를 뺏거나 싸게 낙찰)
   if(AU_HUNT[p.type]&&R()<AU_HUNT[p.type]){const V=auValue(S);
     const xs=S.P.filter(q=>q!==p&&q.h.length>=2&&Math.max(...q.h.slice(-3))-Math.min(...q.h.slice(-3))<=.12)

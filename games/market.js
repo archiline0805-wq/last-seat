@@ -36,23 +36,28 @@ function mkHabit(S,p,g){
   const a=v(h1),b=v(h2);if(!a||!b)return 0;
   return a[0]===b[0]?a[0]:a[1]===b[1]?mkCl(S.cust[g]+a[1],1,MK_PMAX):0;
 }
-// 봇 상자: 손님 많은 물건일수록 잘 고르고(물건마다 하나), 값은 어림 마감가 −0.5 ± 성격·기분·흔들림.
-// 계산·여우는 1등의 늘 같은 값을 1칩 밑으로 끊고, 의리는 늘 같은 물건(단골), 여우는 가끔 1등이 판 값 −1, 허세는 크게 흔든다
+// 봇 상자(12-07 고침): 남들이 물건마다 상자를 내 온 비율(공개 기록)로 '나까지 들어가면 손님이 남을지' 어림해 물건마다 낼지 정한다
+// (성격마다 대담함 MK_F). 값은 어림 마감가 −0.5 ± 성격·기분·흔들림, 신중·겁쟁이는 손님이 남아 보이면 값을 올린다.
+// 계산·여우는 1등의 늘 같은 값을 1칩 밑으로 끊고, 의리는 단골 물건을 늘 내고, 여우는 가끔 1등이 판 값 −1, 허세는 크게 흔든다.
+// (12-07 전: 남의 상자 수를 안 보고 늘 2~3개를 내서, 4인 판 겁쟁이 셋 상대로 '모두 2칩' 62%·'손님+1칩' 71%가 이겼다)
 const MK_OFF={greedy:.3,safe:-.3,calc:-.1,bluff:0,loyal:0,fox:0,coward:-.5};
+const MK_F={greedy:3,safe:1.6,calc:2.2,bluff:2.4,loyal:2.3,fox:2.2,coward:1.6}; // 낼 확률 = 대담함 × 손님 ÷ (남의 상자 어림 + 1)
+const MK_UP={safe:.45,coward:.45}; // 손님이 남아 보일 때 값 올림
 const MK_CUT={calc:.8,fox:.8,greedy:.3,safe:.4,bluff:.15,loyal:.1,coward:.2}; // 1등 버릇을 끊을 확률
+const mkRate=(S,q)=>S.hist.length?S.hist.reduce((a,h)=>a+(h.box[q.id]||[]).length,0)/S.hist.length/MK_G:.75; // q가 물건 하나에 상자를 낸 비율(처음엔 0.75)
 function mkBot(S,p){
-  const R=S.R,t=p.type,c=S.cust,last=S.hist[S.hist.length-1],out=[];
-  const tight=c.reduce((a,b)=>a+b,0)<S.n*1.7; // 손님이 적은 날엔 신중한 봇은 상자 2개만
-  const nb=t==='coward'||(tight&&t!=='greedy'&&t!=='bluff')?2:3,home=p.home!=null?p.home:mkRk(c)[0];
-  for(let i=0;i<nb&&i<p.chips;i++){
-    let g,pr;
-    if(t==='loyal'&&!i)g=home; // 단골 물건은 늘 낸다
-    else{const w=c.map((x,j)=>out.some(b=>b.g===j)?0:t==='greedy'?x*x:t==='bluff'?1+x:x);g=pickW(w,R)}
+  const R=S.R,t=p.type,c=S.cust,last=S.hist[S.hist.length-1],out=[],home=p.home!=null?p.home:mkRk(c)[0];
+  // 3인 판은 남는 손님이 많아 더 대담하게, 5명 이상이면 신중·겁쟁이는 상자 2개까지(가장 싼 둘이 큰 판을 휩쓸었다)
+  const oth=S.P.reduce((a,q)=>a+(q===p?0:mkRate(S,q)),0),f=1+((MK_F[t]||1)-1)*Math.pow(Math.max(1,4/S.n),2.5);
+  const gs=shuffle([0,1,2],R).filter(g=>(t==='loyal'&&g===home)||R()<Math.min(1,f*c[g]/(oth+1)));
+  if(t==='loyal'&&gs.includes(home))gs.splice(gs.indexOf(home),1),gs.unshift(home); // 단골 물건은 늘 낸다
+  for(const g of gs.slice(0,Math.min((t==='coward'||t==='safe')&&S.n>4?2:3,p.chips))){
+    let pr;const room=Math.max(0,Math.min(2,c[g]-oth-.5))*(MK_UP[t]||0);
     const hb=mkHabit(S,p,g);
     if(hb>=2&&R()<(MK_CUT[t]||.2))pr=hb-1;
     else if(t==='fox'&&last&&R()<.25&&(last.box[mkLead(S).id]||[]).length&&mkLead(S)!==p){const lb=last.box[mkLead(S).id];pr=lb[Math.floor(R()*lb.length)].p-1}
     // 사람이 많을수록 지난 값 기록이 쌓여 덜 흔들린다(8명에서 지난 값만 읽는 사람이 29%로 공정 몫 2.3배였다, 12-06)
-    else pr=Math.round(mkGuess(S,g)-.5+.04*(S.n-3)+(S.tone||0)+(MK_OFF[t]||0)+p.mood*.5+(R()-.5)*(t==='bluff'?4:Math.max(.6,1.8-.24*(S.n-3))));
+    else pr=Math.round(mkGuess(S,g)-.5+.04*(S.n-3)+(S.tone||0)+(MK_OFF[t]||0)+p.mood*.5+room+(R()-.5)*(t==='bluff'?2.5:Math.max(.6,1.8-.24*(S.n-3))));
     out.push({g,p:mkCl(pr|0,t==='coward'||t==='safe'?2:1,MK_PMAX)});
   }
   return out;

@@ -50,19 +50,20 @@ function svBuyBot(st,nom,id,order,R){if(!svCanBuy(st,nom,id))return false;const 
 function svCands(st,nom){return svAlive(st).filter(p=>p.id!==nom&&!p.shield).map(p=>p.id)}
 // 저녁 표를 받을 수 있는 사람: 방패 없는 사람(꼴찌 빼고). 이틀 연속 후보였던 사람은 하루 쉰다(모자라면 다시 넣음)
 function svTargets(st,nom){const c=svCands(st,nom),f=c.filter(id=>(st.streak[id]||0)<2);return f.length>=2?f:c}
-// 봇 저녁 표: 25%는 무작위, 아니면 성격대로(같으면 무작위 — '나'를 따로 보지 않음)
+// 봇 표·지목 기준: 성격마다 둘, 날마다 봇마다 둘 중 하나(0번이 원래 기준). 화면에 보이는 칩·오늘 순위·1등 횟수·금고 넣은 사람만 쓴다
+// 욕심=칩 많은/오늘 순위 높은, 신중=칩 적은/오늘 순위 낮은, 계산=오늘 순위 낮은/1등 많이 한, 여우=1등 많이 한/칩 적은, 의리=금고에 안 넣은/오늘 순위 낮은. 허세·겁쟁이는 기준 없음
+const SV_CRIT={greedy:['chips','top'],safe:['poor','low'],calc:['low','firsts'],fox:['firsts','poor'],loyal:['free','low']};
+function svCrit(st,id,order,puts,R){
+  const k=SV_CRIT[svType(id)];if(!k)return null;
+  const d=st.pick&&st.pick.day===st.day?st.pick:(st.pick={day:st.day}),ch=x=>svP(st,x).chips;
+  return{chips:ch,poor:x=>-ch(x),top:x=>-order.indexOf(x),low:x=>order.indexOf(x),firsts:x=>svP(st,x).firsts,free:x=>puts.includes(x)?0:1}[k[d[id]??(d[id]=R()<.5?0:1)]];
+}
+// 봇 저녁 표: 25%는 무작위, 아니면 오늘 기준대로(같으면 무작위 — '나'를 따로 보지 않음)
 function svVoteBot(st,id,nom,order,puts,hint,R){
   const T=shuffle(svTargets(st,nom).filter(x=>x!==id),R);if(!T.length)return null;
   if(R()<SV_RAND)return T[0];
-  const top=f=>T.reduce((a,b)=>f(b)>f(a)?b:a),ch=x=>svP(st,x).chips;
-  switch(svType(id)){
-    case'greedy':return top(ch);                       // 칩 많은 사람
-    case'safe':return top(x=>-ch(x));                  // 칩 적은 사람
-    case'calc':return top(x=>order.indexOf(x));        // 오늘 순위 낮은 사람
-    case'fox':return top(x=>svP(st,x).firsts);         // 1등 많이 한 사람
-    case'loyal':return T.find(x=>!puts.includes(x))||T[0]; // 금고에 안 넣은 사람
-    default:return hint&&T.includes(hint.shown)?hint.shown:T[0]; // 허세·겁쟁이: 속마음에 나온 사람을 따라감
-  }
+  const f=svCrit(st,id,order,puts,R);if(f)return T.reduce((a,b)=>f(b)>f(a)?b:a);
+  return hint&&T.includes(hint.shown)?hint.shown:T[0]; // 허세·겁쟁이: 속마음에 나온 사람을 따라감
 }
 // 속마음: 봇 1명이 오늘 표를 누구에게 줄지. 여우·허세는 30% 거짓
 function svHint(st,nom,order,puts,R){
@@ -82,17 +83,10 @@ function svTally(st,nom,order,votes,R){const T=svTargets(st,nom),cnt={},gh={};
   for(const[o,t]of Object.entries(st.ghost))if(T.includes(t)&&!svP(st,o).alive&&gh[t]<SV_GHOST)gh[t]++;
   const rank=shuffle(T.slice(),R).sort((a,b)=>cnt[b]+gh[b]-cnt[a]-gh[a]);
   return{cnt,gh,rank}}
-// 봇 지목(후보 c 중에서, 표 규칙과 같은 기준): 욕심=칩 많은 사람, 계산=오늘 순위 낮은 사람, 여우=1등 많이 한 사람, 짠돌이=칩 적은 사람, 의리=표를 더 받은 사람(투표 없는 밤엔 칩 적은 사람), 나머지=무작위
+// 봇 지목(후보 c 중에서, 그날 표 기준과 같음). 의리는 투표한 밤엔 표를 더 받은 사람, 허세·겁쟁이는 무작위
 function svNominate(st,nom,order,R,c=svCands(st,nom),puts=[],ranked=false){
-  const c0=c[0];c=shuffle(c.slice(),R);const top=f=>c.reduce((a,b)=>f(b)>f(a)?b:a),ch=id=>svP(st,id).chips;
-  switch(svType(nom)){
-    case'greedy':return top(ch);
-    case'calc':return top(id=>order.indexOf(id));
-    case'fox':return top(id=>svP(st,id).firsts);
-    case'safe':return top(id=>-ch(id));
-    case'loyal':return ranked?c0:top(id=>-ch(id));
-    default:return c[0];
-  }
+  const c0=c[0];c=shuffle(c.slice(),R);if(ranked&&svType(nom)==='loyal')return c0;
+  const f=svCrit(st,nom,order,puts,R);return f?c.reduce((a,b)=>f(b)>f(a)?b:a):c[0];
 }
 // 표 순위에서 후보 둘: 1·2위가 숨은 방패를 꺼내면(use(id,순위)→true) 방패가 되고 다음 사람이 올라온다. 이어서 후보가 된 날을 센다
 function svPickCands(st,nom,rank,use){const rk=rank.slice(),i=rk.slice(0,2).findIndex((id,r)=>svCanIdol(st,id,nom)&&use(id,r));let idol=null;
@@ -121,7 +115,7 @@ function svSimDay(st,R,mainFn,duelFn,my={}){
   const ids=svAlive(st).map(p=>p.id),n=ids.length;let puts=[],yes=null;
   if(n===3&&!st.split){st.split=true;yes=ids.filter(id=>id==='me'&&my.split?my.split(st):svSplitBot(st,id,R)).length;if(yes===3)return{co:true,yes}}
   else{puts=ids.filter(id=>svP(st,id).chips>=SV_JP&&(id==='me'&&my.put?my.put(st):svJpBot(st,id,R)));svIdolDraw(st,puts,svJackpot(st,puts).ok,R)}
-  const order=mainFn(ids);svMain(st,order);const nom=order[n-1];
+  const order=mainFn(ids);svMain(st,order);const nom=order[n-1];if(my.see)my.see(st,{order,nom,puts}); // 시험용: '나'가 그날 화면에서 보는 것
   for(const id of shuffle(ids.slice(),R))if(id==='me'&&my.buy?svCanBuy(st,nom,id)&&my.buy(st):svBuyBot(st,nom,id,order,R))svBuy(st,id);
   const ev=svEvening(st,nom,order,puts,R,my),w=duelFn(nom,ev.t),lo=w===nom?ev.t:nom;
   svOut(st,lo);svGhostSet(st,lo,lo==='me'&&my.ghost?my.ghost(st,w):svGhostBot(st,lo,w,ev.votes,R));st.day++;
@@ -136,7 +130,7 @@ function svFinal(st,a,b,gameFn,fav){let wa=0,wb=0;
   for(let k=0;k<5&&wa<2&&wb<2;k++){const w=gameFn(k);if(w===a)wa++;else if(w===b)wb++}
   return wa!==wb?(wa>wb?a:b):fav||(svP(st,a).chips>=svP(st,b).chips?a:b)}
 function svRanking(st){return[...svAlive(st).map(p=>p.id),...st.outs.slice().reverse()]}
-const EXPORT={SV_START,SV_JP,SV_SHIELD,SV_GHOST,SV_SET,svSet,svNew,svP,svAlive,svPot,svJackpot,svJpBot,svIdolDraw,svCanIdol,svUseIdol,svMain,svPrice,svCanBuy,svBuy,svBuyBot,svCands,svTargets,svVoteBot,svHint,svVotes,svTally,svNominate,svPickCands,svEvening,svGhostBot,svGhostSet,svOut,svSplitBot,svSimDay,svJury,svFinal,svRanking};
+const EXPORT={SV_CRIT,svCrit,SV_START,SV_JP,SV_SHIELD,SV_GHOST,SV_SET,svSet,svNew,svP,svAlive,svPot,svJackpot,svJpBot,svIdolDraw,svCanIdol,svUseIdol,svMain,svPrice,svCanBuy,svBuy,svBuyBot,svCands,svTargets,svVoteBot,svHint,svVotes,svTally,svNominate,svPickCands,svEvening,svGhostBot,svGhostSet,svOut,svSplitBot,svSimDay,svJury,svFinal,svRanking};
 // CORE END
 
 const SURV=(()=>{
@@ -330,11 +324,12 @@ function finals(){const f=shuffle(svSet('final').filter(id=>okGame(id,2)),Math.r
 // ── 대사(봇은 성격대로 15자 안팎, 딜러는 하십시오체) ──
 const JP_LINE={loyal:()=>'다 같이 넣어요. 저는 넣습니다.',fox:()=>'저도 넣을게요. 믿으세요.',greedy:p=>p?'이번만 넣어 준다.':'남 좋은 일은 안 해.',
   safe:()=>'칩은 아껴야죠.',calc:()=>'절반만 넘으면 모두 이득입니다.',bluff:()=>'난 무조건 넣어!',coward:p=>p?'넣을게요… 다들 넣는 거죠?':'저, 저는 이번엔…'};
-const HINT={greedy:[t=>`${t} 칩이 제일 탐나.`,t=>`칩 많은 ${t}부터 치워야지.`],
-  safe:[t=>`${jo(t,'이','가')} 제일 약해 보여요.`,t=>`조용히 ${t} 쪽에 쓸게요.`],
-  calc:[t=>`오늘 순위로는 ${t}입니다.`,t=>`확률상 ${t} 쪽이 맞습니다.`],
-  fox:[t=>`${t}, 너무 잘나가.`,t=>`${jo(t,'을','를')} 끌어내려야지.`],
-  loyal:[t=>`${t}, 이번엔 안 봐줘요.`,t=>`원칙대로 ${t}에게 씁니다.`],
+// 기준이 있는 성격은 그날 기준(SV_CRIT)에 맞는 대사 — 12-07 기준이 날마다 바뀐 뒤 대사가 엇나가지 않게
+const HINT={greedy:{chips:[t=>`${t} 칩이 제일 탐나.`,t=>`칩 많은 ${t}부터 치워야지.`],top:[t=>`오늘 잘나간 ${t}부터 치워야지.`,t=>`${t}, 오늘 너무 앞섰어.`]},
+  safe:{poor:[t=>`칩이 적은 ${t} 쪽에 쓸게요.`,t=>`조용히 ${t} 쪽에 쓸게요.`],low:[t=>`${jo(t,'이','가')} 오늘 제일 약했어요.`,t=>`오늘 처진 ${t} 쪽에 쓸게요.`]},
+  calc:{low:[t=>`오늘 순위로는 ${t}입니다.`,t=>`오늘 결과로 보면 ${t} 쪽입니다.`],firsts:[t=>`1등 횟수로는 ${t}입니다.`,t=>`길게 보면 ${jo(t,'이','가')} 제일 위험합니다.`]},
+  fox:{firsts:[t=>`${t}, 너무 잘나가.`,t=>`1등 많이 한 ${jo(t,'을','를')} 끌어내려야지.`],poor:[t=>`칩 없는 ${t}부터 정리하자.`,t=>`약할 때 ${jo(t,'을','를')} 보내야지.`]},
+  loyal:{free:[t=>`금고에 안 넣었죠, ${t}. 이번엔 안 봐줘요.`,t=>`원칙대로 ${t}에게 씁니다.`],low:[t=>`오늘 순위대로 ${t}에게 씁니다.`,t=>`${t}, 원칙대로 갑니다.`]},
   bluff:[t=>`다들 ${t} 찍어! 내 말 믿어.`,t=>`${t}? 오늘로 끝이지.`],
   coward:[t=>`저… ${t} 쪽으로 할래요.`,t=>`다들 ${jo(t,'이라면','라면')}… 저도요.`]};
 const VOTE_LINE={greedy:'칩 많은 게 죄지.',safe:'미안해요, 안전하게 갔어요.',calc:'숫자는 거짓말을 안 합니다.',bluff:'거 봐, 내 말 맞지!',loyal:'원칙대로 했습니다.',fox:'미안, 견제는 기본이야.',coward:'다들 그쪽이라서…'};
@@ -432,7 +427,7 @@ async function evening(order,puts){
   for(const p of shuffle(alive().filter(p=>p.id!=='me'),Math.random))if(svBuyBot(st,nom,p.id,order,Math.random)){svBuy(st,p.id);render();say(p.id,'방패, 제가 사겠습니다.');await wait(700)}
   if(!vote)return{vote:false,votes:{},c:svCands(st,nom),puts};
   const hint=svHint(st,nom,order,puts,Math.random);
-  if(hint){say(null,`${nm(hint.id)}의 속마음을 엿보겠습니다.`);await wait(1000);say(hint.id,one(HINT[svType(hint.id)])(who(hint.shown)));await wait(1600)}
+  if(hint){say(null,`${nm(hint.id)}의 속마음을 엿보겠습니다.`);await wait(1000);const ty=svType(hint.id),hl=HINT[ty],ck=SV_CRIT[ty]&&st.pick&&st.pick.day===st.day?SV_CRIT[ty][st.pick[hint.id]]:null;say(hint.id,one(Array.isArray(hl)?hl:hl[ck]||Object.values(hl)[0])(who(hint.shown)));await wait(1600)}
   const tg=svTargets(st,nom),mt=tg.filter(x=>x!=='me'),rest=svCands(st,nom).filter(x=>!tg.includes(x));
   let mine=null;
   if(svP(st,'me').alive&&mt.length){mine=await ask(`<div class="kick">EVENING · VOTE</div><h3>누구의 의자가 위태로울까요?</h3>

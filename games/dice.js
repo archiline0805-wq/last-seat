@@ -16,8 +16,11 @@ function diProb(u,need){if(need<=0)return 1;if(need>u)return 0;let s=0,c=1;for(l
 // 공개 때 자기가 꺼낸 눈이 하나도 없던 사람(fib)은 기억해 두고 믿지 않는다
 const diSeen=(S,p,f)=>{const x=(S.rb||[]).find(x=>x.f===f);return x&&S.P[x.i].id!==p.id&&S.P[x.i].type!=='bluff'&&!S.P[x.i].fib?1:0};
 // 봇: 지금 선언이 맞을 확률이 성격별 기준보다 낮으면 의심, 아니면 가장 그럴듯한 올리기
-const DI_READ={calc:1,fox:1,loyal:1}; // 남의 선언까지 읽는 성격(나머지는 자기 주사위만 본다)
-const DI_T={greedy:.3,safe:.5,calc:.42,bluff:.32,loyal:.45,fox:.4,coward:.55};
+// 남의 선언까지 읽는 성격(나머지는 자기 주사위만 본다). 2026-12-07: 겁쟁이는 남 말을 잘 믿어 읽고, 여우는 남 말을 안 믿어 안 읽는다
+const DI_READ={calc:1,loyal:1,coward:1};
+// 2026-12-07: 짠돌이 .5→.38(가장 신중, 확실히 틀려 보일 때만 의심), 겁쟁이 .55→.6(빨리 의심하되 남 말을 읽음).
+// 예전엔 둘 다 남 말을 안 읽고 반반 근처 선언까지 의심해 자주 져서, 봇 셈을 흉내 낸 사람이 노아 셋 판 51%·코코 셋 판 60%였다
+const DI_T={greedy:.3,safe:.38,calc:.42,bluff:.32,loyal:.45,fox:.4,coward:.6};
 function diBot(S,p){
   const R=S.R,T=diTotal(S),U=T-p.n,b=S.bid,P=(q,f)=>{const m=DI_READ[p.type]?Math.min(diSeen(S,p,f),U):0;return diProb(U-m,q-diHas(p.d,f)-m)};
   if(b){const pt=P(b.q,b.f);if(pt<(DI_T[p.type]||.42)+(R()-.5)*.12)return{call:true}}

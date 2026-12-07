@@ -5,10 +5,10 @@ const CO_POT=10,CO_FINE=2,CO_START=6;
 const coRounds=n=>n>=5?n:2*n; // 모두 같은 횟수만큼 의장을 맡는다
 // 성격별로 '이만큼은 받아야 찬성'하는 기준(공정 몫의 몇 배)과, 의장이 많이 챙길수록 생기는 반감
 const CO_K={greedy:1.4,safe:.8,calc:1,bluff:1.1,loyal:.8,fox:1.1,coward:.6};
-const CO_G={greedy:.3,safe:.12,calc:.25,bluff:.2,loyal:.12,fox:.3,coward:.05};
+const CO_G={greedy:.3,safe:.12,calc:.25,bluff:.2,loyal:.12,fox:.3,coward:.2};
 const coCl=(v,a,b)=>Math.max(a,Math.min(b,v));
 function coNew(R,players){
-  const P=players.map(p=>({id:p.id,type:p.type||'calc',me:!!p.me,chips:CO_START,got:0,pass:0,fail:0,yes:0,rej:-1}));
+  const P=players.map(p=>({id:p.id,type:p.type||'calc',me:!!p.me,chips:CO_START,got:0,pass:0,fail:0,yes:0,rej:-1,acc:99}));
   const like={};for(const a of P){like[a.id]={};for(const b of P)like[a.id][b.id]=0}
   return{R,n:P.length,round:0,rounds:coRounds(P.length),first:Math.floor(R()*P.length),P,like};
 }
@@ -21,36 +21,39 @@ function coFix(S,c,prop){
   for(const p of S.P)if(p!==c){const v=Math.min(left,Math.max(0,Math.floor(+prop[p.id]||0)));out[p.id]=v;left-=v}
   out[c.id]=left;return out;
 }
-// v가 의장 c의 안(의장 몫 keep)에 찬성하려면 받아야 하는 칩(난수 빼고). 의리는 챙겨 준 의장 편, 계산·여우·욕심은 1등 견제
+// v가 의장 c의 안(의장 몫 keep)에 찬성하려면 받아야 하는 칩(난수 빼고). 의리는 챙겨 준 의장 편(호감 1에 0.7칩, 1칩이면 '찬성 몇 번'으로 공짜 표가 됐다),
+// 1등 의장은 모두 견제(계산·여우·욕심이 더 세게). 12-07: 봇 흉내가 4인 판 54%라 견제를 넓힘
 function coAsk(S,v,c,keep){
   const fair=CO_POT/S.n,lk=S.like[v.id][c.id];
-  let a=fair*(CO_K[v.type]||1)+Math.max(0,keep-fair)*(CO_G[v.type]||.2)-lk*(v.type==='loyal'?1:.4);
-  if(coLead(S)===c&&c.chips>v.chips&&(v.type==='calc'||v.type==='fox'||v.type==='greedy'))a+=fair*.8;
+  let a=fair*(CO_K[v.type]||1)+Math.max(0,keep-fair)*(CO_G[v.type]||.2)-lk*(v.type==='loyal'?.7:v.type==='coward'?.15:.4);
+  if(coLead(S)===c&&c.chips>v.chips)a+=fair*(v.type==='calc'||v.type==='fox'||v.type==='greedy'?.8:.6);
   if(S.round===S.rounds-1&&v.type==='calc')a+=fair*.5;
   return a;
 }
-// 봇 투표: 여우는 받고도 가끔 반대(배신), 겁쟁이는 가끔 그냥 찬성, 허세는 기분 따라
+// 봇 투표: 여우는 받고도 가끔 반대(배신), 겁쟁이는 가끔 조금 모자라도 찬성, 허세는 기분 따라
 function coVote(S,v,prop){
   const c=coChair(S);if(v===c)return true;
   const R=S.R,x=prop[v.id]|0;
   if(v.type==='fox'&&x>0&&R()<.2)return false;
-  if(v.type==='coward'&&R()<.3)return true;
   let a=coAsk(S,v,c,prop[c.id]|0);
+  if(v.type==='coward'&&R()<.3)a-=CO_POT/S.n*.4; // 겁쟁이는 조금 모자라도 그냥 찬성(아무 안에나 찬성하면 '다 갖기' 안도 통과돼 필승법이 됐다)
   if(v.type==='bluff')a+=(R()-.5)*2*CO_POT/S.n;
   return x>=a;
 }
 // 봇 의장: 내 몫을 크게 잡은 것부터 내려가며, 가장 싸게 과반을 살 수 있는 안을 찾는다
-// (사람 마음은 모르니 계산형으로 어림하고, 지난번 거절한 액수보다는 더 준다)
+// (사람은 지난 찬반 기록으로 어림. 노아는 과반만 사고 여유를 얹되, 과반이 한 명뿐인 3인 판에선 둘 다 산다 — 늘 모두를 사면
+//  4인 판에서 노아 셋 상대로 '안 주고 반대만 해도' 100% 이겼다, 12-07)
 function coPropose(S,c){
   const R=S.R,t=c.type,lead=coLead(S),need=coNeed(S)-1,prop={};
   const others=shuffle(S.P.filter(p=>p!==c),R);
   if(t==='coward'){const e=Math.floor(CO_POT/S.n);for(const p of others)prop[p.id]=e;return coFix(S,c,prop)}
-  const est=(p,k)=>Math.max(0,Math.ceil(coAsk(S,p.me?{...p,type:p.type||'calc'}:p,c,k)-1e-9),p.me?p.rej+1:0);
+  const est=(p,k)=>{const a=Math.max(0,Math.ceil(coAsk(S,p.me?{...p,type:p.type||'calc'}:p,c,k)+(t==='safe'&&need>1?.75:0)-1e-9));if(!p.me)return a; // 노아(신중)는 여유를 얹어 준다
+    const lo=p.rej+1,hi=p.acc;return hi>=lo?coCl(a,lo,hi):lo}; // 사람 마음은 공개된 찬반으로: 거절한 액수+1 이상, 받아들인 가장 적은 액수 이하
   for(let k=CO_POT;k>=0;k--){
     let pool=others.map(p=>({p,e:est(p,k)}));
     if(t==='fox'&&pool.length>need)pool=pool.filter(x=>x.p!==lead);
     if(t==='loyal')pool.sort((a,b)=>(a.e-S.like[c.id][a.p.id])-(b.e-S.like[c.id][b.p.id]));else pool.sort((a,b)=>a.e-b.e);
-    const pick=pool.slice(0,Math.min(pool.length,need+(t==='safe'?1:0))),sum=pick.reduce((s,x)=>s+x.e,0);
+    const pick=pool.slice(0,Math.min(pool.length,need+(t==='safe'&&need<2?1:0))),sum=pick.reduce((s,x)=>s+x.e,0);
     if(sum>CO_POT-k)continue;
     for(const x of pick)prop[x.p.id]=x.e;
     for(let left=CO_POT-k-sum,i=0;left>0&&pick.length;left--,i++)prop[pick[i%pick.length].p.id]++; // 남는 칩은 과반 쪽에 얹는다
@@ -66,7 +69,7 @@ function coPlay(S,prop,votes){
     const y=yes.includes(p.id);
     S.like[c.id][p.id]=coCl(S.like[c.id][p.id]+(y?1:prop[p.id]>0?-2:-1),-3,3); // 받고도 반대하면 더 오래 기억
     S.like[p.id][c.id]=coCl(S.like[p.id][c.id]+(prop[p.id]-fair)/2,-3,3);
-    if(y)p.yes++;else p.rej=Math.max(p.rej,prop[p.id]);
+    if(y){p.yes++;p.acc=Math.min(p.acc,prop[p.id])}else p.rej=Math.max(p.rej,prop[p.id]);
   }
   if(pass){for(const p of S.P){p.chips+=prop[p.id];if(p!==c)p.got+=prop[p.id]}c.pass++}
   else{c.chips-=CO_FINE;c.fail++}

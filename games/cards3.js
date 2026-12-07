@@ -4,7 +4,7 @@
 // 질문은 거래: 한 사람에게 카드 3장을 짚어 "이 중 가진 카드"를 묻는다. 받은 사람은 거절하거나, 받아 주고 하나 되묻는다.
 // 답은 늘 참(게임이 대신 답함). 질문 카드는 모두가 보고, 답은 두 사람만 안다.
 const C3_SUIT=['해','달','별'],C3_N=5,C3_Q=3,C3_ROUNDS=10,C3_PTS=[10,7,5,3,2,1],C3_MISS=5;
-const C3_OK={loyal:1,greedy:.95,bluff:.9,calc:.85,fox:.75,safe:.7,coward:.6}; // 거래를 받아 줄 확률(정보 공개 성향)
+const C3_OK={loyal:1,greedy:.95,bluff:.9,calc:.85,fox:.75,safe:.5,coward:.6}; // 거래를 받아 줄 확률(정보 공개 성향). 신중한 짠돌이 .7→.5(2026-12-07)
 const C3_ALL=[...Array(15).keys()];
 const c3Name=c=>C3_SUIT[Math.floor(c/C3_N)]+(c%C3_N+1);
 const c3Suit=s=>C3_ALL.slice(s*C3_N,s*C3_N+C3_N);
@@ -37,11 +37,12 @@ const c3Cands=(S,K)=>[0,1,2].map(s=>c3Suit(s).filter(c=>K.poss[c]&(1<<S.n)));
 const c3Partners=(S,i)=>S.P.map((p,j)=>j).filter(j=>j!==i&&!S.P[j].done);
 // 물을 사람과 카드 3장. 잘하는 봇은 '숨김일 수도 있고, 그 사람이 가졌을 수도 있는' 카드 중 갈 곳이 적은 것을 짚는다
 function c3Ask(S,i,js){
-  const p=S.P[i],P=p.K.poss,H=1<<S.n,R=S.R,dumb=p.type==='bluff'&&R()<.5;
+  const p=S.P[i],P=p.K.poss,H=1<<S.n,R=S.R,dumb=p.type==='bluff'&&R()<.35; // 허세는 가끔 아무렇게나(.5→.35, 2026-12-07)
   const val=(c,j)=>(P[c]&H)&&(P[c]&(1<<j))&&P[c]!==(1<<j)?1/c3Bits(P[c]):0;
   const top=j=>shuffle(C3_ALL.slice(),R).sort((a,b)=>val(b,j)-val(a,j));
   let j;
-  if(p.type==='loyal'&&js.includes(p.last))j=p.last;
+  // 의리는 같은 사람에게 계속 묻되, 그 사람에게서 더 알아낼 게 없으면 바꾼다(예전엔 끝까지 같은 사람만 물어 케이 셋 판 71%, 2026-12-07)
+  if(p.type==='loyal'&&js.includes(p.last)&&top(p.last).slice(0,C3_Q).some(c=>val(c,p.last)>0))j=p.last;
   else if(dumb||p.type==='coward')j=js[Math.floor(R()*js.length)]; // 겁쟁이는 아무에게나 묻는다
   else j=shuffle(js.slice(),R).map(j=>[j,top(j).slice(0,C3_Q).reduce((a,c)=>a+val(c,j),0)]).sort((a,b)=>b[1]-a[1])[0][0];
   const unk=C3_ALL.filter(c=>!p.hand.includes(c)&&!S.open.includes(c));
@@ -52,7 +53,7 @@ function c3Ask(S,i,js){
 function c3Plan(S,i,risk){
   const p=S.P[i],R=S.R,cs=c3Cands(S,p.K),k=cs.reduce((a,x)=>a*x.length,1);
   // 후보가 이만큼 이하면 찍는다. 예전엔 대부분 확실할 때만 찍어서, 물음만 잘하고 4가지 이하에서 찍는 사람이 5~6명에서 상한을 넘겼다(2026-12-06)
-  if(risk==null)risk={greedy:3,bluff:R()<.5?3:1,fox:S.solved.length?3:2,calc:2,safe:2,loyal:S.round>=6?2:1}[p.type]||1;
+  if(risk==null)risk={greedy:3,bluff:R()<.5?3:1,fox:S.solved.length?3:2,calc:2,safe:2,loyal:2}[p.type]||1;
   if(!k||k>Math.max(risk,S.round>=C3_ROUNDS-1?4:1))return null;
   for(let t=0;t<30;t++){const g=cs.map(x=>x[Math.floor(R()*x.length)]);if(!p.K.wrong.includes(g.join()))return g}
   return null;

@@ -9,7 +9,7 @@ const vaHint=(code,g)=>{let s=0,b=0;for(let k=0;k<3;k++){if(g[k]===code[k])s++;e
 let VA_HT=null; // 번호 쌍마다 힌트(●×4+○)를 미리 계산(처음 쓸 때 한 번)
 const vaH=(a,b)=>{if(!VA_HT){VA_HT=new Uint8Array(VN*VN);for(let i=0;i<VN;i++)for(let j=0;j<VN;j++){const[s,o]=vaHint(VA_CODES[i],VA_CODES[j]);VA_HT[i*VN+j]=s*4+o}}return VA_HT[a*VN+b]};
 const vaOk=g=>typeof g==='string'&&/^\d{3}$/.test(g)&&new Set(g).size===3;
-const VA_MEM={calc:99,fox:99,safe:4,greedy:4,loyal:4,coward:4,bluff:4}; // 기억하는 최근 시도 수(추리 실력). 2~3이면 다 기억하는 사람이 너무 쉽게 이겼다(2026-12-06)
+const VA_MEM={calc:99,fox:99,safe:5,greedy:5,loyal:5,coward:5,bluff:5}; // 기억하는 최근 시도 수(추리 실력). 2~3이면 다 기억하는 사람이 너무 쉽게 이겼다(2026-12-06), 4도 조커·노아 판 52~56%라 5로(2026-12-07)
 function vaNew(R,players,codes={}){
   const all=[...Array(VN).keys()];
   const first=Math.floor(R()*players.length);
@@ -23,7 +23,7 @@ const vaOver=S=>vaClosed(S)<=1||S.round>VA_ROUNDS;
 // i가 t 금고에 넣어 볼 번호: 다 기억하면 남은 후보 중에서, 아니면 최근 m번과만 맞는 번호
 function vaGuess(S,i,t,mem){
   const p=S.P[i],v=S.P[t],R=S.R,m=mem!=null?mem:VA_MEM[p.type]||3;
-  if(p.type==='bluff'&&mem==null&&R()<.25)return Math.floor(R()*VN);
+  if(p.type==='bluff'&&mem==null&&R()<.05)return Math.floor(R()*VN); // 허세: 가끔 아무 번호(25%면 조커 판이 너무 쉬웠다 → 5%, 2026-12-07)
   if(m>=v.tries.length)return v.cand[Math.floor(R()*v.cand.length)];
   const last=v.tries.slice(-m);
   for(let k=0;k<3000;k++){const g=Math.floor(R()*VN);if(last.every(x=>vaH(v.code,x.g)===vaH(g,x.g)))return g}

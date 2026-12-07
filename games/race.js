@@ -25,14 +25,18 @@ const rcScore=(S,p)=>{const o=rcOrder(S);return p.back.reduce((s,h)=>s+RC_PTS[o.
 // q가 말 h를 응원한다고 보이는 정도(공개된 기록으로 어림)
 const rcGuess=(q,h)=>q.pl[h]-q.mi[h]*1.5;
 // 봇 수: (+2 줄 말, −1 줄 말). 내 말은 밀고, 남들이 미는(응원하는 듯한) 앞선 말은 끈다.
-// 허세·여우는 가끔 남의 말을 밀어 눈속임, 의리는 같이 민 사람의 말은 안 건드리고, 겁쟁이는 선두를 덜 건드린다
+// 허세·여우는 가끔 남의 말을 밀어 눈속임, 의리는 같이 민 사람의 말은 안 건드리고(내 말을 끈 적 있으면 더는 편이 아님), 겁쟁이는 선두를 덜 건드린다
+// 욕심은 결승이 가까울 때(선두 10칸 이상)만 앞선 내 말을 몰아준다. 2026-12-07: 늘 몰아주면 뒤진 말이 꼴찌(−3)로 처져
+// '내 뒤진 말 밀고 앞선 남의 말 끌기'가 욕심 셋 판 46%, 의리는 그 사람을 끝까지 편으로 봐서 의리 셋 판 40%였다
+// 신중은 뒤진 내 말이 꼴찌 말과 같은 칸일 때만 챙긴다(늘 5·6등 내 말만 밀면 굴려 보는 사람이 신중 셋 판 54%로 읽었다).
+// 남의 응원 기록은 계산·여우가 가장, 신중이 조금 따지고 나머지는 거의 안 따진다(.05). 모두 .15일 땐 8명 판 fixed 19.8%·생각 27%로 시험 기준을 넘었다
 function rcBotMove(S,p){
   const R=S.R,t=p.type,o=rcOrder(S),mine=h=>p.back.includes(h),lead=Math.max(...S.pos);
-  const others=S.P.filter(q=>q!==p),allyOf=h=>others.some(q=>q.pl[p.back[0]]+q.pl[p.back[1]]>0&&rcGuess(q,h)>0);
-  const threat=h=>{let x=(S.pos[h]+1)/(lead+1)+others.reduce((s,q)=>s+Math.max(0,rcGuess(q,h)),0)*(t==='calc'||t==='fox'?.35:.15);
+  const others=S.P.filter(q=>q!==p),allyOf=h=>others.some(q=>q.pl[p.back[0]]+q.pl[p.back[1]]>0&&q.mi[p.back[0]]+q.mi[p.back[1]]===0&&rcGuess(q,h)>0);
+  const threat=h=>{let x=(S.pos[h]+1)/(lead+1)+others.reduce((s,q)=>s+Math.max(0,rcGuess(q,h)),0)*(t==='calc'||t==='fox'?.35:t==='safe'?.15:.05);
     if(t==='loyal'&&allyOf(h))x*=.2;if(t==='coward'&&S.pos[h]===lead)x*=.4;return x};
   const val=h=>{if(!mine(h))return -threat(h);const r=o.indexOf(h);
-    return 1+(t==='greedy'&&r<2?1:0)+(t==='safe'&&r>=RC_H-2?1.2:0)+(r===RC_H-1?.6:0)};
+    return 1+(t==='greedy'&&r<2&&lead>=RC_LEN-2?1:0)+(t==='safe'&&r>=RC_H-2&&S.pos[h]===S.pos[o[RC_H-1]]?1.2:0)+(r===RC_H-1?.6:0)};
   const fake=(t==='bluff'&&R()<.35)||(t==='fox'&&R()<.15); // 이번엔 남의 뒤처진 말을 밀어 눈속임
   let best=null,bv=-1e9;
   for(let hp=0;hp<RC_H;hp++)for(let hm=0;hm<RC_H;hm++){if(hp===hm)continue;
