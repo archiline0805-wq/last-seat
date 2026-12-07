@@ -1,6 +1,7 @@
 (()=>{
 // CORE START — 호랑이와 염소(네팔 바그찰) 규칙. sim/tiger.test.js가 이 구간을 읽는다
-const TG_GOATS=20,TG_WIN=5,TG_LIMIT=160; // 수 제한: 양쪽 합쳐 160수(놓기 포함)
+// 수 제한: 양쪽 합쳐 100수(놓기 포함). 12-07 무승부(=염소 쪽 앞섬)를 없애고, 수 제한·반복으로 끝나면 잡힌 염소가 TG_JUDGE마리 이상이면 호랑이 승
+const TG_GOATS=20,TG_WIN=5,TG_LIMIT=100,TG_JUDGE=1;
 // 5×5 교차점(i=행*5+열). 가로·세로는 어디서나, 대각선은 (행+열)이 짝수인 점에만 선이 있다
 const TG_ADJ=[],TG_JMP=[];
 for(let i=0;i<25;i++){const r=i/5|0,c=i%5,a=[],j=[];
@@ -27,25 +28,27 @@ function tgNext(S,m){const b=S.b.slice();
   if(m.f<0)b[m.t]=1;else{b[m.t]=b[m.f];b[m.f]=0}
   if(m.x>=0)b[m.x]=0;
   return{b,turn:3-S.turn,hand:S.hand-(m.f<0?1:0),cap:S.cap+(m.x>=0?1:0),ply:S.ply+1}}
-// 끝: 'T' 호랑이 승, 'G' 염소 승, 'D' 수 제한 무승부, null 계속. 둘 곳이 없는 쪽이 진다
+// 끝: 'T' 호랑이 승, 'G' 염소 승, null 계속. 둘 곳이 없는 쪽이 진다. 수 제한이면 잡힌 염소 수로 판정(무승부 없음)
 function tgOver(S,ms=tgMoves(S)){
   if(S.cap>=TG_WIN)return'T';
   if(!ms.length)return S.turn===2?'G':'T';
-  if(S.ply>=TG_LIMIT)return'D';
+  if(S.ply>=TG_LIMIT)return tgJudge(S);
   return null}
-// 같은 판(차례 포함)이 세 번 나오면 무승부
+const tgJudge=S=>S.cap>=TG_JUDGE?'T':'G';
+// 같은 판(차례 포함)이 세 번 나오면 끝, 수 제한과 같은 판정
 const tgKey=S=>S.b.join('')+S.turn+S.hand;
-function tgRep(seen,S){const k=tgKey(S),n=(seen.get(k)||0)+1;seen.set(k,n);return n>=3?'D':null}
+function tgRep(seen,S){const k=tgKey(S),n=(seen.get(k)||0)+1;seen.set(k,n);return n>=3?tgJudge(S):null}
 // 호랑이 쪽에서 본 점수: 잡은 염소, 당장 잡힐 염소, 호랑이가 움직일 곳, 갇힌 호랑이
 function tgEval(S){const b=S.b;let mob=0,stuck=0;const ex=new Set();
   for(let i=0;i<25;i++)if(b[i]===2){let m=0;
     for(const j of TG_ADJ[i])if(!b[j])m++;
     for(const[o,t]of TG_JMP[i])if(b[o]===1&&!b[t]){m++;ex.add(o)}
     mob+=m;if(!m)stuck++}
-  return S.cap*120+ex.size*35+mob*3-stuck*25}
+  return S.cap*120+ex.size*35+mob*4-stuck*40} // 12-07 움직임 3·갇힘 25 → 레오끼리 염소가 77% 가둬 이김(편 운). 4·40이면 49%
 // 봇 실력: s 강함 / m 보통 / w 약함(얕게 + 실수). n=한 수에 볼 수 있는 판 수(폰에서 1초 안). noise=비슷한 수 중 무작위
 // 12-06 '생각하는 사람'(3수 앞, 실수 4%)이 봇 평균 상대 55~70% 이기게 낮춤(전: 강함 9수 앞 → 사람 평균 33%)
-const TG_LV={s:{d:3,n:5000,noise:10,err:0},m:{d:2,n:2500,noise:40,err:.1},w:{d:2,n:1350,noise:52,err:.2}};
+// 12-07 무승부가 없어지자 생각하는 사람이 약한 봇에 77% → 약한 봇 실수 .2 → .15
+const TG_LV={s:{d:3,n:5000,noise:10,err:0},m:{d:2,n:2500,noise:40,err:.1},w:{d:2,n:1350,noise:52,err:.15}};
 const tgLevel=t=>({calc:'s',fox:'s',safe:'w',coward:'w'})[t]||'m';
 // 미니맥스(알파베타, 반복 깊이). k=읽는 양 배율(봇끼리 빠른 판은 줄임). seen=이 판에 나온 판 수(반복 무승부를 알고 피하거나 노림)
 function tgThink(S,lv,R,k=1,seen=null){
@@ -55,9 +58,8 @@ function tgThink(S,lv,R,k=1,seen=null){
   const STOP={},cap=L.n*k;let nodes=0;
   const nm=(S,d,a,be,h)=>{
     if(++nodes>cap)throw STOP;
-    if(seen&&h<4&&(seen.get(tgKey(S))||0)>=2)return 0; // 세 번째 같은 판 = 무승부
-    const ms=tgMoves(S),o=tgOver(S,ms);
-    if(o)return o==='D'?0:h-1e5; // 끝난 판은 늘 '방금 둔 쪽'이 이겼다
+    const ms=tgMoves(S),o=seen&&h<4&&(seen.get(tgKey(S))||0)>=2?tgJudge(S):tgOver(S,ms); // 세 번째 같은 판 = 수 제한과 같은 판정
+    if(o)return tgWinner(o)===S.turn?1e5-h:h-1e5;
     if(!d){const v=tgEval(S)+(R()-.5)*L.noise;return S.turn===2?v:-v}
     let v=-1e9;
     for(const m of ms){const x=-nm(tgNext(S,m),d-1,-be,-a,h+1);if(x>v){v=x;if(x>a){a=x;if(a>=be)break}}}
@@ -75,9 +77,8 @@ function tgGame(R,side,k=1){
   let S=tgNew(),o=null;const seen=new Map();
   while(!(o=tgOver(S))){S=tgNext(S,tgThink(S,tgLevel(side[S.turn].type),R,k,seen));o=tgRep(seen,S);if(o)break}
   return{S,o}}
-// 무승부면 버틴 염소 쪽이 순위에서 앞선다
 const tgWinner=o=>o==='T'?2:1;
-const EXPORT={TG_GOATS,TG_WIN,TG_LIMIT,TG_ADJ,TG_JMP,TG_LV,tgNew,tgMoves,tgNext,tgOver,tgKey,tgRep,tgEval,tgLevel,tgThink,tgGame,tgWinner};
+const EXPORT={TG_GOATS,TG_WIN,TG_LIMIT,TG_JUDGE,tgJudge,TG_ADJ,TG_JMP,TG_LV,tgNew,tgMoves,tgNext,tgOver,tgKey,tgRep,tgEval,tgLevel,tgThink,tgGame,tgWinner};
 // CORE END
 
 const TG_TALK={
@@ -107,14 +108,14 @@ LS.register({
   desc:'네팔 전통 놀이 바그찰. 호랑이 넷과 염소 스물, 잡느냐 가두느냐.',
   sim(R,players){players=players.map(p=>({...p,type:p.type||'calc'})); // 나는 type이 없으면 calc
     const a=R()<.5,side={2:players[a?0:1],1:players[a?1:0]},{o}=tgGame(R,side,.35),w=tgWinner(o);
-    const order=[side[w].id,side[3-w].id];return{order,score:{[order[0]]:o==='D'?0:1,[order[1]]:0},draw:o==='D'}},
-  goal:"호랑이는 5마리 잡기, 염소는 가두기",core:["맡을 편은 무작위예요. 염소는 20마리를 다 놓은 뒤에 움직여요.","모두 선을 따라 한 칸씩. 호랑이는 염소를 뛰어넘어 잡아요.","호랑이가 모두 못 움직이게 가두면 염소가 이겨요."],
+    const order=[side[w].id,side[3-w].id];return{order,score:{[order[0]]:1,[order[1]]:0},draw:false}}, // 12-07 무승부 없음
+  goal:"호랑이는 5마리 잡기, 염소는 가두기",core:["맡을 편은 무작위예요. 염소는 20마리를 다 놓은 뒤에 움직여요.","모두 선을 따라 한 칸씩. 호랑이는 염소를 뛰어넘어 잡아요.","호랑이를 모두 가두면 염소 승. 100수 뒤 잡힌 염소가 있으면 호랑이 승."],
   rules:`<ol><li>네팔 전통 놀이 <b>바그찰</b>이에요. 나는 호랑이 4마리 또는 염소 20마리 중 하나를 맡아요(무작위).</li>
 <li>호랑이는 네 귀에서 시작해요. <b>염소가 먼저</b>, 한 번에 한 마리씩 빈 점에 놓아요. 20마리를 다 놓은 뒤에야 염소도 움직여요.</li>
 <li>모두 <b>선을 따라 이웃한 빈 점</b>으로 한 칸씩 움직여요. 대각선은 선이 그어진 점에서만 가요.</li>
 <li>호랑이는 이웃한 염소를 한 줄로 <b>뛰어넘어</b> 건너편 빈 점에 내려앉으며 잡아요(한 번에 한 마리).</li>
 <li>염소 <b>5마리</b>를 잡으면 호랑이 승. 호랑이가 <b>모두 못 움직이게</b> 가두면 염소 승이에요.</li>
-<li>양쪽 합쳐 <b>${TG_LIMIT}수</b>가 지나거나 같은 판이 세 번 나오면 무승부예요. 무승부는 끝까지 버틴 <b>염소 쪽이 순위에서 앞서요</b>.</li>
+<li>양쪽 합쳐 <b>${TG_LIMIT}수</b>가 지나거나 같은 판이 세 번 나오면 끝나요. 그때 염소가 <b>${TG_JUDGE}마리라도</b> 잡혔으면 호랑이 승, 하나도 안 잡혔으면 염소 승이에요. 무승부는 없어요.</li>
 <li>상대 실력은 성격 따라 달라요. 레오·루나는 더 멀리 읽고, 노아·코코는 가끔 실수해요.</li></ol>`,
   intro:{kick:'FINAL 01',slides:[
     {art:`<div class="tcard"><div class="kick">FINAL 01</div><div class="tt serif">호랑이와 염소</div><div class="ts">FINAL · 1:1 BOARD</div><div class="ln2"></div></div>`,line:'결승 보드, 첫 번째 게임을 소개하겠습니다.'},
@@ -125,7 +126,7 @@ LS.register({
     {art:tgMini(tgAt(10,2)+tgAt(11,1)+tgArrow(10,12)+`<circle cx="2.5" cy="2.5" r=".3" fill="none" stroke="#ecd29a" stroke-width=".05" stroke-dasharray=".1 .07"/>`+tgAt(6,1)+tgAt(16,1)+tgAt(4,2)),
      line:'호랑이는 이웃한 염소를 한 줄로 뛰어넘어 잡습니다. 다섯 마리를 잡으면 호랑이의 승리입니다.',memo:'건너편 점이 비어 있어야 뛸 수 있습니다. 한 번에 한 마리만 잡습니다.'},
     {art:tgMini(tgAt(0,2)+tgAt(24,2)+[1,2,5,6,10,12,14,18,19,22,23].map(i=>tgAt(i,1)).join('')),
-     line:'염소는 호랑이가 하나도 움직이지 못하게 가두면 승리합니다.',memo:`양쪽 합쳐 ${TG_LIMIT}수가 지나면 무승부, 순위는 끝까지 버틴 염소 쪽이 앞섭니다.`},
+     line:'염소는 호랑이가 하나도 움직이지 못하게 가두면 승리합니다.',memo:`양쪽 합쳐 ${TG_LIMIT}수가 지나면, 염소가 한 마리라도 잡혔을 때 호랑이가 이깁니다. 무승부는 없습니다.`},
     {art:`<div class="tiger-vs"><div>${tgPc(2)}<span>호랑이</span></div><b class="serif">VS</b><div>${tgPc(1)}<span>염소</span></div></div>`,
      line:'그럼, 게임을 시작하겠습니다.',memo:'어느 쪽을 맡을지는 시작할 때 정해집니다.'},
   ]},
@@ -215,21 +216,25 @@ LS.register({
         await say(null,`호랑이가 염소를 잡았습니다. ${S.cap}마리째입니다.`);
         if(!o&&ctx.R()<.6)await say(op.id,line(mine===2?2:1));
       }
-      if(before.hand===1&&!S.hand&&!o)await say(null,'염소를 모두 놓았습니다. 이제 염소도 움직입니다.');
+      if(before.hand===1&&!S.hand&&!o){await say(null,'염소를 모두 놓았습니다. 이제 염소도 움직입니다.');await say(null,`${TG_LIMIT}수가 지나면, 잡힌 염소가 있을 때 호랑이가 이깁니다.`)}
+      if(!o&&S.ply===TG_LIMIT-10)await say(null,`10수 남았습니다. 이대로 끝나면 ${S.cap>=TG_JUDGE?'호랑이':'염소'}의 승리입니다.`);
       await ctx.wait(200);
     }
-    const w=tgWinner(o),win=w===mine,draw0=o==='D';
-    sel=-1;can=new Set();mv=new Set();draw();ctx.turn(null,draw0?'무승부':`${who(w).name} 승리`);
-    ctx.flash(draw0?'무승부':win?'승리':'패배',draw0?'':win?'good':'bad',o==='T'?'염소 다섯 마리 잡힘':o==='G'?'호랑이 포위':'승부 없음');
-    await say(null,o==='T'?'염소 다섯 마리가 잡혔습니다. 호랑이의 승리입니다.':o==='G'?'호랑이가 더는 움직일 수 없습니다. 염소의 승리입니다.':'승부가 나지 않아 무승부입니다. 순위는 염소 쪽이 앞섭니다.');
+    // 끝난 까닭: 다섯 마리 · 갇힘 · 수 제한(또는 같은 판 세 번)이면 잡힌 염소 수로 판정
+    const w=tgWinner(o),win=w===mine,five=S.cap>=TG_WIN,trap=!five&&!tgMoves(S).length;
+    const how=five?'염소 다섯 마리 잡힘':trap?(w===1?'호랑이 포위':'염소가 움직일 곳 없음'):`${S.ply>=TG_LIMIT?'수 제한':'같은 판 세 번'} · 잡힌 염소 ${S.cap}`;
+    sel=-1;can=new Set();mv=new Set();draw();ctx.turn(null,`${who(w).name} 승리`);
+    ctx.flash(win?'승리':'패배',win?'good':'bad',how);
+    await say(null,five?'염소 다섯 마리가 잡혔습니다. 호랑이의 승리입니다.':trap?(w===1?'호랑이가 더는 움직일 수 없습니다. 염소의 승리입니다.':'염소가 더는 움직일 수 없습니다. 호랑이의 승리입니다.'):
+      `${S.ply>=TG_LIMIT?TG_LIMIT+'수가 지났습니다':'같은 판이 세 번 나왔습니다'}. ${w===2?`잡힌 염소 ${S.cap}마리, 호랑이의 승리입니다.`:'잡힌 염소가 없어 염소의 승리입니다.'}`);
     await say(op.id,line(win?2:1));
-    ctx.card({kick:'FINAL 01',big:draw0?'무승부':win?'승리':'패배',sm:draw0?`순위는 염소 쪽(${who(1).name})이 앞섭니다`:`${who(w).name}(${role(w)}) 승리`});
+    ctx.card({kick:'FINAL 01',big:win?'승리':'패배',sm:`${who(w).name}(${role(w)}) 승리`});
     await ctx.wait(1900);
     if(!ctx.auto)await ctx.input(res=>{ctx.bar.innerHTML='<button class="btn">결과 보기</button>';ctx.bar.firstChild.onclick=()=>res()});
     ctx.bar.innerHTML='';
     const order=win?['me',op.id]:[op.id,'me'];
-    ctx.done({order,score:draw0?{}:{[order[0]]:1,[order[1]]:0},unit:'승',draw:draw0,
-      mine:[['내 역할',role(mine)],['잡힌 염소',`${S.cap}/${TG_WIN}`],['내가 둔 수',myN+'수'],['결과',draw0?'무승부':win?'승리':'패배']]});
+    ctx.done({order,score:{[order[0]]:1,[order[1]]:0},unit:'승',draw:false,
+      mine:[['내 역할',role(mine)],['잡힌 염소',`${S.cap}/${TG_WIN}`],['내가 둔 수',myN+'수'],['결과',win?'승리':'패배']]});
   }
 });
 })();

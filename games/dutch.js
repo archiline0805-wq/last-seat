@@ -1,23 +1,31 @@
 (()=>{
 // CORE START — 떨이 경매 규칙(화면과 상관없음, sim/dutch.test.js가 이 구간을 읽는다)
-// 상자 6개. 상자마다 보석 4개(−6~+9) 중 1~3개만 보인다. 값이 1칩씩 내려가고 먼저 누른 사람이 그 값에 산다.
-const DU_ROUNDS=6,DU_START=20,DU_BAG=[-6,-2,0,1,2,3,4,5,6,7,9];
-const DU_MEAN=DU_BAG.reduce((a,b)=>a+b,0)/DU_BAG.length;
-function duNew(R,players){return{R,round:0,box:null,hist:[],P:players.map(p=>({id:p.id,type:p.type||'calc',me:!!p.me,chips:DU_START,tre:0,won:0,paid:0}))}}
+// 상자 5개(6명 이상이면 7개). 상자마다 보석 4개 중 1~3개만 보인다. 값이 1칩씩 내려가고 먼저 누른 사람이 그 값에 산다.
+// 보석은 판마다 다른 주머니(0~6 하나씩 + 폭탄 −16·왕보석 +20 각 0~3개, 화면에 공개)에서 하나씩 뽑는다.
+// 12-07: 주머니가 늘 같으면 '기대값의 70%까지 기다리기'가 사람끼리 54%(3200판) → 판마다 바꾸고 폭을 키움, 상자 6→5·칩 20→32.
+// 8명이 5상자면 '기대값의 110%까지 사기'(운 몰아 받기)가 20.3%(3000판, 기준 18.8) → 6명 이상은 7상자(17.6%)
+const DU_ROUNDS=5,DU_ROUNDS_BIG=7,DU_START=32,DU_BOMB=-16,DU_CROWN=20,DU_MAXX=3;
+const duRounds=n=>n>=6?DU_ROUNDS_BIG:DU_ROUNDS;
+const duBag=R=>{const nb=Math.floor(R()*(DU_MAXX+1)),nc=Math.floor(R()*(DU_MAXX+1));return[0,1,2,3,4,5,6,...Array(nb).fill(DU_BOMB),...Array(nc).fill(DU_CROWN)]};
+function duNew(R,players){const bag=duBag(R);
+  return{R,round:0,rounds:duRounds(players.length),box:null,hist:[],bag,nb:bag.filter(x=>x===DU_BOMB).length,nc:bag.filter(x=>x===DU_CROWN).length,mean:bag.reduce((a,b)=>a+b,0)/bag.length,
+    P:players.map(p=>({id:p.id,type:p.type||'calc',me:!!p.me,chips:DU_START,tre:0,won:0,paid:0}))}}
 function duBox(S){
-  const R=S.R,t=Array.from({length:4},()=>DU_BAG[Math.floor(R()*DU_BAG.length)]),k=1+Math.floor(R()*3);
-  const show=shuffle([0,1,2,3],R).slice(0,k).sort((a,b)=>a-b),vis=show.reduce((a,i)=>a+t[i],0),hid=4-k,ev=vis+hid*DU_MEAN;
+  const R=S.R,B=S.bag,t=Array.from({length:4},()=>B[Math.floor(R()*B.length)]),k=1+Math.floor(R()*3);
+  const show=shuffle([0,1,2,3],R).slice(0,k).sort((a,b)=>a-b),vis=show.reduce((a,i)=>a+t[i],0),hid=4-k,ev=vis+hid*S.mean;
   S.box={t,show,vis,hid,ev,start:Math.max(6,Math.round(ev)+2+hid*2)};return S.box;
 }
 const duValue=b=>b.t.reduce((a,x)=>a+x,0);
-// 봇이 누르는 값: (보이는 보석 + 숨은 보석 평균) × 성격 비율. 비율은 숨은 보석 수에 따라 바뀐다. 0이면 안 누름
+// 봇이 누르는 값: (보이는 보석 + 숨은 보석 × 이번 주머니 평균) × 성격 비율. 비율은 숨은 보석 수에 따라 바뀐다. 0이면 안 누름
 const DU_HUNT={calc:.5,fox:.7,greedy:.6,bluff:.4};
 const DU_F={greedy:[.95,.06],safe:[.78,-.15],calc:[.86,0],bluff:[.9,.05],loyal:[.82,0],fox:[.84,0],coward:[.7,-.18]};
 function duBotPrice(S,p){
-  const b=S.box,R=S.R,[f0,sl]=DU_F[p.type]||[.8,0],f=f0+sl*(b.hid-2)-.02*(8-S.P.length);
+  const b=S.box,R=S.R,[f0,sl]=DU_F[p.type]||[.8,0];let f=f0+sl*(b.hid-2)-.02*(8-S.P.length);
+  // 노아·코코: 상자가 버려지거나 남이 기대값 80% 아래로 싸게 사 갈 때마다 6%p씩(최대 3번) 더 일찍 누른다(안 고치면 코코 3명 판에서 '70%까지 기다리기' 38%)
+  if(p.type==='safe'||p.type==='coward')f+=.06*Math.min(3,S.hist.filter(h=>!h.winner||(h.winner!==p.id&&h.ev>0&&h.price<.8*h.ev)).length);
   let v=b.ev*f+(R()-.5)*3;
   if(p.type==='bluff'&&R()<.2)v=b.ev*1.1;
-  if(p.type==='fox'&&S.round===DU_ROUNDS-1)v+=2;           // 마지막 상자엔 조금 더
+  if(p.type==='fox'&&S.round===S.rounds-1)v+=2;           // 마지막 상자엔 조금 더
   // 버릇 맞서기: 기대값 가까이(90% 넘게)에서 산 적이 있는 사람이 있으면, 몇몇 봇은 손해 1~2칩을 감수하고 그 값 +1까지 누른다
   if(DU_HUNT[p.type]&&b.ev>=4&&R()<DU_HUNT[p.type]&&S.hist.some(h=>h.winner&&h.winner!==p.id&&h.ev>0&&h.price>=.9*h.ev))v=Math.max(v,Math.floor(b.ev)+1);
   return Math.max(0,Math.min(p.chips,b.start,Math.floor(v)));
@@ -33,34 +41,36 @@ function duPlay(S,presses){
 }
 const duScore=p=>p.chips+p.tre;
 function duRank(S){return shuffle(S.P.slice(),S.R).sort((a,b)=>duScore(b)-duScore(a)||b.chips-a.chips).map(p=>p.id)}
-const EXPORT={DU_ROUNDS,DU_START,DU_BAG,DU_MEAN,duNew,duBox,duValue,duBotPrice,duPlay,duScore,duRank};
+const EXPORT={DU_ROUNDS,DU_ROUNDS_BIG,duRounds,DU_START,DU_BOMB,DU_CROWN,DU_MAXX,duBag,duNew,duBox,duValue,duBotPrice,duPlay,duScore,duRank};
 // CORE END
 
 const LINES={greedy:['숨은 게 많을수록 설레지.','이건 내가 먼저 누른다.'],safe:['보이는 것만 믿을게요.','싸지면 그때 볼게요.'],calc:['보이는 합에 평균을 더하면…','기대값보다 비싸면 안 삽니다.'],
   bluff:['폭탄? 그런 건 없어!','난 맨 처음 값에도 산다니까.'],loyal:['적당한 값이면 살게요.','욕심은 안 부려요.'],fox:['누가 먼저 지르나 보자.','남이 비싸게 사 주면 고맙지.'],coward:['폭탄 나오면 어떡해요…','저, 정말 싸지면요.']};
 const GEM=(v,cls='')=>{const h=v==null;return`<div class="dutch-gem${h?' dutch-hid':v<0?' dutch-bad':''}${cls}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12l4 6-10 11L2 10z M2 10h20 M9 4l-2 6 5 11 5-11-2-6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg><b>${h?'?':v<0?'−'+(-v):fmt(v)}</b></div>`};
+const BAGV=S=>`주머니 <b>0~6</b> 하나씩 · <b class="dutch-bad">−${-DU_BOMB}</b> ${S.nb}개 · <b>+${DU_CROWN}</b> ${S.nc}개`;
 const BOXV=(b,open)=>`<div class="dutch-box">${b.t.map((v,i)=>GEM(open||b.show.includes(i)?v:null,open&&!b.show.includes(i)?' dutch-new':'')).join('')}</div>`;
 
 LS.register({
   id:'dutch',title:'떨이 경매',cat:'main',players:8,range:[3,8],
-  sim(R,players){const S=duNew(R,players);while(S.round<DU_ROUNDS){duBox(S);const pr={};for(const p of S.P)pr[p.id]=duBotPrice(S,p);duPlay(S,pr)}
+  sim(R,players){const S=duNew(R,players);while(S.round<S.rounds){duBox(S);const pr={};for(const p of S.P)pr[p.id]=duBotPrice(S,p);duPlay(S,pr)}
     const score={};for(const p of S.P)score[p.id]=duScore(p);return{order:duRank(S),score}},
   desc:'값이 1칩씩 내려가는 상자. 먼저 누르면 사지만 속은 일부만 보여요.',
-  goal:"남은 칩 + 보석 점수를 가장 많이",core:["상자 값이 1칩씩 내려가요. 먼저 \"산다\"를 누른 사람이 사요.","상자 속 보석 4개 중 몇 개만 보여요. 마이너스 보석도 있어요.","싸게 사려고 기다리면 남이 먼저 사 가요."],
-  rules:`<ol><li>상자 ${DU_ROUNDS}개가 차례로 나와요. 상자마다 보석 4개(<b>−6 ~ +9</b>)가 들어 있고, 그중 1~3개만 보여요.</li>
+  goal:"남은 칩 + 보석 점수를 가장 많이",core:["상자 값이 1칩씩 내려가요. 먼저 \"산다\"를 누른 사람이 사요.","보석 4개 중 몇 개만 보여요. 판마다 폭탄·왕보석 수가 달라요.","싸게 사려고 기다리면 남이 먼저 사 가요."],
+  rules:`<ol><li>상자 ${DU_ROUNDS}개(6명 이상이면 ${DU_ROUNDS_BIG}개)가 차례로 나와요. 상자마다 보석 4개가 들어 있고, 그중 1~3개만 보여요.</li>
+<li>보석은 이번 판 <b>주머니</b>에서 하나씩 뽑아요. 주머니엔 0~6 보석이 하나씩, 폭탄(<b>−${-DU_BOMB}</b>)과 왕보석(<b>+${DU_CROWN}</b>)이 0~${DU_MAXX}개씩 들어 있어요. 판마다 달라지고 화면 위에 나와요.</li>
 <li>값이 <b>1칩씩 내려가요</b>. 가장 먼저 <b>산다</b>를 누른 사람이 그 값에 상자를 사요.</li>
 <li>산 사람은 칩을 내고, 상자 속 보석 4개의 <b>합</b>을 점수로 받아요(마이너스일 수도 있어요).</li>
 <li>값이 1칩이 될 때까지 아무도 안 누르면 상자는 버려져요.</li>
 <li>모두 칩 ${DU_START}개로 시작해요. 끝나면 <b>남은 칩 + 보석 점수</b>가 가장 많은 사람이 1위.</li></ol>`,
   intro:{kick:'GAME 04',slides:[
     {art:`<div class="tcard"><div class="kick">GAME 04</div><div class="tt serif">떨이 경매</div><div class="ts">MAIN MATCH · 참가자 8인</div><div class="ln2"></div></div>`,line:'네 번째 게임을 소개하겠습니다.'},
-    {art:BOXV({t:[7,-6,3,5],show:[0,2]}),line:'상자마다 보석이 네 개 들어 있습니다. 그중 몇 개만 보입니다.',memo:'보석은 −6부터 +9까지. 숨은 보석이 큰 손해일 수도 있습니다.'},
+    {art:BOXV({t:[20,-16,3,5],show:[0,2]}),line:'상자마다 보석이 네 개 들어 있습니다. 그중 몇 개만 보입니다.',memo:`주머니는 판마다 다릅니다. 0~6 보석에 폭탄(−${-DU_BOMB})·왕보석(+${DU_CROWN})이 0~${DU_MAXX}개씩 섞입니다.`},
     {art:`<div class="dutch-tick">${[20,19,18,17].map((v,i)=>`<b style="animation-delay:${i*350}ms">${v}</b>`).join('<i>›</i>')}</div>`,
      line:'값은 높게 시작해 1칩씩 내려갑니다. 가장 먼저 누른 사람이 그 값에 삽니다.',memo:'기다릴수록 싸지지만, 남이 먼저 누르면 끝입니다.'},
-    {art:`<div class="tlw">${BOXV({t:[7,-6,3,5],show:[0,2]},1)}<div class="tlb">12칩에 샀다면 → 보석 +9, 칩 −12</div></div>`,
+    {art:`<div class="tlw">${BOXV({t:[20,-16,3,5],show:[0,2]},1)}<div class="tlb">10칩에 샀다면 → 보석 +12, 칩 −10</div></div>`,
      line:'산 사람은 칩을 내고 상자를 엽니다. 보석 네 개의 합이 그 사람의 점수가 됩니다.',memo:'값이 1칩까지 내려가도 아무도 누르지 않으면 상자는 버려집니다.'},
     {art:`<div class="tlw"><div class="tl"><span>남은 칩</span>+<span>보석</span></div><div class="tlb">= 내 점수</div></div>`,
-     line:`상자는 여섯 개, 칩 ${DU_START}개로 시작합니다. 끝나면 남은 칩과 보석을 더해 순위를 정합니다.`},
+     line:`상자는 다섯 개(여섯 명 이상이면 일곱 개), 칩 ${DU_START}개로 시작합니다. 끝나면 남은 칩과 보석을 더해 순위를 정합니다.`},
     {art:`<div class="tlw"><div class="castrow">${CAST.map(p=>mono(p)).join('')}</div><div class="kick">PLAYERS 8</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
   ]},
   css:`/* 12-06 UI 최적화: 11px 미만 글씨를 11px로 */
@@ -71,6 +81,7 @@ LS.register({
 .dutch-gem.dutch-hid{color:#8a78c8}.dutch-gem.dutch-hid b{color:#b9a0f5}
 .dutch-gem.dutch-bad{color:var(--crim)}.dutch-gem.dutch-bad b{color:var(--red)}
 .dutch-gem.dutch-new{border-color:var(--gold2);box-shadow:0 0 12px rgba(201,164,92,.35)}
+.dutch-bag{font-size:11.5px;color:var(--mu);text-align:center;margin-bottom:6px;line-height:1.3}.dutch-bag b{color:var(--gold2)}.dutch-bag b.dutch-bad{color:var(--red)}
 .dutch-stage{border:1px solid var(--line);border-radius:12px;padding:8px;background:rgba(0,0,0,.2);margin-bottom:8px}
 .dutch-price{display:flex;align-items:center;justify-content:space-between;margin-top:8px;gap:10px}
 .dutch-price .dutch-pv{font-size:13px;color:var(--mu);white-space:nowrap}.dutch-price .dutch-pv b{font-size:30px;font-weight:900;color:var(--gold2);line-height:1}
@@ -92,7 +103,7 @@ LS.register({
 @media (max-height:740px){.dutch-gem svg{display:none}.dutch-gem b{font-size:18px}.dutch-stage{padding:6px 8px;margin-bottom:6px}.dutch-price{margin-top:6px}.dutch-ps{gap:5px;margin-bottom:6px}}`,
   async play(ctx){
     const S=duNew(ctx.R,ctx.players),me=S.P.find(p=>p.me),info=id=>ctx.players.find(p=>p.id===id);
-    ctx.body.innerHTML=`<div class="dutch-stage"><div class="dutch-bx"></div><div class="dutch-price"><span class="dutch-pv"></span><div class="dutch-bar"><i></i></div><span class="dutch-note"></span></div></div><div class="dutch-ps"></div>`;
+    ctx.body.innerHTML=`<div class="dutch-stage"><div class="dutch-bag">${BAGV(S)}</div><div class="dutch-bx"></div><div class="dutch-price"><span class="dutch-pv"></span><div class="dutch-bar"><i></i></div><span class="dutch-note"></span></div></div><div class="dutch-ps"></div>`;
     ctx.body.appendChild(ctx.talk);
     const $b=s=>ctx.body.querySelector(s),bx=$b('.dutch-bx'),pv=$b('.dutch-pv'),bar=$b('.dutch-bar i'),note=$b('.dutch-note'),ps=$b('.dutch-ps');
     const drawPs=r=>{ps.innerHTML=S.P.map(p=>{const q=info(p.id),w=r&&r.winner===p.id;
@@ -101,11 +112,12 @@ LS.register({
     // 말 한 줄 뒤엔 읽을 틈(0.9초 + 글자당 0.04초)
     const line=async(id,t)=>{ctx.say(id,t);await ctx.wait(900+40*t.length)};
     drawPs();
-    ctx.card({kick:'GAME 04',big:'떨이 경매',sm:`상자 ${DU_ROUNDS}개 · 칩 ${DU_START}개로 시작`});
+    ctx.card({kick:'GAME 04',big:'떨이 경매',sm:`상자 ${S.rounds}개 · 칩 ${DU_START}개로 시작`});
     await ctx.wait(1900);
-    while(S.round<DU_ROUNDS){
+    await line(null,`이번 판 주머니에는 폭탄 ${S.nb}개, 왕보석 ${S.nc}개가 섞여 있습니다.`);
+    while(S.round<S.rounds){
       const b=duBox(S),k=S.round+1;
-      ctx.pill(`${k}/${DU_ROUNDS} 상자`);drawPs();bx.innerHTML=BOXV(b);drawPrice(b.start,b);note.textContent=`보이는 합 ${fmt(b.vis)} · 숨은 ${b.hid}개`;
+      ctx.pill(`${k}/${S.rounds} 상자`);drawPs();bx.innerHTML=BOXV(b);drawPrice(b.start,b);note.textContent=`보이는 합 ${fmt(b.vis)} · 숨은 ${b.hid}개`;
       await line(null,`${k}번째 상자, 보석 ${b.show.length}개가 보입니다. ${b.start}칩부터 내려갑니다.`);
       const talkers=shuffle(S.P.filter(p=>!p.me),S.R).slice(0,1);
       for(const t of talkers){const l=LINES[t.type]||['…'];await line(t.id,l[Math.floor(S.R()*l.length)])}
@@ -144,7 +156,7 @@ LS.register({
         ctx.flash('유찰','bad','아무도 사지 않았습니다');await ctx.wait(600);
         await line(null,`상자는 버려집니다. 그 안의 보석 합은 ${fmt(r.val)}입니다.`)}
       if(ctx.auto)await ctx.wait(150);
-      else await ctx.input(res=>{ctx.bar.innerHTML=`<button class="btn">${S.round<DU_ROUNDS?'다음 상자':'결과 보기'}</button>`;ctx.bar.firstChild.onclick=()=>res()});
+      else await ctx.input(res=>{ctx.bar.innerHTML=`<button class="btn">${S.round<S.rounds?'다음 상자':'결과 보기'}</button>`;ctx.bar.firstChild.onclick=()=>res()});
       ctx.bar.innerHTML='';
     }
     const order=duRank(S),score={};for(const p of S.P)score[p.id]=duScore(p);

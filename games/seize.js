@@ -1,16 +1,20 @@
 (()=>{
 // CORE START — 의자 쟁탈 규칙(화면과 상관없음). sim/seize.test.js가 이 구간을 읽는다
-// 5×5 판. 의자 9개(가운데 3점 + 점대칭 짝 네 쌍 1·1·2·2점, 합 15점). 말은 각자 하나, 맞은편 구석(0, 24)에서 시작.
+// 5×5 판. 의자 9개(가운데 3점 + 판마다 흩어 놓는 1점 넷·2점 넷, 합 15점). 말은 각자 하나, 맞은편 구석(0, 24)에서 시작.
 // 매 라운드 둘이 몰래 '제자리 또는 위·아래·왼쪽·오른쪽 한 칸'을 고르고 함께 움직인다.
 // 같은 칸으로 가면 부딪혀 둘 다 제자리. 의자 칸에 들어가면 그 의자를 차지(상대 의자면 빼앗음). 14라운드 뒤 점수 합이 큰 쪽 승
 const SZ_N=5,SZ_RD=14,SZ_MID=12,SZ_MOVES=['S','U','D','L','R'];
 const szRC=i=>[Math.floor(i/SZ_N),i%SZ_N],szD=(a,b)=>{const[r1,c1]=szRC(a),[r2,c2]=szRC(b);return Math.abs(r1-r2)+Math.abs(c1-c2)};
 function szDest(i,m){const[r,c]=szRC(i);return m==='S'?i:m==='U'?(r?i-SZ_N:-1):m==='D'?(r<SZ_N-1?i+SZ_N:-1):m==='L'?(c?i-1:-1):m==='R'?(c<SZ_N-1?i+1:-1):-1}
 const szMoves=(S,p)=>SZ_MOVES.filter(m=>szDest(S.pos[p],m)>=0);
-// 의자 놓기: 가운데·출발 구석을 뺀 위쪽 절반(1~11)에서 4칸, 맞은편(24−i)에 같은 점수 → 두 사람에게 똑같은 판
+// 의자 놓기: 가운데·출발 구석을 뺀 칸 아무 데나 8개(1점 넷·2점 넷). 두 구석에서 잰 거리 이득(점수×(상대 거리−내 거리))의 합이 0이 될 때까지 다시 뽑는다(평균 17번)
+// 12-07 전엔 점대칭 판이라 같은 수를 따라 두는 두 사람이 늘 비겼다(같은 규칙끼리 92~100% 무승부)
+const SZ_CELLS=[...Array(SZ_N*SZ_N).keys()].filter(i=>i&&i!==24&&i!==SZ_MID);
+const szAdv=val=>val.reduce((a,v,i)=>a+v*(szD(24,i)-szD(0,i)),0);
 function szNew(R){
-  const val=Array(SZ_N*SZ_N).fill(0),half=shuffle([1,2,3,4,5,6,7,8,9,10,11],R).slice(0,4),vs=shuffle([1,1,2,2],R);
-  val[SZ_MID]=3;half.forEach((i,k)=>{val[i]=vs[k];val[24-i]=vs[k]});
+  const val=Array(SZ_N*SZ_N).fill(0);
+  do{val.fill(0);const at=shuffle(SZ_CELLS.slice(),R).slice(0,8),vs=shuffle([1,1,1,1,2,2,2,2],R);at.forEach((i,k)=>{val[i]=vs[k]})}while(szAdv(val));
+  val[SZ_MID]=3;
   return{R,val,own:Array(SZ_N*SZ_N).fill(0),pos:[0,0,24],round:0,hist:[],lw:{1:null,2:null},pend:{}}}
 const szScore=(S,p)=>S.val.reduce((a,v,i)=>a+(S.own[i]===p?v:0),0);
 // 한 라운드: m1=1번(사람 쪽), m2=2번의 이동
@@ -21,8 +25,8 @@ function szStep(S,m1,m2){
   const from=S.pos.slice(),bump=d[1]===d[2],cap=[];
   if(!bump){S.pos=[0,d[1],d[2]];for(const p of[1,2]){const i=S.pos[p];if(S.val[i]&&S.own[i]!==p){cap.push({p,i,v:S.val[i],stole:S.own[i]===3-p});S.own[i]=p}}}
   S.round++;const h={m:[0,m1,m2],from,to:S.pos.slice(),bump,cap};S.hist.push(h);return h}
-// 이긴 쪽: 끝날 때 가진 의자 점수 합, 같으면 가운데 3점 의자 주인, 그래도 없으면 0(무승부)
-function szWinner(S){const a=szScore(S,1),b=szScore(S,2);return a>b?1:b>a?2:S.own[SZ_MID]||0}
+// 이긴 쪽: 끝날 때 가진 의자 점수 합, 같으면 가운데 3점 의자 주인, 그래도 없으면 끝날 때 가운데에 더 가까이 있는 쪽, 거리도 같으면 0(무승부)
+function szWinner(S){const a=szScore(S,1),b=szScore(S,2),n=p=>szD(S.pos[p],SZ_MID);return a>b?1:b>a?2:S.own[SZ_MID]||(n(1)<n(2)?1:n(2)<n(1)?2:0)}
 // 끝까지 어림: 둘 다 '가장 값진 의자(빼앗으면 두 배)÷거리'로 한 칸씩 간다고 보고 남은 라운드를 굴려 끝날 때 점수 차(p 기준)
 // 마지막에 가진 의자만 세므로 일찍 잡은 의자는 빼앗기기 쉽다 → 봇은 막판에 잡으려고 자리를 잡는다(음악이 멈출 때 앉아 있는 쪽이 임자)
 function szAim(val,own,pos,p,left,block=-1){let best=-1,bs=0; // block=버티는 상대가 앉은 칸(못 들어감)
@@ -35,7 +39,7 @@ function szRoll(val,own0,pos0,left,p,still=0){const own=own0.slice(),pos=pos0.sl
   let hs=hd();
   for(let t=left;t>0;t--){const d=[0,0,0];for(const q of[1,2])d[q]=q===still?pos[q]:szDest(pos[q],szToward(pos[q],szAim(val,own,pos[q],q,t,still?pos[still]:-1)));
     if(d[1]!==d[2]){pos[1]=d[1];pos[2]=d[2];for(const q of[1,2])if(val[pos[q]])own[pos[q]]=q}hs+=hd()}
-  return hd()+(own[SZ_MID]===p?.5:own[SZ_MID]?-.5:0)+SZ_HOLD*hs/(left+1)} // 같은 점수면 가운데 주인이 이기므로 반 점. 끝 점수가 같으면 일찍·오래 가진 쪽(머뭇거리지 않게)
+  return hd()+(own[SZ_MID]===p?.5:own[SZ_MID]?-.5:.25*Math.sign(szD(pos[3-p],SZ_MID)-szD(pos[p],SZ_MID)))+SZ_HOLD*hs/(left+1)} // 같은 점수면 가운데 주인(없으면 가운데에 가까운 쪽)이 이기므로 반 점(¼점). 끝 점수가 같으면 일찍·오래 가진 쪽(머뭇거리지 않게)
 const SZ_HOLD=.3;
 // 값 표 Q[a][b]: p가 a, 상대가 b로 움직였을 때 끝까지 어림한 점수 차(p 기준)
 function szMatrix(S,p,still=0){const o=3-p,ma=szMoves(S,p),mb=szMoves(S,o),left=SZ_RD-S.round-1;
@@ -77,7 +81,7 @@ function szChoose(S,p,R,L,type){
 // 봇 이동. 상대가 이번에 고른 이동은 받지 않는다(엿보기 없음). 처음 세 라운드는 비슷한 수의 폭을 넓혀 판마다 길이 달라지게
 const szBot=(S,p,R,type)=>szChoose(S,p,R,SZ_LV[szLevel(type)],type);
 function szGame(R,side){const S=szNew(R);while(S.round<SZ_RD)szStep(S,szBot(S,1,R,side[1].type),szBot(S,2,R,side[2].type));return S}
-const EXPORT={SZ_N,SZ_RD,SZ_MID,SZ_MOVES,SZ_LV,szRC,szD,szDest,szMoves,szNew,szScore,szStep,szWinner,szAim,szToward,szRoll,szMatrix,szHyp,szLevel,szChoose,szBot,szGame};
+const EXPORT={SZ_N,SZ_RD,SZ_MID,SZ_MOVES,SZ_LV,SZ_CELLS,szAdv,szRC,szD,szDest,szMoves,szNew,szScore,szStep,szWinner,szAim,szToward,szRoll,szMatrix,szHyp,szLevel,szChoose,szBot,szGame};
 // CORE END
 
 const SZ_TALK={ // 0 시작 · 1 봇이 이김 · 2 봇이 짐 · 3 봇이 빼앗음 · 4 부딪힘
@@ -94,7 +98,7 @@ const szSt=(me,c)=>`<span class="seize-st ${me?'seize-w':'seize-k'}"${me?'':` st
 // 소개용 작은 판: ch={칸:[점수,주인]}, pc={칸:1|2}, hot=빛나는 칸
 const szMini=(ch,pc={},hot=[])=>`<div class="seize-mini">${Array.from({length:25},(x,i)=>{const c=ch[i];
   return`<i class="${c?'seize-ch'+(c[1]?' seize-o'+c[1]:''):''}${hot.includes(i)?' seize-hot':''}">${c?`<b>${c[0]}</b>`:''}${pc[i]?szSt(pc[i]===1,'#e0566f'):''}</i>`}).join('')}</div>`;
-const SZ_DEMO={12:[3,0],6:[2,0],18:[2,0],3:[1,0],21:[1,0],10:[1,0],14:[1,0],8:[2,0],16:[2,0]};
+const SZ_DEMO={12:[3,0],6:[2,0],3:[2,0],13:[2,0],18:[2,0],10:[1,0],7:[1,0],21:[1,0],14:[1,0]}; // 거리 이득 합 0인 배치 예
 
 LS.register({
   id:'seize',title:'의자 쟁탈',cat:'final',players:2,range:[2,2],
@@ -104,19 +108,19 @@ LS.register({
     const order=w===2?[side[2].id,side[1].id]:[side[1].id,side[2].id];
     return{order,score:{[side[1].id]:a,[side[2].id]:b},draw:!w}},
   goal:"끝날 때 의자 점수를 더 많이",core:["둘이 몰래 갈 칸(한 칸 또는 제자리)을 골라 함께 움직여요.","의자에 들어가면 차지하고, 상대 의자에 들어가면 빼앗아요.","같은 칸으로 가면 둘 다 제자리로. 앉아 버티면 지켜요."],
-  rules:`<ol><li>5×5 판에 의자 9개가 있어요. 가운데는 <b>3점</b>, 나머지는 1점이나 2점이에요.</li>
+  rules:`<ol><li>5×5 판에 의자 9개가 있어요. 가운데는 <b>3점</b>, 나머지 1점 넷·2점 넷은 <b>판마다 다르게</b> 흩어 놓아요. 두 구석에서 잰 거리로 따지면 양쪽이 공평해요.</li>
 <li>말은 각자 하나, 맞은편 구석에서 시작해요.</li>
 <li>매 라운드 둘이 <b>몰래</b> 갈 칸을 골라요(위·아래·왼쪽·오른쪽 한 칸 또는 제자리). 그리고 함께 움직여요.</li>
 <li>의자 칸에 들어가면 그 의자를 <b>차지</b>해요. 상대 의자에 들어가면 <b>빼앗아요</b>.</li>
 <li>둘이 <b>같은 칸</b>으로 가면 부딪혀 둘 다 제자리로 돌아가요. 그래서 의자에 버티고 앉아 있으면 지킬 수 있어요.</li>
-<li><b>14라운드</b>가 끝날 때 <b>가지고 있는</b> 의자 점수 합이 큰 쪽이 이겨요. 같으면 가운데 의자 주인, 그것도 없으면 무승부예요.</li></ol>`,
+<li><b>14라운드</b>가 끝날 때 <b>가지고 있는</b> 의자 점수 합이 큰 쪽이 이겨요. 같으면 가운데 의자 주인, 주인이 없으면 끝날 때 <b>가운데에 더 가까이</b> 있는 쪽이 이겨요. 거리도 같으면 무승부예요.</li></ol>`,
   intro:{kick:'FINAL 06',slides:[
     {art:`<div class="tcard"><div class="kick">FINAL 06</div><div class="tt serif">의자 쟁탈</div><div class="ts">FINAL · 1:1 BOARD</div><div class="ln2"></div></div>`,line:'결승 보드, 의자 쟁탈을 소개하겠습니다.'},
-    {art:szMini(SZ_DEMO,{0:1,24:2},[12]),line:'5×5 판에 점수가 다른 의자 아홉 개가 있습니다.',memo:'가운데 의자가 3점, 나머지는 1점이나 2점입니다.'},
+    {art:szMini(SZ_DEMO,{0:1,24:2},[12]),line:'5×5 판에 점수가 다른 의자 아홉 개가 있습니다.',memo:'가운데 의자가 3점, 나머지는 1점이나 2점입니다. 놓이는 자리는 판마다 다릅니다.'},
     {art:szMini(SZ_DEMO,{0:1,24:2},[1,5,0,19,23,24]),line:'매 라운드 두 분이 몰래 갈 칸을 고르고, 함께 움직입니다.',memo:'위, 아래, 왼쪽, 오른쪽 한 칸. 또는 제자리입니다.'},
-    {art:szMini({...SZ_DEMO,6:[2,1],8:[2,2]},{6:1,8:2},[6,8]),line:'의자 칸에 들어가면 그 의자를 차지합니다. 상대 의자도 빼앗을 수 있습니다.'},
-    {art:szMini({...SZ_DEMO,12:[3,1]},{12:1,13:2},[12]),line:'같은 칸으로 가면 부딪혀 둘 다 제자리로 돌아갑니다.',memo:'그래서 의자에 버티고 앉아 있으면 지킬 수 있습니다.'},
-    {art:`<div class="tlw"><div class="tl"><span>14라운드</span>›<span>끝날 때 가진 의자</span></div><div class="tlb">점수 합이 같으면 가운데 3점 의자 주인이 이깁니다</div></div>`,
+    {art:szMini({...SZ_DEMO,6:[2,1],13:[2,2]},{6:1,13:2},[6,13]),line:'의자 칸에 들어가면 그 의자를 차지합니다. 상대 의자도 빼앗을 수 있습니다.'},
+    {art:szMini({...SZ_DEMO,12:[3,1]},{12:1,17:2},[12]),line:'같은 칸으로 가면 부딪혀 둘 다 제자리로 돌아갑니다.',memo:'그래서 의자에 버티고 앉아 있으면 지킬 수 있습니다.'},
+    {art:`<div class="tlw"><div class="tl"><span>14라운드</span>›<span>끝날 때 가진 의자</span></div><div class="tlb">같으면 가운데 의자 주인, 없으면 가운데에 가까운 쪽</div></div>`,
      line:'그럼, 게임을 시작하겠습니다.',memo:'14라운드가 끝날 때 가지고 있는 의자만 셉니다.'},
   ]},
   css:`/* 12-06 UI 최적화: 11px 미만 글씨를 11px로 */
@@ -220,12 +224,12 @@ LS.register({
     const w=szWinner(S),a=szScore(S,1),b=szScore(S,2),tieMid=a===b;
     draw();ctx.turn(null,w===1?'당신 승리':w===2?op.name+' 승리':'무승부');
     ctx.flash(w===1?'승리':w===2?'패배':'무승부',w===1?'good':w===2?'bad':'',`${a} : ${b}`);
-    await say(null,tieMid?(w?`${a} 대 ${b} 동점. 가운데 의자 주인 ${sub(w)} 이깁니다.`:`${a} 대 ${b}, 무승부입니다.`):`${a} 대 ${b}, ${sub(w)} 이겼습니다.`);
+    await say(null,tieMid?(w?`${a} 대 ${b} 동점. ${S.own[SZ_MID]?'가운데 의자 주인':'가운데에 더 가까운'} ${sub(w)} 이깁니다.`:`${a} 대 ${b}, 가운데까지 거리도 같아 무승부입니다.`):`${a} 대 ${b}, ${sub(w)} 이겼습니다.`);
     if(w&&ctx.R()<.8)await say(op.id,line(w===2?1:2));
     if(ctx.auto)await ctx.wait(400);
     else await ctx.input(r=>{ctx.bar.innerHTML='<button class="btn">결과 보기</button>';ctx.bar.firstChild.onclick=()=>r()});
     ctx.bar.innerHTML='';
-    ctx.done({order:w===2?[op.id,'me']:['me',op.id],draw:!w,score:{me:a,[op.id]:b},unit:'점',note:'점수와 가운데 의자까지 같아 무승부입니다.',
+    ctx.done({order:w===2?[op.id,'me']:['me',op.id],draw:!w,score:{me:a,[op.id]:b},unit:'점',note:'점수가 같고 가운데 의자 주인도 없으며, 가운데까지 거리도 같아 무승부입니다.',
       mine:[['의자 점수',a+'점'],['차지',myCaps+'번'],['빼앗음',mySteal+'번'],['부딪힘',myBump+'번']]});
   }
 });

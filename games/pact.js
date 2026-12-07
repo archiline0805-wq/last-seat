@@ -2,14 +2,16 @@
 // CORE START — 약속의 잔 규칙(화면과 상관없음, sim/pact.test.js가 이 구간을 읽는다)
 // 고전 실험 '반복 죄수의 딜레마'에 짝 고르기를 더한 우리 규칙: 모두 몰래 한 명을 고르고, 서로 고른 둘이 '약속 짝'.
 // 서로 못 고른 사람끼리는 무작위 '낯선 잔' 짝(홀수면 한 명 0칩). 방금 짝과는 다음 라운드에 다시 짝이 될 수 없다(고를 수도 없음).
+// 방금 혼자 마신 사람은 다음 라운드 낯선 잔에 못 낀다(누가 서로 골라 줘야 짝, 아니면 0칩).
 // 짝끼리 몰래 나누기('s') / 혼자 마시기('t'). 라운드 수는 6~8 중 비밀. 끝날 때 배신 0번이면 보너스
 // (보너스가 없으면 '함께 나누던 짝 = 같은 점수 맞수'를 6라운드에 배신하는 단순 전략이 4명 45%였다, 12-07)
 // (같은 짝이 끝까지 함께 나누면 칩이 늘 같아 1위를 추첨한 판이 80%였다 → 연속 짝 금지·낯선 잔·'골라진 횟수' 동점 깨기, 12-07.
 //  낯선 잔이 약속 잔과 같으면 '늘 나누기'가 8명 31%였다 → 낯선 잔은 1 작게)
-const PA_START=10,PA_MIN=6,PA_MAX=8,PA_CLEAN=3;
-// 잔 크기: 둘 다 나누면 잔 크기씩, 혼자 마신 쪽은 잔 크기+2·나눈 쪽 −2, 둘 다 혼자면 −1씩
-const PA_CUP={mut:3,str:2};
-const paPay=(x,y,c)=>x==='s'?(y==='s'?[c,c]:[-2,c+2]):(y==='s'?[c+2,-2]:[-1,-1]); // [내 칩, 짝 칩]
+// (12-07 점검: 봇 없이 사람끼리면 '늘 혼자 마시기'가 4명 82% → 배신당한 쪽 +1·둘 다 혼자 −2·방금 혼자 마신 사람 낯선 잔 금지·보너스 +4로 36%)
+const PA_START=10,PA_MIN=6,PA_MAX=8,PA_CLEAN=4;
+// 잔 크기: 둘 다 나누면 잔 크기씩, 혼자 마신 쪽은 잔 크기+2·나눈 쪽 +1, 둘 다 혼자면 −2씩
+const PA_CUP={mut:3,str:2},PA_HURT=1,PA_BOTH=2;
+const paPay=(x,y,c)=>x==='s'?(y==='s'?[c,c]:[PA_HURT,c+2]):(y==='s'?[c+2,PA_HURT]:[-PA_BOTH,-PA_BOTH]); // [내 칩, 짝 칩]
 function paNew(R,players){
   const P=players.map(p=>({id:p.id,type:p.type||'calc',me:!!p.me,chips:PA_START,kept:0,bet:0,paired:0,hurt:0,mate:null,voted:0}));
   const mem={};for(const p of P)mem[p.id]={}; // mem[a][b] = b가 a와 짝일 때 마지막으로 한 것
@@ -23,11 +25,13 @@ const paFuture=k=>{let s=0;for(let j=k+1;j<=PA_MAX;j++)s+=paN(j)/paN(k);return s
 // 입력 검사: 고른 사람은 나·방금 짝이 아닌 참가자 id, 아니면 null(안 고름). 행동은 't'만 혼자 마시기, 나머지는 나누기
 const paFixPick=(S,p,t)=>t!=null&&t!==p.id&&t!==p.mate&&S.P.some(q=>q.id===t)?t:null;
 const paFixAct=a=>a==='t'?'t':'s';
+// 방금(지난 라운드) 혼자 마신 사람 = 이번 라운드 낯선 잔에 못 낌
+const paOut=(S,p)=>!!S.hist.length&&S.hist[S.hist.length-1].act[p.id]==='t';
 // 짝 짓기: 서로 고른 둘(mut)이 먼저, 남은 사람은 섞어서 방금 짝이 아닌 사람끼리 낯선 잔(str). 한 번만 불러 그 결과를 paPlay에 넘긴다
 function paMatch(S,pick){
   const pk={};for(const p of S.P)pk[p.id]=paFixPick(S,p,pick[p.id]);
   const mut=[];for(let i=0;i<S.n;i++)for(let j=i+1;j<S.n;j++){const a=S.P[i].id,b=S.P[j].id;if(pk[a]===b&&pk[b]===a)mut.push([a,b])}
-  const used=new Set(mut.flat()),left=shuffle(S.P.filter(p=>!used.has(p.id)),S.R),str=[];
+  const used=new Set(mut.flat()),left=shuffle(S.P.filter(p=>!used.has(p.id)&&!paOut(S,p)),S.R),str=[];
   while(left.length>1){const a=left.shift(),j=left.findIndex(q=>q.id!==a.mate);if(j>=0)str.push([a.id,left.splice(j,1)[0].id])} // shortcut: 앞에서부터 짝짓기라 드물게 한 명 더 남을 수 있음
   return{pick:pk,mut,str,pairs:mut.concat(str)};
 }
@@ -60,26 +64,26 @@ function paPickBot(S,p,said=[]){
 }
 // 마지막이 확실한 판(8라운드)에서, p가 짝 q를 '혼자 마시기'로 이기면 동점·뒤짐이 1등으로 바뀌는지(공개 칩·기록만)
 function paRival(S,p,q){
-  const b=o=>o.bet?0:PA_CLEAN,top=Math.max(-99,...S.P.filter(o=>o!==p&&o!==q).map(o=>o.chips+b(o)+2));
-  return p.chips+b(p)<=q.chips+b(q)&&p.chips+5>top&&p.chips+5>q.chips-2+b(q);
+  const b=o=>o.bet?0:PA_CLEAN,w=PA_CUP.mut+2,top=Math.max(-99,...S.P.filter(o=>o!==p&&o!==q).map(o=>o.chips+b(o)+2));
+  return p.chips+b(p)<=q.chips+b(q)&&p.chips+w>top&&p.chips+w>q.chips+PA_HURT+b(q);
 }
-// 봇 행동(st = 낯선 잔): 겁쟁이 늘 나눔(낯선 잔에서 배신 기록 있는 상대면 혼자), 의리는 받은 대로 갚기,
-// 신중은 마지막 판에 짝이 나를 배신해 1등이 될 수 있거나 낯선 상대의 기록이 나쁘면 혼자,
-// 욕심은 5라운드부터 늘 지킨 상대·3라운드부터 낯선 상대에게 가끔 가지기, 여우는 칩 1등 상대·끝 무렵 가지기, 허세는 가끔 무작위,
-// 계산은 '지금 더 얻는 칩'과 '앞으로 짝을 잃는 손해 + 보너스'를 견주고 마지막 판엔 맞수 짝을 노린다. 8라운드면 욕심은 늘 가짐
+// 봇 행동(st = 낯선 잔): 겁쟁이 늘 나눔, 의리는 받은 대로 갚기, 신중은 마지막 판에 짝이 나를 배신해 1등이 될 수 있을 때만 혼자,
+// 욕심은 5라운드부터 늘 지킨 상대에게 가끔 가지기, 8라운드면 이미 배신했거나 짝보다 뒤질 때 가짐(다른 욕심쟁이와는 서로 손해라 나눔),
+// 여우는 4라운드부터 배신 없는 칩 1등 상대·마지막 판 맞수에게 가지기, 허세는 가끔 무작위,
+// 계산은 '지금 더 얻는 칩(둘 다 혼자면 −2)'과 '앞으로 짝을 잃는 손해 + 보너스'를 견주고 마지막 판엔 맞수 짝을 노린다
 // (배신형 봇이 일찍·자주 배신하면 스스로 약해져 '믿을 만한 봇만 고르는 사람'이 8명 29%였다 → 빈도를 낮춤, 12-07)
+// (12-07 둘 다 혼자 −2로 바꾼 뒤: 여우가 일찍부터 1등을 노리면 여우끼리 함께 잃어 '늘 나누기'가 여우 셋 판 54% → 4라운드부터·배신 없는 1등만(3라운드면 43%),
+//  허세 8%면 조커 셋 판 44% → 4%, 욕심이 8라운드마다 가지면 보너스를 잃어 봇끼리 1위가 25→12% → 이미 배신했거나 뒤질 때만, 신중이 낯선 잔의 처음 보는 사람을 배신하던 것(노아 셋 판 93%)은 뺌)
 function paActBot(S,p,q,st){
   const R=S.R,t=p.type,k=S.round+1,m=S.mem[p.id][q.id],tr=paTrust(q),last=k>=PA_MAX;
-  if(t==='coward')return st&&q.bet>0?'t':'s';
-  const fresh=S.hist.length&&S.hist[S.hist.length-1].act[q.id]==='t';
-  if(st&&fresh&&p.bet>0&&t!=='loyal')return't'; // 이미 보너스를 잃은 봇은 낯선 잔에서 방금 배신한 사람을 경계(모두 경계하면 의리 봇이 8명 24%로 휩쓸었다)
+  if(t==='coward')return's';
   if(m==='t')return t==='bluff'||t==='greedy'?(R()<.5?'t':'s'):'t';
-  if(t==='safe')return(last&&paRival(S,q,p))||(st&&tr<.6)?'t':'s';
+  if(t==='safe')return last&&paRival(S,q,p)?'t':'s';
   if(t==='loyal')return's';
-  if(t==='greedy')return last||(k>=5&&q.bet===0&&q.kept>=2&&R()<.2)||(st&&k>=3&&R()<.2)?'t':'s';
-  if(t==='fox'){const L=paLead(S,p);return(last&&paRival(S,p,q))||(q===L&&q.chips>p.chips)||(k>PA_MIN&&R()<.15)?'t':'s'}
-  if(t==='bluff')return R()<.08?'t':'s';
-  return(last&&paRival(S,p,q))||tr*2+(1-tr)>paFuture(k)*3*.7+(p.bet?0:PA_CLEAN)?'t':'s'; // 계산
+  if(t==='greedy')return(last&&q.type!=='greedy'&&(p.bet>0||p.chips+PA_CLEAN<=q.chips+(q.bet?0:PA_CLEAN)))||(k>=5&&q.type!=='greedy'&&q.bet===0&&q.kept>=2&&R()<.15)?'t':'s';
+  if(t==='fox'){const L=paLead(S,p);return(last&&paRival(S,p,q))||(q===L&&q.chips>p.chips&&q.bet===0&&k>=4)?'t':'s'}
+  if(t==='bluff')return R()<.04?'t':'s';
+  return(last&&paRival(S,p,q))||tr*2-(1-tr)*(PA_BOTH+PA_HURT)>paFuture(k)*3*.7+(p.bet?0:PA_CLEAN)?'t':'s'; // 계산
 }
 // 봇 고르기 + 고르기 전 한마디: 봇 k명이 먼저 고르고 '누구를 고를지' 말한다(여우·허세는 반쯤, 욕심은 가끔 거짓).
 // 나머지 봇은 그 말을 듣고 고른다(사람과 같은 정보)
@@ -113,7 +117,7 @@ function paSim(R,players){
   while(S.round<S.rounds){const{pick}=paBotPicks(S,S.round?1:2);for(const p of S.P)if(p.me)pick[p.id]=paPickBot(S,p);const m=paMatch(S,pick);paPlay(S,m,paBotActs(S,m,{}))}
   paEnd(S);return S;
 }
-const EXPORT={PA_START,PA_MIN,PA_MAX,PA_CLEAN,PA_CUP,paPay,paNew,paGet,paTrust,paFuture,paFixPick,paFixAct,paMatch,paLead,paPickBot,paRival,paActBot,paBotPicks,paPlay,paEnd,paCmp,paRank,paBotActs,paSim};
+const EXPORT={PA_START,PA_MIN,PA_MAX,PA_CLEAN,PA_CUP,PA_HURT,PA_BOTH,paOut,paPay,paNew,paGet,paTrust,paFuture,paFixPick,paFixAct,paMatch,paLead,paPickBot,paRival,paActBot,paBotPicks,paPlay,paEnd,paCmp,paRank,paBotActs,paSim};
 // CORE END
 
 const PA_IC='<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#e0c180" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h8l-.6 6.2A3.4 3.4 0 0 1 12 12.4a3.4 3.4 0 0 1-3.4-3.2z"/><path d="M12 12.4V19M8.5 20.5h7"/></g><path d="M8.5 6.6h7" stroke="#e0c180" stroke-width="1" opacity=".55"/></svg>';
@@ -133,11 +137,12 @@ LS.register({
   id:'pact',title:'약속의 잔',cat:'main',players:8,range:[4,8],
   sim(R,players){const S=paSim(R,players),score={};for(const p of S.P)score[p.id]=p.chips;return{order:paRank(S),score}},
   desc:'서로 고른 둘이 짝. 잔을 나눌지 혼자 마실지 몰래 골라요.',
-  goal:"믿을 짝과 잔을 나눠 칩 모으기",core:["라운드마다 잔을 나눌 사람을 몰래 골라요. 서로 고르면 약속 짝(큰 잔).","짝끼리 \"나누기\"나 \"혼자 마시기\"를 몰래 골라요.","둘 다 나누면 둘 다 득. 한쪽만 혼자 마시면 그쪽만 더 받아요."],
+  goal:"믿을 짝과 잔을 나눠 칩 모으기",core:["라운드마다 잔을 나눌 사람을 몰래 골라요. 서로 고르면 약속 짝(큰 잔).","짝끼리 몰래 나누기·혼자 마시기. 둘 다 나누면 득, 둘 다 혼자면 −2.","혼자 마신 쪽이 더 받지만, 다음 라운드엔 낯선 잔에 못 껴요."],
   rules:`<ol><li>모두 칩 ${PA_START}개로 시작해요. 라운드마다 모두 몰래 <b>잔을 나눌 사람 1명</b>을 골라요. <b>방금 짝</b>과는 다음 라운드에 다시 짝이 될 수 없어요.</li>
 <li><b>서로 고른 두 사람</b>은 <b>약속 짝</b>(잔 ${PA_CUP.mut}). 못 만난 사람끼리는 무작위로 <b>낯선 잔</b> 짝(잔 ${PA_CUP.str}). 사람 수가 홀수면 한 명은 0칩.</li>
 <li>짝끼리 몰래 <b>나누기</b> 또는 <b>혼자 마시기</b>를 골라요.</li>
-<li>둘 다 나누면 <b>잔 크기만큼</b>씩(약속 +${PA_CUP.mut}, 낯선 +${PA_CUP.str}). 한쪽만 혼자 마시면 그쪽 <b>잔+2</b>(+${PA_CUP.mut+2}·+${PA_CUP.str+2}), 나눈 쪽 <b>−2</b>. 둘 다 혼자 마시면 <b>−1</b>씩.</li>
+<li>둘 다 나누면 <b>잔 크기만큼</b>씩(약속 +${PA_CUP.mut}, 낯선 +${PA_CUP.str}). 한쪽만 혼자 마시면 그쪽 <b>잔+2</b>(+${PA_CUP.mut+2}·+${PA_CUP.str+2}), 나눈 쪽 <b>+${PA_HURT}</b>. 둘 다 혼자 마시면 <b>−${PA_BOTH}</b>씩.</li>
+<li><b>방금 혼자 마신 사람</b>은 다음 라운드에 <b>낯선 잔에 못 껴요</b>. 누가 서로 골라 줘야 짝이 되고, 아니면 0칩.</li>
 <li>누가 누구를 골랐는지와 결과는 모두 공개돼요. 얼굴 아래에 <b>지킴·배신</b> 기록이 쌓여요.</li>
 <li>${PA_MIN}~${PA_MAX}라운드 중 언제 끝날지는 비밀이에요. 끝까지 배신 0번이면 <b>+${PA_CLEAN}칩</b>. 칩이 많은 순(같으면 배신이 적은 사람 → 남에게 더 많이 골라진 사람 → 추첨).</li></ol>`,
   intro:{kick:'GAME 14',slides:[
@@ -146,10 +151,10 @@ LS.register({
      line:'매 라운드, 모두 몰래 잔을 나눌 사람을 한 명 고릅니다.',memo:'서로 고르면 약속 짝. 못 만난 사람끼리는 낯선 잔으로 묶습니다. 방금 짝은 다시 고를 수 없습니다.'},
     {art:`<div class="pact-demo pact-row2"><div class="pact-ch"><span>${PA_CHEERS}</span><b>나누기</b></div><div class="pact-ch pact-chT" style="animation-delay:.15s"><span>${PA_IC}</span><b>혼자 마시기</b></div></div>`,
      line:'짝이 되면 둘이 몰래 고릅니다. 잔을 나눌지, 혼자 마실지.',memo:'둘이 동시에 고르고, 동시에 공개합니다.'},
-    {art:`<table class="pact-tb"><tr><th></th><th>짝 나눔</th><th>짝 혼자</th></tr><tr><th>나 나눔</th><td class="pact-g">+3 / +3</td><td class="pact-x">−2 / +5</td></tr><tr><th>나 혼자</th><td class="pact-y">+5 / −2</td><td class="pact-x">−1 / −1</td></tr></table>`,
-     line:'약속 짝이 둘 다 나누면 3칩씩. 한쪽만 혼자 마시면 그쪽이 5칩, 나눈 쪽은 2칩을 잃습니다.',memo:'둘 다 혼자 마시면 1칩씩 잃습니다. 낯선 잔은 1칩 작습니다(나누면 2칩, 혼자 4칩).'},
+    {art:`<table class="pact-tb"><tr><th></th><th>짝 나눔</th><th>짝 혼자</th></tr><tr><th>나 나눔</th><td class="pact-g">+3 / +3</td><td class="pact-x">+1 / +5</td></tr><tr><th>나 혼자</th><td class="pact-y">+5 / +1</td><td class="pact-x">−2 / −2</td></tr></table>`,
+     line:'약속 짝이 둘 다 나누면 3칩씩. 한쪽만 혼자 마시면 그쪽이 5칩, 나눈 쪽은 1칩입니다.',memo:'둘 다 혼자 마시면 2칩씩 잃습니다. 낯선 잔은 1칩 작습니다(나누면 2칩, 혼자 4칩).'},
     {art:`<div class="pact-demo pact-row2"><div class="pact-p pact-dp">${mono(paBot('loyal'))}<div class="pact-nm">${esc(paBot('loyal').name)}</div><div class="pact-c"><b>19</b>칩</div><div class="pact-rec"><span>지킴 <b class="pact-k">3</b></span><span>배신 <b>0</b></span></div></div><div class="pact-p pact-dp" style="animation-delay:.15s">${mono(paBot('fox'))}<div class="pact-nm">${esc(paBot('fox').name)}</div><div class="pact-c"><b>17</b>칩</div><div class="pact-rec"><span>지킴 <b class="pact-k">2</b></span><span>배신 <b class="pact-bd">1</b></span></div></div></div>`,
-     line:'누가 누구를 골랐는지, 누가 혼자 마셨는지 모두 공개됩니다.',memo:'얼굴 아래에 지킴과 배신 기록이 쌓입니다.'},
+     line:'누가 누구를 골랐는지, 누가 혼자 마셨는지 모두 공개됩니다.',memo:'방금 혼자 마신 사람은 다음 라운드에 낯선 잔에 끼지 못합니다. 서로 골라 줘야 짝이 됩니다.'},
     {art:`<div class="tlw"><div class="tl"><span>${PA_MIN}~${PA_MAX}라운드</span>›<span>끝은 비밀</span></div><div class="tlb">끝까지 배신 0번 → +${PA_CLEAN}칩</div></div>`,
      line:'라운드는 여섯에서 여덟 사이. 언제 끝날지는 알려 드리지 않습니다.',memo:`끝까지 배신이 0번인 사람은 칩 ${PA_CLEAN}개를 더 받습니다. 모두 칩 ${PA_START}개로 시작합니다.`},
     {art:`<div class="tlw"><div class="castrow">${CAST.map(p=>mono(p)).join('')}</div><div class="kick">PLAYERS 8</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
@@ -214,7 +219,7 @@ button.pact-p{border-color:var(--line)}
     const head=(html,right)=>{top.innerHTML=`${PA_IC}<div>${html}</div>${right!=null?`<div class="pact-r">${right}</div>`:''}`};
     const myChips=()=>`내 칩<br><b>${me.chips}</b>`;
     // 얼굴 칸: o.to=고른 사람(짝 못 됨), o.badge=[글, 클래스], o.solo=짝 없음(흐리게), o.off=방금 짝(못 고름)
-    const card=(p,o={})=>{const q=info(p.id),btn=o.pickable&&!p.me&&!o.off;if(o.off)o={...o,badge:['방금 짝','pact-am']};
+    const card=(p,o={})=>{const q=info(p.id),btn=o.pickable&&!p.me&&!o.off;if(o.off)o={...o,badge:['방금 짝','pact-am']};else if(o.pk&&paOut(S,p))o={...o,badge:['낯선 잔 ✕','pact-am']};
       let bd='';if(o.to)bd+=`<span class="pact-to">→${mono(info(o.to),1)}</span>`;if(o.badge)bd+=`<span class="pact-a ${o.badge[1]}">${o.badge[0]}</span>`;
       const cls='pact-p'+(p.me?' pact-me':'')+(o.sel===p.id?' pact-sel':'')+(o.solo?' pact-solo':'')+(o.off?' pact-off':'');
       const inner=`${bd}${mono(q)}<div class="pact-nm">${esc(q.name)}</div><div class="pact-c"><b>${p.chips}</b>칩</div><div class="pact-rec"><span>지킴 <b class="pact-k">${p.kept}</b></span><span>배신 <b class="${p.bet?'pact-bd':''}">${p.bet}</b></span></div>`;
@@ -223,7 +228,7 @@ button.pact-p{border-color:var(--line)}
     const draw=(o={})=>{
       if(!o.pairs){ps.innerHTML=S.P.map(p=>card(p,{...o,to:o.prev&&o.prev[p.id],off:o.pk&&p.id===me.mate})).join('');return}
       const stS=new Set(o.str||[]),all=o.pairs.concat(o.str||[]),inP=new Set(all.flat()),prs=all.sort((a,b)=>b.includes('me')-a.includes('me'));
-      const badge=id=>{if(o.r&&o.r.act[id]){const a=o.r.act[id],g=o.r.gain[id];return[`${a==='s'?'나눔':'혼자'} ${paSg(g)}`,a==='t'?'pact-at':g>0?'pact-as':'pact-ah']}
+      const badge=id=>{if(o.r&&o.r.act[id]){const a=o.r.act[id],g=o.r.gain[id],y=o.r.act[o.r.pairs.find(pr=>pr.includes(id)).find(x=>x!==id)];return[`${a==='s'?'나눔':'혼자'} ${paSg(g)}`,a==='t'?'pact-at':y==='t'?'pact-ah':'pact-as']}
         return o.bonus&&o.bonus[id]?[`보너스 +${o.bonus[id]}`,'pact-as']:null};
       ps.innerHTML=prs.map(pr=>`<div class="pact-pr${stS.has(pr)?' pact-str':''}${pr.includes('me')?' pact-mine':''}">${stS.has(pr)?'<span class="pact-tag">낯선 잔</span>':`<span class="pact-cup">${PA_CHEERS}</span>`}${pr.map(id=>card(paGet(S,id),{badge:badge(id)})).join('')}</div>`).join('')
         +S.P.filter(p=>!inP.has(p.id)).map(p=>card(p,{solo:!o.bonus,to:o.pick&&o.pick[p.id],badge:badge(p.id)})).join('');
@@ -250,7 +255,7 @@ button.pact-p{border-color:var(--line)}
           ctx.bar.children[0].onclick=()=>res(others[Math.floor(Math.random()*others.length)].id);
           ctx.bar.children[1].onclick=()=>{if(sel)res(sel)}};
         ps.onclick=e=>{const b=e.target.closest('button[data-pa]');if(!b)return;sel=b.dataset.pa;redraw()};
-        ctx.hint(prev?'방금 짝은 못 골라요. →는 지난 라운드에 고른 사람.':`서로 고르면 약속 짝(+${PA_CUP.mut}). 못 만나면 낯선 잔(+${PA_CUP.str}).`);redraw();
+        ctx.hint(paOut(S,me)?'방금 혼자 마셔서 이번엔 낯선 잔에 못 껴요. 서로 골라야 짝이 돼요.':prev?'방금 짝은 못 골라요. →는 지난 라운드에 고른 사람.':`서로 고르면 약속 짝(+${PA_CUP.mut}). 못 만나면 낯선 잔(+${PA_CUP.str}).`);redraw();
       });
       ps.onclick=null;ctx.hint('');ctx.bar.innerHTML='';
       pick.me=paFixPick(S,me,mine);
@@ -262,15 +267,15 @@ button.pact-p{border-color:var(--line)}
       if(mp)head(`${mst?'낯선 잔 · ':''}<b>${esc(jo(info(pid).name,'과','와'))}</b> ${mst?'':'약속 '}짝 · 지킴 ${pq.kept} · 배신 ${pq.bet}`,myChips());
       else{head('짝이 없어요 · 이번 라운드 0칩',myChips());ctx.flash('짝 없음','bad','이번 라운드 0칩')}
       const cnt=m.mut.length?`약속 짝 ${m.mut.length}쌍`+(m.str.length?`, 낯선 잔 ${m.str.length}쌍. `:'. '):m.str.length?'서로 고른 사람이 없어 모두 낯선 잔입니다. ':'';
-      await line(null,!m.pairs.length?'짝이 된 사람이 없습니다. 모두 0칩입니다.':cnt+(mp?`${call('me')}의 짝은 ${call(pid)}입니다.`:`${jo(call('me'),'은','는')} 짝이 없습니다.`));
+      await line(null,!m.pairs.length?'짝이 된 사람이 없습니다. 모두 0칩입니다.':cnt+(mp?`${call('me')}의 짝은 ${call(pid)}입니다.`:paOut(S,me)?`${jo(call('me'),'은','는')} 방금 혼자 마셔 낯선 잔에 못 낍니다.`:`${jo(call('me'),'은','는')} 짝이 없습니다.`));
       const act={};
       if(m.pairs.length){
         ctx.picked(null);
         if(mp){
           if(ctx.auto){await ctx.wait(100);act.me=paActBot(S,me,pq,mst)}
           else act.me=await ctx.input(res=>{
-            ctx.hint(`${mst?'낯선 잔':'약속 잔'}을 고르세요. 둘 다 나누면 ${cup}칩씩, 혼자 마시면 ${cup+2}칩(짝은 −2칩).`);
-            ctx.bar.innerHTML=`<button class="btn ghost pact-bar">혼자 마시기<small>+${cup+2} 또는 −1</small></button><button class="btn pact-bar">나누기<small>+${cup} 또는 −2</small></button>`;
+            ctx.hint(`${mst?'낯선 잔':'약속 잔'}을 고르세요. 둘 다 나누면 ${cup}칩씩. 혼자 마시면 더 받지만 다음 라운드 낯선 잔에 못 껴요.`);
+            ctx.bar.innerHTML=`<button class="btn ghost pact-bar">혼자 마시기<small>+${cup+2} 또는 −${PA_BOTH}</small></button><button class="btn pact-bar">나누기<small>+${cup} 또는 +${PA_HURT}</small></button>`;
             ctx.bar.children[0].onclick=()=>res('t');ctx.bar.children[1].onclick=()=>res('s');
           });
           ctx.hint('');ctx.bar.innerHTML='';ctx.picked('me');
@@ -284,7 +289,7 @@ button.pact-p{border-color:var(--line)}
       const r=paPlay(S,m,act);
       draw({pairs:r.mut,str:r.str,pick:r.pick,r});ctx.turn(null,'잔 공개');
       if(mp){const x=r.act.me,y=r.act[pid],g=r.gain.me,t=x==='s'?(y==='s'?'둘 다 나눔':'배신당함'):(y==='s'?'혼자 마심':'둘 다 혼자');
-        head(`${t} · <b>${paSg(g)}</b>칩`,myChips());ctx.flash(t,g>0?'good':'bad',`${paSg(g)}칩`)}
+        head(`${t} · <b>${paSg(g)}</b>칩`,myChips());ctx.flash(t,y==='s'?'good':'bad',`${paSg(g)}칩`)}
       if(m.pairs.length){
         const tk=Object.keys(r.act).filter(id=>r.act[id]==='t');
         await line(null,!tk.length?'모든 짝이 잔을 나눴습니다.':tk.length===1?`${jo(call(tk[0]),'이','가')} 혼자 마셨습니다.`:`혼자 마신 사람이 ${tk.length}명입니다.`);

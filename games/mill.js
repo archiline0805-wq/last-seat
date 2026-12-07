@@ -34,8 +34,8 @@ function mlOver(S,ms){const p=S.turn;
   return null}
 const mlKey=S=>S.b.join('')+S.turn+S.hand[1]+S.hand[2];
 function mlRep(seen,S){const k=mlKey(S),n=(seen.get(k)||0)+1;seen.set(k,n);return n>=3?'D':null}
-// 무승부면 말이 많은 쪽, 같으면 나중에 둔 쪽(2)이 앞선다
-const mlWinner=(S,o)=>o!=='D'?o:(mlCount(S,1)+S.hand[1]>mlCount(S,2)+S.hand[2]?1:2);
+// 이긴 쪽(1·2), 무승부면 0. 12-07 '무승부면 말 많은 쪽, 같으면 나중에 둔 쪽이 앞섬'을 뺌(후수가 판정만으로 이김). 결승에선 비긴 판을 세지 않는다(survival.js)
+const mlWinner=(S,o)=>o==='D'?0:o;
 // p 쪽에서 본 점수: 말 수, 한 칸 남은 밀, 옮길 곳
 function mlEval(S,p){const b=S.b,q=3-p;
   let v=(mlCount(S,p)+S.hand[p]-mlCount(S,q)-S.hand[q])*100;
@@ -104,8 +104,8 @@ LS.register({
   id:'mill',title:'나인 멘스 모리스',cat:'final',players:2,range:[2,2],
   desc:'세 개를 한 줄로(밀) 만들 때마다 상대 말을 하나씩 잡는 유럽 전통 놀이.',
   sim(R,players){players=players.map(p=>({...p,type:p.type||'calc'})); // 나는 type이 없으면 calc
-    const a=R()<.5,side={1:players[a?0:1],2:players[a?1:0]},{S,o}=mlGame(R,side,.35),w=mlWinner(S,o);
-    const order=[side[w].id,side[3-w].id];return{order,score:{[order[0]]:o==='D'?0:1,[order[1]]:0},draw:o==='D'}},
+    const a=R()<.5,side={1:players[a?0:1],2:players[a?1:0]},{S,o}=mlGame(R,side,.35),w=mlWinner(S,o),f=w||(R()<.5?1:2); // 무승부면 순서는 무작위
+    const order=[side[f].id,side[3-f].id];return{order,score:{[order[0]]:w?1:0,[order[1]]:0},draw:!w}},
   goal:"상대 말을 2개만 남기기",core:["번갈아 말 9개를 놓고, 다 놓으면 한 칸씩 옮겨요.","세 개를 한 줄로 만들면 상대 말 하나를 잡아요.","말이 3개만 남으면 아무 빈 점으로나 날아갈 수 있어요."],
   rules:`<ol><li>각자 말 <b>9개</b>. 먼저 두는 쪽은 무작위예요. 번갈아 빈 점에 하나씩 놓아요.</li>
 <li>선을 따라 <b>세 개를 한 줄</b>로 만들면 '밀'이에요. 밀을 만들 때마다 <b>상대 말 1개</b>를 골라 잡아요.</li>
@@ -113,7 +113,7 @@ LS.register({
 <li>9개를 다 놓으면 선을 따라 <b>이웃한 빈 점</b>으로 한 칸씩 옮겨요. 밀을 열었다 다시 닫아도 밀이에요.</li>
 <li>말이 <b>3개</b>만 남으면 아무 빈 점으로나 <b>날아갈</b> 수 있어요.</li>
 <li>말이 <b>2개</b>가 되거나 옮길 곳이 없으면 져요.</li>
-<li>잡기 없이 양쪽 합쳐 <b>${ML_QUIET}수</b>, 또는 같은 판이 세 번 나오면 무승부예요. 순위는 말이 많은 쪽, 같으면 나중에 둔 쪽이 앞서요.</li></ol>`,
+<li>잡기 없이 양쪽 합쳐 <b>${ML_QUIET}수</b>, 또는 같은 판이 세 번 나오면 무승부예요.</li></ol>`,
   intro:{kick:'FINAL 02',slides:[
     {art:`<div class="tcard"><div class="kick">FINAL 02</div><div class="tt serif">나인 멘스 모리스</div><div class="ts">FINAL · 1:1 BOARD</div><div class="ln2"></div></div>`,line:'결승 보드, 두 번째 게임을 소개하겠습니다.'},
     {art:`<div class="mill-introw">${mlMini('')}<div class="mill-hand"><div>${mlStone(1)}<b>×9</b></div><div>${mlStone(0,'#c9a45c')}<b>×9</b></div></div></div>`,
@@ -235,9 +235,9 @@ LS.register({
     sel=-1;can=new Set();mv=new Set();view=S;draw();ctx.turn(null,dr?'무승부':`${who(w).name} 승리`);
     const loser=3-w,lp=who(loser);
     ctx.flash(dr?'무승부':win?'승리':'패배',dr?'':win?'good':'bad',dr?'':mlCount(S,loser)+S.hand[loser]<3?'말이 둘만 남음':'옮길 곳이 없음');
-    await say(null,dr?`무승부입니다. 순위는 ${mlCount(S,1)+S.hand[1]===mlCount(S,2)+S.hand[2]?'나중에 둔':'말이 많은'} 쪽이 앞섭니다.`:
+    await say(null,dr?(S.quiet>=ML_QUIET?`잡기 없이 ${ML_QUIET}수가 지났습니다. 무승부입니다.`:'같은 판이 세 번 나왔습니다. 무승부입니다.'):
       mlCount(S,loser)+S.hand[loser]<3?`${lp===me?'당신의':lp.name+'의'} 말이 둘만 남았습니다.`:`${lp===me?'당신은':jo(lp.name,'은','는')} 더 옮길 곳이 없습니다.`);
-    await say(op.id,line(win?2:1));
+    if(!dr)await say(op.id,line(win?2:1));
     ctx.card({kick:'FINAL 02',big:dr?'무승부':win?'승리':'패배',sm:`남은 말 ${mlCount(S,mine)+S.hand[mine]} : ${mlCount(S,3-mine)+S.hand[3-mine]}`});
     await ctx.wait(1900);
     if(!ctx.auto)await ctx.input(res=>{ctx.bar.innerHTML='<button class="btn">결과 보기</button>';ctx.bar.firstChild.onclick=()=>res()});

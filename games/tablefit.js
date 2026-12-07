@@ -2,11 +2,17 @@
 // CORE START — 합석 규칙(화면과 상관없음, sim/tablefit.test.js가 이 구간을 읽는다)
 // 테이블 4개마다 정원(의자 1~4개)과 1인당 칩. 모두 몰래 테이블 하나를 고른다.
 // 앉은 사람 수가 정원과 딱 맞으면 앉은 사람 모두 그 칩, 모자라면 0, 넘치면 모두 −1. 고르기 전에 "나는 ○번"이라고 말할 수 있다(거짓도 됨).
+// 방금 라운드에 1인석에서 딱 맞은 사람은 이번 라운드 1인석에서 칩을 못 받는다(연달아 차지하기 막기).
 const TF_ROUNDS=5,TF_START=5,TF_NT=4,TF_PEN=1,TF_TRUST=.3;
 function tfNew(R,players){
   return{R,n:players.length,round:0,T:[],ann:{},av:0,base:[],hist:[],
     P:players.map(p=>({id:p.id,type:p.type||'calc',me:!!p.me,chips:TF_START,fit:0,over:0,under:0,made:0,kept:0,pals:[],picks:[]}))};
 }
+// 12-07: 사람끼리(봇 없음) '1인석 말하고 지키기'가 53%(2400판). 1인석 넘침 벌점을 키우면(−2~−6) 5~8명 봇 판에서 봇이 1인석 넘침으로 칩을 잃어
+// '2인석 말하고 지키기'가 27~48%가 됨 → 벌점은 −1 그대로 두고, 1인석을 연달아 차지할 때만 칩을 줄인다
+const TF_V1R=0;
+const tfRep=(S,p)=>{const h=S.hist[S.hist.length-1],k=p.picks[p.picks.length-1];return!!h&&h.T[k].c===1&&h.res[k].st==='fit'};
+const tfV=(S,p,t)=>t.c===1&&tfRep(S,p)?TF_V1R:t.v; // p가 이번에 t에서 딱 맞으면 받을 칩
 const tfVal=c=>5-c; // 1인당 칩: 1인석 4, 2인석 3, 3인석 2, 4인석 1(1인석 5칩이면 '1인석 말하고 지키기'가 8명 33%)
 const tfById=(S,id)=>S.P.find(p=>p.id===id);
 // 이번 라운드 테이블: 정원 합은 4~6명 인원~+2, 7~8명 인원−1~+1(6명을 −1~+1로 하면 넘침이 55%라 읽을 틈이 없었다)
@@ -62,10 +68,10 @@ function tfTarget(S,b){
 // 봇 b가 남들의 확률 Q를 보고 정한 자기 확률: 테이블마다 기대 칩을 성격대로 기울여 고르게 섞고(온도 TF_TEMP), 말한 약속·친구·견제를 더한다
 const TF_TEMP={calc:1.2,safe:1.3,greedy:1.4,coward:1.4,fox:1.4,loyal:1.4,bluff:2.2}; // 좁으면 봇 흉내만으로 8명 64%(12-07)
 function tfResp(S,b,Q,ty=b.type){
-  const qs=S.P.filter(p=>p!==b).map(p=>Q[p.id]),o=S.T.map((t,k)=>tfOdds(t,qs.map(q=>q[k]))),a=S.ann[b.id],tg=tfTarget(S,b);
+  const qs=S.P.filter(p=>p!==b).map(p=>Q[p.id]),o=S.T.map((t,k)=>tfOdds({...t,v:tfV(S,b,t)},qs.map(q=>q[k]))),a=S.ann[b.id],tg=tfTarget(S,b);
   const u=o.map((x,k)=>{const t=S.T[k];let v=x.ev;
     if(ty==='safe')v=2.5*x.pe-x.po;            // 딱 맞을 확률
-    else if(ty==='greedy')v+=.2*t.v;           // 1인석(큰 칩)
+    else if(ty==='greedy')v+=.2*tfV(S,b,t);           // 1인석(큰 칩)
     else if(ty==='coward')v+=-1.2*x.po+.4*t.c; // 정원 큰 테이블, 넘침이 무서움
     else if(ty==='fox'&&a===k)v-=3;            // 말한 곳은 피함
     if(tg&&tg.k===k&&t.c>1)v-=TF_DENY[ty]||0;
@@ -83,7 +89,7 @@ function tfEq(S){
   if(S.eq&&S.eq.v===S.av&&S.eq.r===S.round)return S.eq.Q;
   const Q={};for(const p of S.P)Q[p.id]=tfPred(S,p.id,S.base);
   for(let it=0;it<10;it++){const nx={};
-    for(const b of S.P){const o=S.T.map((t,k)=>tfOdds(t,S.P.filter(p=>p!==b).map(p=>Q[p.id][k])).ev),m=Math.max(...o),e=o.map(x=>Math.exp((x-m)/.6)),z=e.reduce((s,x)=>s+x,0);
+    for(const b of S.P){const o=S.T.map((t,k)=>tfOdds({...t,v:tfV(S,b,t)},S.P.filter(p=>p!==b).map(p=>Q[p.id][k])).ev),m=Math.max(...o),e=o.map(x=>Math.exp((x-m)/.6)),z=e.reduce((s,x)=>s+x,0);
       nx[b.id]=tfPred(S,b.id,e.map(x=>x/z))}
     for(const p of S.P)Q[p.id]=Q[p.id].map((x,k)=>.5*x+.5*nx[p.id][k])}
   S.eq={v:S.av,r:S.round,Q};return Q;
@@ -112,17 +118,18 @@ function tfTalk(S,part){
 }
 // 공개: picks={id:테이블 번호 0~3}(범위 밖이면 정원 가장 큰 테이블)
 function tfPlay(S,picks){
+  const rep=Object.fromEntries(S.P.map(p=>[p.id,tfRep(S,p)]));
   const who=S.T.map(()=>[]),big=S.T.reduce((a,t,k)=>t.c>S.T[a].c?k:a,0),gain={};
   for(const p of S.P){let k=+picks[p.id];if(!(Number.isInteger(k)&&k>=0&&k<TF_NT))k=big;who[k].push(p.id);p.picks.push(k);gain[p.id]=0}
   const res=S.T.map((t,k)=>{const ids=who[k],st=ids.length===t.c?'fit':ids.length>t.c?'over':'under',g=st==='fit'?t.v:st==='over'?-TF_PEN:0;
-    for(const id of ids){const p=tfById(S,id);p.chips+=g;gain[id]=g;p[st]++;if(st==='fit')for(const o of ids)if(o!==id&&!p.pals.includes(o))p.pals.push(o)}
-    return{ids,st,g}});
+    for(const id of ids){const p=tfById(S,id),g2=st==='fit'&&t.c===1&&rep[id]?TF_V1R:g;p.chips+=g2;gain[id]=g2;p[st]++;if(st==='fit')for(const o of ids)if(o!==id&&!p.pals.includes(o))p.pals.push(o)}
+    return{ids,st,g:st==='fit'&&t.c===1&&rep[ids[0]]?TF_V1R:g}});
   for(const[id,a]of Object.entries(S.ann)){const p=tfById(S,id);p.made++;if(p.picks[p.picks.length-1]===a)p.kept++}
   const r={T:S.T.map(t=>({...t})),ann:{...S.ann},base:S.base,res,gain};S.hist.push(r);S.round++;return r;
 }
 const tfRank=S=>shuffle(S.P.slice(),S.R).sort((a,b)=>b.chips-a.chips||b.fit-a.fit).map(p=>p.id);
 function tfSim(R,players){const S=tfNew(R,players);while(S.round<TF_ROUNDS){tfDeal(S);tfTalk(S,0);tfTalk(S,1);const k={};for(const p of S.P)k[p.id]=tfBot(S,p);tfPlay(S,k)}return S}
-const EXPORT={TF_ROUNDS,TF_START,TF_NT,TF_PEN,tfNew,tfDeal,tfOdds,tfPred,tfDist,tfBot,tfTalk,tfSay,tfPlay,tfRank,tfSim,tfTop};
+const EXPORT={TF_ROUNDS,TF_START,TF_NT,TF_PEN,TF_V1R,tfRep,tfV,tfNew,tfDeal,tfOdds,tfPred,tfDist,tfBot,tfTalk,tfSay,tfPlay,tfRank,tfSim,tfTop};
 // CORE END
 
 // 봇 말(15자 안팎, 성격대로): 선언 n=번호, v=1인당 칩
@@ -142,7 +149,7 @@ function tfCard(t,k,o={}){
   if(r)for(let i=0;i<Math.max(t.c,r.ids.length);i++){const id=r.ids[i];
     seat.push(id?`<span class="tablefit-st${i>=t.c?' tablefit-x':''}" style="animation-delay:${i*70}ms">${mono(o.pp(id),1)}</span>`:`<span class="tablefit-st tablefit-e">${CHAIR}</span>`)}
   else for(let i=0;i<t.c;i++)seat.push(`<span class="tablefit-st">${CHAIR}</span>`);
-  const foot=o.foot||(r?(r.st==='fit'?`<b class="tablefit-ok">딱 맞음 · ${t.v}칩씩</b>`:r.st==='over'?`<b class="tablefit-no">넘침 · 1칩씩 잃음</b>`:`<span>${r.ids.length?'빈자리 · 0칩':'아무도 없음'}</span>`)
+  const foot=o.foot||(r?(r.st==='fit'?`<b class="tablefit-ok">딱 맞음 · ${r.g!=null?r.g:t.v}칩씩</b>`:r.st==='over'?`<b class="tablefit-no">넘침 · 1칩씩 잃음</b>`:`<span>${r.ids.length?'빈자리 · 0칩':'아무도 없음'}</span>`)
     :o.ann&&o.ann.length?`📢 ${o.ann.map(a=>`<span class="tablefit-dc">${mono(a.p,1)}<small>${a.made?a.kept+'/'+a.made:'처음'}</small></span>`).join('')}`:'<span>말한 사람 없음</span>');
   const cls=`tablefit-t${o.sel?' tablefit-sel':''}${r?' tablefit-'+r.st:''}${o.anim?' tablefit-in':''}`,dl=o.anim?` style="animation-delay:${k*80}ms"`:'';
   const inner=`<span class="tablefit-h"><b>${k+1}번</b><span>${t.c}인석</span><span class="tablefit-v"><b>${t.v}</b>칩씩</span></span><span class="tablefit-ss">${seat.join('')}</span><span class="tablefit-top"></span><span class="tablefit-f">${foot}</span>`;
@@ -154,9 +161,9 @@ LS.register({
   id:'tablefit',title:'합석',cat:'main',players:8,range:[4,8],
   sim(R,players){const S=tfSim(R,players),score={};for(const p of S.P)score[p.id]=p.chips;return{order:tfRank(S),score}},
   desc:'정원이 딱 차는 테이블에만 칩. 모자라도 넘쳐도 꽝.',
-  goal:"정원에 딱 맞게 앉아 칩 모으기",core:["테이블마다 정원(의자 수)이 있어요. 정원이 작을수록 칩이 커요.","모두 몰래 테이블 하나에 앉아요. 갈 곳을 미리 말해도 돼요(거짓말 가능).","앉은 사람 수가 정원과 딱 맞아야 칩. 모자라면 0, 넘치면 −1."],
+  goal:"정원에 딱 맞게 앉아 칩 모으기",core:["정원(의자 수)이 작을수록 칩이 커요. 1인석 칩은 연달아 못 받아요.","모두 몰래 테이블 하나에 앉아요. 갈 곳을 미리 말해도 돼요(거짓말 가능).","앉은 사람 수가 정원과 딱 맞아야 칩. 모자라면 0, 넘치면 −1."],
   rules:`<ol><li>모두 칩 ${TF_START}개로 시작해 ${TF_ROUNDS}라운드를 해요.</li>
-<li>라운드마다 테이블 ${TF_NT}개가 놓여요. <b>의자 수(1~4개)가 정원</b>이고, 정원이 작을수록 1인당 칩이 커요: 1인석 4칩 · 2인석 3칩 · 3인석 2칩 · 4인석 1칩. 의자는 모두 합쳐 인원과 비슷해요(7명 이상은 인원−1~+1개, 그보다 적으면 인원~+2개).</li>
+<li>라운드마다 테이블 ${TF_NT}개가 놓여요. <b>의자 수(1~4개)가 정원</b>이고, 정원이 작을수록 1인당 칩이 커요: 1인석 4칩 · 2인석 3칩 · 3인석 2칩 · 4인석 1칩. 단, <b>방금 라운드에 1인석에서 딱 맞은 사람</b>은 이번 라운드 1인석에서는 <b>칩을 못 받아요</b>. 의자는 모두 합쳐 인원과 비슷해요(7명 이상은 인원−1~+1개, 그보다 적으면 인원~+2개).</li>
 <li>고르기 전에 원하면 "나는 ○번"이라고 말할 수 있어요. 거짓말도 돼요. 테이블 아래 얼굴 옆 숫자는 '말한 대로 앉은 횟수/말한 횟수'예요.</li>
 <li>그다음 모두 동시에, 몰래 테이블 하나에 앉아요.</li>
 <li>앉은 사람 수가 정원과 <b>딱 맞으면</b> 그 테이블 모두 1인당 칩을 받아요. <b>모자라면 0칩</b>, <b>넘치면 모두 1칩씩 잃어요</b>.</li>
@@ -164,7 +171,7 @@ LS.register({
   intro:{kick:'GAME 15',slides:[
     {art:`<div class="tcard"><div class="kick">GAME 15</div><div class="tt serif">합석</div><div class="ts">MAIN GAME · 참가자 4~8인</div><div class="ln2"></div></div>`,line:'열다섯 번째 게임을 소개하겠습니다.'},
     {art:`<div class="tablefit-g tablefit-demo">${[1,2,3,4].map((c,k)=>tfCard({c,v:5-c},k,{anim:1,foot:`<span>${c}명이면 딱 맞음</span>`})).join('')}</div>`,
-     line:'라운드마다 테이블 네 개가 놓입니다. 의자 수가 곧 정원입니다.',memo:'정원이 작을수록 1인당 칩이 큽니다. 1인석 4칩, 4인석 1칩.'},
+     line:'라운드마다 테이블 네 개가 놓입니다. 의자 수가 곧 정원입니다.',memo:'정원이 작을수록 1인당 칩이 큽니다. 1인석 4칩, 4인석 1칩. 1인석에서 칩을 받으면 바로 다음 라운드 1인석에선 못 받습니다.'},
     {art:`<div class="annv"><div class="bub">${mono(CAST[1],1)}<b style="color:${CAST[1].c}">${esc(CAST[1].name)}</b>저는 2번에 앉을게요.</div><div class="tablefit-g tablefit-demo tablefit-d1">${tfCard({c:2,v:3},1,{anim:1,ann:[{p:CAST[1],kept:2,made:3}]})}</div><div class="tlb">얼굴 옆 2/3 = 말한 3번 중 2번 그대로 앉음</div></div>`,
      line:'고르기 전에, 원하면 갈 테이블을 말할 수 있습니다.',memo:'말은 안 지켜도 됩니다. 다만 말한 대로 앉았는지는 모두에게 남습니다.'},
     {art:`<div class="tlw"><div class="tl"><span>📢 말하기(원하면)</span>›<span>몰래 앉기</span>›<span>공개</span></div><div class="tlb">모두 동시에 테이블 하나를 고릅니다</div></div>`,
@@ -264,7 +271,7 @@ button.tablefit-t{cursor:pointer}button.tablefit-t:active{transform:scale(.96)}
         ctx.bar.innerHTML='<button class="btn"></button>';
         const go=ctx.bar.firstChild,redraw=()=>{drawG(true);go.disabled=sel==null;go.textContent=sel==null?'테이블을 고르세요':`${sel+1}번에 앉기`};
         choose(redraw);
-        ctx.hint('앉을 곳을 고르세요. 모두 몰래 동시에 앉아요.');
+        ctx.hint('앉을 곳을 고르세요. 모두 몰래 동시에 앉아요.'+(tfRep(S,me)?' 방금 1인석에서 칩을 받아 이번 1인석은 0칩이에요.':''));
         setInf('앉을 테이블을 누르세요 · 딱 맞아야 칩');
         go.onclick=()=>{if(sel!=null)res(sel)};
         redraw()});

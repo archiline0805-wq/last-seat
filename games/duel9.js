@@ -1,6 +1,7 @@
 (()=>{
-// CORE START — 숫자 결투 규칙(화면과 상관없음, sim/duel9.test.js가 이 구간을 읽는다). 전통 카드놀이 GOPS + 우리 규칙(카드 비공개, 3판마다 1장 공개)
-const D9_N=9,D9_SHOW=3;
+// CORE START — 숫자 결투 규칙(화면과 상관없음, sim/duel9.test.js가 이 구간을 읽는다). 전통 카드놀이 GOPS
+// 12-07 규칙 고침(대표 승인): 낸 두 카드를 매 판 공개(전엔 승패만·3판마다 1장 → '작은 상금은 버리고 나머지는 상금+2'가 버릇을 안 들켜 리그 평균 59%·최저 45%로 안 졌다)
+const D9_N=9;
 function d9New(R,players){
   if(players.length!==2)throw new Error('숫자 결투는 2명');
   return{R,round:0,carry:0,lost:0,hist:[],prizes:shuffle([1,2,3,4,5,6,7,8,9],R),
@@ -13,12 +14,11 @@ function d9Play(S,ca,cb){
   const[a,b]=S.P,V=d9Val(S);
   for(const[p,c]of[[a,ca],[b,cb]]){const i=p.hand.indexOf(c);if(i<0)throw new Error(p.id+' 없는 카드 '+c);p.hand.splice(i,1);p.used.push(c)}
   const w=ca>cb?a:cb>ca?b:null;
-  if(w){w.score+=V;w.won++;S.carry=0}else{S.carry=V;a.known.push(ca);b.known.push(cb)} // 같은 수면 서로 무엇을 냈는지 안다
+  if(w){w.score+=V;w.won++;S.carry=0}else S.carry=V;
+  a.known.push(ca);b.known.push(cb); // 낸 두 카드는 매 판 공개(known = 상대도 아는 내 카드)
   S.round++;
   if(!w&&S.round===D9_N){S.lost=S.carry;S.carry=0}
-  let rev=null;
-  if(S.round%D9_SHOW===0&&S.round<D9_N){rev={};for(const p of S.P){const c=p.used.filter(x=>!p.known.includes(x));if(c.length){const x=c[Math.floor(S.R()*c.length)];p.known.push(x);rev[p.id]=x}}}
-  const r={round:S.round,V,prize:S.prizes[S.round-1],cards:{[a.id]:ca,[b.id]:cb},winner:w?w.id:null,rev};
+  const r={round:S.round,V,prize:S.prizes[S.round-1],cards:{[a.id]:ca,[b.id]:cb},winner:w?w.id:null};
   S.hist.push(r);return r;
 }
 // 남은 상금 중 이번 상금의 순위만큼 내 패에서 같은 순위 카드(이월이 있으면 한두 칸 위)
@@ -27,25 +27,15 @@ function d9RankCard(S,p){
   let r=rest.indexOf(S.prizes[S.round]);if(S.carry)r+=Math.ceil(S.carry/3);
   return h[Math.min(h.length-1,r)];
 }
-// 봇: 상대 카드를 엿보지 않고(그 자리 사람이 아는 것만) 판 결과로 상대 버릇을 짐작한다.
+// 봇: 그 자리 사람이 아는 것만 쓴다(공개된 상대 카드, 상대 남은 카드). 지난 판에 상대가 낸 카드로 버릇을 짐작한다.
 // 사람이 쉽게 떠올리는 버릇 후보(D9_EX) 중 지금까지 결과와 잘 맞는 쪽을 믿고, 카드마다 (이길 확률×상금 − 카드 아까움)을 매겨
 // 좋은 것들 중 무작위로 고른다 → 늘 같은 수(큰 수부터, 상금+1 등)는 읽힌다
 // 12-07: 무작위(t)가 크면 '상금 그대로' 같은 단순 전략에 졌다 → t를 낮추고 성격은 아끼는 정도(cost)로 주로 낸다
 const D9_STY={greedy:{cost:.85,t:.55},safe:{cost:1.15,t:.5},bluff:{cost:1,t:.7},loyal:{cost:1,t:.55},fox:{cost:.9,t:.4},coward:{cost:1.25,t:.55},calc:{cost:1,t:.4}};
 const D9_K={sig:.8,cost:.5,temp:.2,tie:.2,rnd:.2,hit:.97}; // 12-07: 버릇을 더 빨리 확신(rnd .4→.2, hit .92→.97), 같은 수 가치 .45→.2(비김 고리 줄임)// 짐작 폭·카드 아까움·무작위 정도·같을 때 가치·처음엔 '그때그때'로 볼 확률·버릇이 맞을 확률
-// 상대가 지금 들고 있을 만한 패 후보: 지금까지 '내 카드와 승패'(+같을 때·3판마다 공개된 카드)만으로 맞는 것을 뽑는다(상대 카드를 엿보지 않음)
-function d9Hands(S,p,n){
-  const o=S.P.find(x=>x!==p),R=S.R,all=[1,2,3,4,5,6,7,8,9],out=[];
-  for(let t=0;t<n*8&&out.length<n;t++){
-    const used=new Set();let ok=true;
-    for(const h of S.hist){const c=h.cards[p.id],w=h.winner,cand=all.filter(x=>!used.has(x)&&(w===o.id?x>c:w===p.id?x<c:x===c));
-      if(!cand.length){ok=false;break}used.add(cand[Math.floor(R()*cand.length)])}
-    if(ok&&o.known.every(x=>used.has(x)))out.push(all.filter(x=>!used.has(x)));
-  }
-  if(!out.length)out.push(all.filter(x=>!o.known.includes(x)).slice(0,9-S.round));
-  return out;
-}
-// 상대 버릇 후보: (이월 포함) 상금−2~+2를 낸다, 늘 가장 작은/큰 카드, 큰 상금엔 가장 큰·작은 상금엔 가장 작은 카드, 남은 상금 중 순위대로, 그때그때 다름(무작위). 판 결과(내 카드·승패·상금)만으로 어느 버릇이 맞는지 확률을 매긴다
+// 상대가 지금 들고 있는 패: 낸 카드가 모두 공개되니 1~9에서 공개된 카드를 뺀 것(한 가지). 시험의 '생각하는 사람'도 같은 함수를 쓴다
+function d9Hands(S,p){const o=S.P.find(x=>x!==p);return[[1,2,3,4,5,6,7,8,9].filter(x=>!o.known.includes(x))]}
+// 상대 버릇 후보: (이월 포함) 상금−2~+2를 낸다, 늘 가장 작은/큰 카드, 큰 상금엔 가장 큰·작은 상금엔 가장 작은 카드, 남은 상금 중 순위대로, 그때그때 다름(무작위). 공개된 상대 카드로 어느 버릇이 맞는지 확률을 매긴다
 const D9_EX={m2:-2,m1:-1,p0:0,p1:1,p2:2,lo:'lo',hi:'hi',half:'half',rk:'rk',rnd:'rnd'};
 function d9ExCard(e,prize,H,rest,carry){const k=D9_EX[e];
   if(k==='rk'){const r=rest.slice().sort((x,y)=>x-y).indexOf(prize-carry)+(carry?Math.ceil(carry/3):0);return H[Math.max(0,Math.min(H.length-1,r))]}
@@ -54,13 +44,14 @@ function d9Guess(S,p){
   const o=S.P.find(x=>x!==p),all=[1,2,3,4,5,6,7,8,9],pr=d9Val(S),lw={},hy={};
   for(const e in D9_EX){
     lw[e]=Math.log(e==='rnd'?D9_K.rnd:(1-D9_K.rnd)/(Object.keys(D9_EX).length-1));let H=all.slice();
-    for(const h of S.hist){const c=h.cards[p.id],w=h.winner,fit=x=>w===o.id?x>c:w===p.id?x<c:x===c;
-      if(e==='rnd'){const C=all.filter(x=>!o.known.includes(x)||x===c);lw[e]+=Math.log(Math.max(.03,C.filter(fit).length/C.length))}
-      else{const x=d9ExCard(e,h.V,H,S.prizes.slice(h.round-1),h.V-h.prize);lw[e]+=Math.log(fit(x)?D9_K.hit:1-D9_K.hit);H=H.filter(y=>y!==x)}}
+    for(const h of S.hist){const oc=h.cards[o.id];
+      if(e==='rnd')lw[e]-=Math.log(H.length);
+      else{const x=d9ExCard(e,h.V,H,S.prizes.slice(h.round-1),h.V-h.prize);lw[e]+=Math.log(x===oc?D9_K.hit:(1-D9_K.hit)/Math.max(1,H.length-1))}
+      H=H.filter(y=>y!==oc)}
     hy[e]=H;
   }
   const mx=Math.max(...Object.values(lw)),post={};let z=0;for(const e in lw){post[e]=Math.exp(lw[e]-mx);z+=post[e]}
-  const wt={},hs=d9Hands(S,p,30),add=(x,v)=>{wt[x]=(wt[x]||0)+v};
+  const wt={},hs=d9Hands(S,p),add=(x,v)=>{wt[x]=(wt[x]||0)+v};
   // 무작위 버릇: 지금까지 결과와 맞는 상대 패 후보에서 고르게
   for(const H of hs)for(const x of H)add(x,post.rnd/z/hs.length/H.length);
   for(const e in D9_EX)if(e!=='rnd'){const x=d9ExCard(e,pr,hy[e],S.prizes.slice(S.round),S.carry),v=post[e]/z;
@@ -81,22 +72,21 @@ function d9Bot(S,p){
 }
 function d9Rank(S){return shuffle(S.P.slice(),S.R).sort((a,b)=>b.score-a.score||b.won-a.won).map(p=>p.id)}
 function d9Sim(R,players){const S=d9New(R,players);while(S.round<D9_N)d9Play(S,d9Bot(S,S.P[0]),d9Bot(S,S.P[1]));const score={};for(const p of S.P)score[p.id]=p.score;return{order:d9Rank(S),score}}
-const EXPORT={D9_N,D9_SHOW,D9_STY,D9_K,d9New,d9Val,d9Play,d9RankCard,d9Bot,d9Guess,d9Hands,d9Rank,d9Sim};
+const EXPORT={D9_N,D9_STY,D9_K,d9New,d9Val,d9Play,d9RankCard,d9Bot,d9Guess,d9Hands,d9Rank,d9Sim};
 // CORE END
 
 const LINES={greedy:['큰 상금은 내 거야.','다 이길 거야.'],safe:['작은 건 양보할게요.','아껴 두는 중이에요.'],calc:['남은 카드를 세고 있습니다.','순서대로 갑니다.'],
-  bluff:['이번엔 9 낸다!','9는 아직 내 손에 있어.'],loyal:['상금 숫자만큼 낼게요.','정직하게 갑니다.'],fox:['네가 뭘 낼지 알 것 같은데.','한 끗 차이로 가져갈게.'],coward:['저, 이번엔 작은 거…','큰 건 무서워요…']};
+  bluff:['이번엔 9 낸다!','큰 카드 아직 많아.'],loyal:['정직하게 갑니다.','숨길 것도 없네요.'],fox:['네가 뭘 낼지 알 것 같은데.','한 끗 차이로 가져갈게.'],coward:['저, 이번엔 작은 거…','큰 건 무서워요…']};
 const CARD=(v,c='')=>`<span class="duel9-cd ${c}">${v}</span>`;
 
 LS.register({
   id:'duel9',title:'숫자 결투',cat:'cliff',players:2,range:[2,2],sim:d9Sim,
-  desc:'1~9 카드를 몰래 내 상금 카드를 따는 1:1 수읽기. 낸 카드는 승패만 공개.',
-  goal:"상금 합을 상대보다 크게",core:["둘 다 1~9 카드를 한 벌씩 가져요. 상금 카드가 한 장씩 펼쳐져요.","몰래 한 장씩 내서 큰 수가 상금을 가져가요. 낸 카드는 다시 못 써요.","상대가 낸 숫자는 안 보이고, 이겼는지 졌는지만 알려 줘요."],
+  desc:'1~9 카드를 몰래 내 상금 카드를 따는 1:1 수읽기. 낸 두 카드는 매 판 공개.',
+  goal:"상금 합을 상대보다 크게",core:["둘 다 1~9 카드를 한 벌씩 가져요. 상금 카드가 한 장씩 펼쳐져요.","몰래 한 장씩 내서 큰 수가 상금을 가져가요. 낸 카드는 다시 못 써요.","판이 끝나면 낸 두 카드를 공개해요. 상대가 쓴 카드가 보여요."],
   rules:`<ol><li>둘 다 1~9 숫자 카드를 한 벌씩 가져요. 상금 카드 1~9도 섞어서 한 장씩 펼쳐요.</li>
 <li>매 판 몰래 카드 한 장을 내요. <b>큰 수</b>를 낸 사람이 상금 점수를 가져가요. 낸 카드는 다시 못 써요.</li>
 <li>같은 수면 아무도 못 가져가고 상금은 <b>다음 판에 더해져요</b>(마지막 판이면 사라져요).</li>
-<li>낸 카드는 <b>공개하지 않고</b> 승패만 알려 줘요.</li>
-<li><b>3판마다</b> 상대가 이미 쓴 카드 1장을 보여 줘요.</li>
+<li>판이 끝나면 두 사람이 낸 카드를 <b>모두 공개</b>해요. 상대가 쓴 카드는 지워져 보여요.</li>
 <li>9판 뒤 상금 합이 큰 사람이 1위. 같으면 이긴 판이 많은 쪽이에요.</li></ol>`,
   intro:{kick:'CLIFF 02',slides:[
     {art:`<div class="tcard"><div class="kick">CLIFF 02</div><div class="tt serif">숫자 결투</div><div class="ts">CLIFF MATCH · 1:1</div><div class="ln2"></div></div>`,line:'벼랑 끝 두 번째 게임을 소개하겠습니다.'},
@@ -104,10 +94,10 @@ LS.register({
      line:'두 분 모두 1부터 9까지 숫자 카드를 한 벌씩 가집니다.',memo:'한 번 낸 카드는 다시 쓸 수 없습니다.'},
     {art:`<div class="duel9-demo"><span class="duel9-cd duel9-back">?</span><div class="duel9-pz"><small>상금</small><b>7</b></div><span class="duel9-cd duel9-back">?</span></div>`,
      line:'가운데에 상금 카드가 한 장씩 펼쳐집니다. 몰래 한 장씩 내서, 큰 수를 낸 쪽이 상금을 가져갑니다.',memo:'같은 수면 상금은 다음 판에 더해집니다.'},
-    {art:`<div class="tlw"><div class="tl"><span>나 5</span>vs<span>상대 ?</span></div><div class="tlb">→ 패배</div></div>`,
-     line:'낸 카드는 공개하지 않습니다. 이겼는지 졌는지만 알려 드립니다.',memo:'내 5가 졌다면, 상대는 6 이상을 냈다는 뜻입니다.'},
-    {art:`<div class="duel9-fan">${[1,2,3,4,5,6,7,8,9].map(v=>CARD(v,v===8?'duel9-x':'duel9-dim')).join('')}</div>`,
-     line:'세 판마다, 상대가 이미 쓴 카드 한 장을 보여 드립니다.',memo:'남은 카드를 추리하는 단서로 쓰십시오.'},
+    {art:`<div class="tlw"><div class="tl"><span>나 5</span>vs<span>상대 7</span></div><div class="tlb">→ 패배 · 두 카드 공개</div></div>`,
+     line:'두 사람이 카드를 내면, 판이 끝날 때 두 카드를 모두 공개합니다.',memo:'상대가 어느 상금에 어떤 카드를 냈는지 볼 수 있습니다.'},
+    {art:`<div class="duel9-fan">${[1,2,3,4,5,6,7,8,9].map(v=>CARD(v,v===7||v===2?'duel9-x':'')).join('')}</div>`,
+     line:'상대가 쓴 카드는 지워져 보입니다. 다시 쓸 수 없습니다.',memo:'상대에게 남은 카드를 셀 수 있습니다.'},
     {art:`<div class="tlw"><div class="tl"><span>9판</span>›<span>상금 합</span></div><div class="tlb">많이 모은 사람이 1위</div></div>`,
      line:'아홉 판이 끝나면 상금 합이 큰 사람이 이깁니다.'},
     {art:`<div class="tlw"><div class="castrow">${mono(CAST[0])}<span class="duel9-vs">VS</span>${mono(CAST[6])}</div><div class="kick">1 : 1</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
@@ -124,7 +114,7 @@ LS.register({
 .duel9-pz small{font-size:11px;color:var(--mu)}.duel9-pz b{font-size:30px;font-weight:900;color:var(--gold2);line-height:1.1}.duel9-pz i{font-style:normal;font-size:11px;color:var(--gold)}
 .duel9-hs{flex:1;min-width:0;display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:3px}
 .duel9-h{border:1px solid rgba(255,255,255,.08);border-radius:6px;text-align:center;padding:3px 0;font-size:12px;font-weight:800;color:var(--mu);line-height:1.3;min-height:38px}
-.duel9-h small{display:block;font-size:11px;font-weight:700}
+.duel9-h small{display:block;font-size:11px;font-weight:700;letter-spacing:-.5px;white-space:nowrap}
 .duel9-h.duel9-w{border-color:var(--grn);color:var(--grn)}.duel9-h.duel9-l{border-color:var(--red);color:var(--red)}.duel9-h.duel9-t{border-color:var(--gold);color:var(--gold)}
 .duel9-h.duel9-now{border-color:var(--gold2);color:var(--gold2)}
 .duel9-op{display:flex;align-items:center;gap:6px;margin-bottom:8px;font-size:11.5px;color:var(--mu)}
@@ -137,7 +127,6 @@ LS.register({
 .duel9-c{min-height:44px;border:1px solid var(--line);border-radius:10px;background:linear-gradient(180deg,#1b1b22,#111116);font-size:20px;font-weight:900;color:var(--gold2);position:relative}
 .duel9-c:disabled{opacity:.6;cursor:default}.duel9-c.duel9-used{opacity:.16}
 .duel9-c[aria-pressed="true"]{border-color:var(--gold2);background:#2a2314;box-shadow:0 0 0 2px rgba(236,210,154,.35)}
-.duel9-c.duel9-seen::after{content:"공개";position:absolute;top:1px;right:3px;font-size:8.5px;color:var(--red);font-weight:800}
 .duel9-fan{display:grid;grid-template-columns:repeat(9,30px);gap:5px}.duel9-fan .duel9-cd{height:42px;font-size:17px}
 .duel9-demo{display:flex;align-items:center;gap:16px}.duel9-demo .duel9-cd{width:46px;height:62px;font-size:22px}
 .duel9-back{color:#b9a0f5!important;background:repeating-linear-gradient(45deg,#17151f,#17151f 4px,#1d1a27 4px,#1d1a27 8px)!important}
@@ -153,13 +142,13 @@ LS.register({
       const done=S.round>=D9_N;
       q('.duel9-pz').innerHTML=done?'<small>끝</small><b>—</b>':`<small>${S.round+1}판 상금</small><b>${d9Val(S)}</b>${S.carry?`<i>이월 +${S.carry}</i>`:'<i>&nbsp;</i>'}`;
       q('.duel9-hs').innerHTML=Array.from({length:D9_N},(x,i)=>{const h=S.hist[i];
-        if(h)return`<div class="duel9-h ${h.winner===me.id?'duel9-w':h.winner?'duel9-l':'duel9-t'}">${h.V}<small>${h.winner===me.id?'승':h.winner?'패':'무'}</small></div>`;
+        if(h)return`<div class="duel9-h ${h.winner===me.id?'duel9-w':h.winner?'duel9-l':'duel9-t'}" aria-label="상금 ${h.V}, 나 ${h.cards[me.id]} 상대 ${h.cards[op.id]}">${h.V}<small>${h.cards[me.id]}:${h.cards[op.id]}</small></div>`;
         return`<div class="duel9-h${i===S.round?' duel9-now':''}">${i===S.round?S.prizes[i]:'·'}<small>${i===S.round?'지금':''}</small></div>`}).join('');
       q('.duel9-op small').textContent=`쓴 카드 ${op.used.length}장`;
       q('.duel9-oc').innerHTML=[1,2,3,4,5,6,7,8,9].map(v=>CARD(v,op.known.includes(v)?'duel9-x':'')).join('');
     };
     let sel=null;
-    const drawHand=(on)=>{hand.innerHTML=[1,2,3,4,5,6,7,8,9].map(v=>`<button class="duel9-c${me.hand.includes(v)?'':' duel9-used'}${me.known.includes(v)?' duel9-seen':''}" data-v="${v}" aria-pressed="${sel===v}"${!on||!me.hand.includes(v)?' disabled':''} aria-label="${v} 카드">${v}</button>`).join('')};
+    const drawHand=(on)=>{hand.innerHTML=[1,2,3,4,5,6,7,8,9].map(v=>`<button class="duel9-c${me.hand.includes(v)?'':' duel9-used'}" data-v="${v}" aria-pressed="${sel===v}"${!on||!me.hand.includes(v)?' disabled':''} aria-label="${v} 카드">${v}</button>`).join('')};
     drawSc();drawMid();drawHand(false);
     ctx.card({kick:'CLIFF 02',big:'숫자 결투',sm:`${D9_N}판 · 큰 수가 상금을 가져갑니다`});
     await ctx.wait(1900);
@@ -174,7 +163,7 @@ LS.register({
       else{
         sel=null;
         mine=await ctx.input(res=>{
-          drawHand(true);ctx.hint('낼 카드를 고르십시오. 상대는 승패만 압니다.');
+          drawHand(true);ctx.hint('낼 카드를 고르십시오. 판이 끝나면 두 카드가 공개됩니다.');
           ctx.bar.innerHTML='<button class="btn" disabled>카드를 고르세요</button>';const go=ctx.bar.firstChild;
           hand.onclick=e=>{const t=e.target.closest('button');if(!t||t.disabled)return;const v=+t.dataset.v;if(!me.hand.includes(v))return;
             sel=v;drawHand(true);go.disabled=false;go.textContent=`${v} 내기`};
@@ -189,14 +178,10 @@ LS.register({
       sel=null;drawHand(false);drawSc();drawMid();
       await ctx.wait(300);
       ctx.flash(r.winner===me.id?'승리':r.winner?'패배':'무승부',r.winner===me.id?'good':r.winner?'bad':'',r.winner===me.id?`상금 ${r.V}점을 얻었습니다`:r.winner?`${jo(oi.name,'이','가')} 상금 ${r.V}점을 가져갑니다`:S.round<D9_N?'상금은 다음 판으로':'상금이 사라집니다');
-      if(r.winner===me.id)ctx.say(null,`낸 카드 ${mine}, 당신의 승리입니다. 상금 ${r.V}점.`);
-      else if(r.winner)ctx.say(null,`낸 카드 ${mine}, ${oi.name}의 승리입니다. 상금 ${r.V}점.`);
-      else ctx.say(null,`같은 수 ${mine}입니다. 상금은 ${S.round<D9_N?'다음 판으로 넘어갑니다':'사라집니다'}.`);
-      if(r.rev){await ctx.wait(1500);
-        if(r.rev[op.id]!=null)ctx.say(null,`${jo(oi.name,'이','가')} 쓴 카드 하나를 공개합니다. ${r.rev[op.id]}입니다.`);
-        if(r.rev[me.id]!=null){await ctx.wait(1300);ctx.say(null,`당신이 쓴 카드 ${r.rev[me.id]}도 ${oi.name}에게 공개됩니다.`)}
-        drawMid();drawHand(false);
-      }
+      const oc=r.cards[op.id];
+      if(r.winner===me.id)ctx.say(null,`당신 ${mine}, ${oi.name} ${oc}. 당신의 승리, 상금 ${r.V}점.`);
+      else if(r.winner)ctx.say(null,`당신 ${mine}, ${oi.name} ${oc}. ${oi.name}의 승리, 상금 ${r.V}점.`);
+      else ctx.say(null,`둘 다 ${mine}, 같은 수입니다. 상금은 ${S.round<D9_N?'다음 판으로 넘어갑니다':'사라집니다'}.`);
       if(ctx.auto)await ctx.wait(120);
       else if(S.round<D9_N)await ctx.input(res=>{ctx.bar.innerHTML='<button class="btn">다음 판</button>';ctx.bar.firstChild.onclick=()=>res()});
       ctx.bar.innerHTML='';

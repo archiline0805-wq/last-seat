@@ -64,18 +64,18 @@ const EXPORT={DT_SIZE,dtNew,dtMove,dtFree,dtOver,dtTakes,dtSafe,dtGift,dtBot,dtR
 
 const TAKEL={greedy:'전부 내 땅이다!',safe:'차곡차곡 모읍니다.',calc:'사슬 계산 끝.',bluff:'봐, 다 계획대로야.',loyal:'고마워요, 잘 쓸게요.',fox:'남이 깔아 준 길이네.',coward:'제, 제 땅이에요?'};
 const DBOX=(sides,inner='')=>`<div class="dots-dbox">${sides.map(x=>`<span class="dots-s ${x}"></span>`).join('')}${['left:0;top:0','right:0;top:0','left:0;bottom:0','right:0;bottom:0'].map(st=>`<i class="dots-c" style="${st}"></i>`).join('')}${inner}</div>`;
-const GIVEL={greedy:'으, 내주기 싫은데.',safe:'제일 작은 걸 드릴게요.',calc:'최소 손해입니다.',bluff:'일부러 준 거야.',loyal:'어쩔 수 없네요.',fox:'이건 미끼야.',coward:'죄송해요, 이것밖에…'};
+const GIVEL={greedy:'으, 내주기 싫은데.',safe:'조심조심… 여기요.',calc:'계산대로입니다.',bluff:'일부러 준 거야.',loyal:'어쩔 수 없네요.',fox:'이건 미끼야.',coward:'죄송해요, 이것밖에…'};
 
 LS.register({
   id:'dots',title:'땅 넓히기',cat:'main',players:4,range:[2,6],
   sim(R,players){const S=dtNew(R,players);while(!dtOver(S))dtMove(S,dtBot(S,S.P[S.turn].type));
     return{order:dtRank(S),score:Object.fromEntries(S.P.map(p=>[p.id,p.boxes]))}},
   desc:'점과 선을 이어 칸을 닫으면 내 땅. 닫으면 한 번 더 그어요.',
-  goal:"칸을 가장 많이 차지하기",core:["차례대로 이웃한 두 점 사이에 선을 하나 그어요.","칸의 네 번째 변을 그은 사람이 그 칸을 갖고 한 번 더 그어요.","세 번째 변을 그으면 다음 사람이 가져가요. 조심하세요."],
+  goal:"칸을 가장 많이 차지하기",core:["차례대로 이웃한 두 점 사이에 선을 하나 그어요.","칸의 네 번째 변을 그은 사람이 그 칸을 갖고 한 번 더 그어요.","이어진 칸은 한 사람이 줄줄이 닫을 수 있어요."],
   rules:`<ol><li>전통 놀이 <b>점과 선</b>이에요. 차례대로 이웃한 두 점 사이에 선을 하나 그어요.</li>
 <li>칸의 <b>네 변</b>을 마지막으로 닫은 사람이 그 칸을 가져요.</li>
 <li>칸을 닫으면 <b>한 번 더</b> 그어요. 못 닫으면 다음 사람 차례예요.</li>
-<li>세 번째 변을 그으면 다음 사람이 가져가요. 피할 수 없을 땐 <b>짧은 줄</b>을 내주세요.</li>
+<li>칸을 닫아 한 번 더 그은 선이 또 칸을 닫으면 계속 그어요. 이어진 칸은 한 사람이 줄줄이 닫을 수 있어요.</li>
 <li>선이 다 그어지면 끝. 칸을 가장 많이 가진 사람이 1위예요.</li></ol>`,
   intro:{kick:'GAME 09',slides:[
     {art:`<div class="tcard"><div class="kick">GAME 09</div><div class="tt serif">땅 넓히기</div><div class="ts">MAIN MATCH · 참가자 4인</div><div class="ln2"></div></div>`,line:'아홉 번째 게임을 소개하겠습니다.'},
@@ -84,7 +84,7 @@ LS.register({
     {art:`<div class="dots-demo">${DBOX(['t','l','r','b dots-new'],`<b>${mono(BOTS.find(b=>b.id==='gold'))}</b>`)}</div>`,
      line:'네 번째 변을 그어 칸을 닫은 사람이 그 땅을 가집니다.',memo:'칸을 닫으면 한 번 더 그을 수 있습니다.'},
     {art:`<div class="dots-demo dots-row">${[0,1,2].map(k=>DBOX(k?['t','b']:['t','b','l dots-bad'],`<b style="animation-delay:${1100+k*350}ms">${mono(BOTS.find(b=>b.id==='fox'))}</b>`)).join('')}</div>`,
-     line:'칸의 세 번째 변을 그으면 다음 사람이 그 칸을 가져갑니다. 칸이 이어져 있으면 줄줄이 가져갑니다.',memo:'피할 수 없을 때는 가장 짧은 줄을 내주는 것이 요령입니다.'},
+     line:'칸을 닫으면 한 번 더 긋습니다. 칸이 이어져 있으면 한 사람이 줄줄이 닫을 수 있습니다.'},
     {art:`<div class="tlw"><div class="tl"><span>선 끝</span>›<span>칸 세기</span></div><div class="tlb">칸이 가장 많은 사람이 1위</div></div>`,
      line:'선이 모두 그어지면 끝납니다. 칸을 가장 많이 가진 사람이 1위입니다.',memo:'판 크기는 참가 인원에 맞춰 달라집니다.'},
     {art:`<div class="tlw"><div class="castrow">${CAST.map(p=>mono(p)).join('')}</div><div class="kick">PLAYERS 4</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},

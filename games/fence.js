@@ -52,19 +52,41 @@ function fcRegionOk(n,inR){
     for(const[dr,dc]of[[1,0],[-1,0],[0,1],[0,-1]]){const rr=r+dr,cc=c+dc,q=(rr+1)*m+cc+1;if(rr<-1||rr>n||cc<-1||cc>n||seen[q]||at(rr,cc))continue;seen[q]=1;st.push(q)}}
   return k===m*m-inR.reduce((s,x)=>s+x,0);
 }
-// 처음 하는 사람도 쓰는 쉬운 규칙만으로 채워 갈 때 정해지지 않고 남는 변 수(0이면 쉬운 규칙만으로 풀림)
+// 처음 하는 사람도 쓰는 쉬운 규칙(기본 요령 5가지)으로 채운다. v: 변마다 -1 모름 / 0 × / 1 선. 모순이면 false
 // 칸: 숫자만큼 선이 있으면 나머지 ×, 남은 변을 다 그어야 숫자가 되면 다 선. 점: 선 2개면 나머지 ×, 선 1개에 열린 변 1개면 선, 선 0개에 열린 변 1개면 ×
-function fcEasy(n,clue){
-  const{E,vE}=fcGraph(n),cE=Array.from({length:n*n},()=>[]);E.forEach((e,i)=>e.cells.forEach(c=>cE[c].push(i)));
-  const v=new Array(E.length).fill(-1);let ch=true;
-  const fix=(ids,x)=>{for(const i of ids)if(v[i]<0){v[i]=x;ch=true}};
+function fcProp(g,clue,v){
+  let ch=true;const fix=(ids,x)=>{for(const i of ids)if(v[i]<0){v[i]=x;ch=true}};
   while(ch){ch=false;
-    clue.forEach((k,c)=>{if(k<0)return;const on=cE[c].filter(i=>v[i]===1).length,un=cE[c].filter(i=>v[i]<0);if(un.length&&on===k)fix(un,0);else if(un.length&&on+un.length===k)fix(un,1)});
-    for(const es of vE){const on=es.filter(i=>v[i]===1).length,un=es.filter(i=>v[i]<0);if(un.length&&on===2)fix(un,0);else if(un.length===1)fix(un,on)}}
-  return v.filter(x=>x<0).length;
-}
+    for(let c=0;c<clue.length;c++){const k=clue[c];if(k<0)continue;const on=g.cE[c].filter(i=>v[i]===1).length,un=g.cE[c].filter(i=>v[i]<0);
+      if(on>k||on+un.length<k)return false;if(un.length&&on===k)fix(un,0);else if(un.length&&on+un.length===k)fix(un,1)}
+    for(const es of g.vE){const on=es.filter(i=>v[i]===1).length,un=es.filter(i=>v[i]<0);
+      if(on>2||(on===1&&!un.length))return false;if(un.length&&on===2)fix(un,0);else if(un.length===1)fix(un,on)}}
+  return true}
+// 선이 이미 닫힌 고리를 이뤘는데 그 밖에 선이 더 있거나, 그 고리로 숫자가 안 맞으면 모순
+function fcLoopOk(g,clue,v){const seen=new Set();
+  for(let i=0;i<v.length;i++){if(v[i]!==1||seen.has(i))continue;const comp=[],st=[i];seen.add(i);
+    while(st.length){const e=st.pop();comp.push(e);for(const x of[g.E[e].a,g.E[e].b])for(const f of g.vE[x])if(v[f]===1&&!seen.has(f)){seen.add(f);st.push(f)}}
+    const deg={};for(const e of comp)for(const x of[g.E[e].a,g.E[e].b])deg[x]=(deg[x]||0)+1;
+    if(!Object.values(deg).every(d=>d===2))continue;
+    if(comp.length<v.filter(x=>x===1).length)return false;
+    return clue.every((k,c)=>k<0||g.cE[c].filter(f=>v[f]===1).length===k)}
+  return true}
+const fcG=n=>{const g=fcGraph(n);g.cE=Array.from({length:n*n},()=>[]);g.E.forEach((e,i)=>e.cells.forEach(c=>g.cE[c].push(i)));return g};
+// 쉬운 규칙만으로 채울 때 정해지지 않고 남는 변 수(0이면 쉬운 규칙만으로 풀림)
+function fcEasy(n,clue){const g=fcG(n),v=new Array(g.E.length).fill(-1);fcProp(g,clue,v);return v.filter(x=>x<0).length}
+// 쉬운 규칙으로 막힌 곳에서 '이 변을 그어(지워) 보면 모순 → 반대'를 몇 번 써야 끝까지 풀리나. left=끝내 남은 변 수, tries=쓴 횟수(lim번까지)
+function fcDeduce(n,clue,lim=9){const g=fcG(n),v=new Array(g.E.length).fill(-1);let tries=0;
+  if(!fcProp(g,clue,v))return{left:-1,tries};
+  while(v.includes(-1)&&tries<lim){let hit=false;
+    for(let e=0;e<v.length&&!hit;e++){if(v[e]>=0)continue;
+      for(const x of[1,0]){const w=v.slice();w[e]=x;if(fcProp(g,clue,w)&&fcLoopOk(g,clue,w))continue;
+        v[e]=1-x;tries++;hit=true;if(!fcProp(g,clue,v))return{left:-1,tries};break}}
+    if(!hit)break}
+  return{left:v.filter(x=>x<0).length,tries}}
+// 문제 만들기: 절반쯤(FC_HARD)은 쉬운 규칙으로 막히는 곳이 1~2군데(fcDeduce tries 1~2)인 판, 나머지는 쉬운 규칙만으로 풀리는 판
+const FC_HARD=.5;
 function fcGen(R,n=FC_N){
-  const{E}=fcGraph(n),nb=c=>[c-n,c+n,c%n?c-1:-1,c%n<n-1?c+1:-1].filter(d=>d>=0&&d<n*n);
+  const{E}=fcGraph(n),nb=c=>[c-n,c+n,c%n?c-1:-1,c%n<n-1?c+1:-1].filter(d=>d>=0&&d<n*n),hard=R()<FC_HARD;
   for(let t=0;t<300;t++){
     const inR=new Array(n*n).fill(0),target=Math.floor(n*n*(.36+.2*R()));let size=1;
     inR[Math.floor(R()*n*n)]=1;
@@ -77,15 +99,17 @@ function fcGen(R,n=FC_N){
     const sol=E.map(e=>e.cells.length===2?+(inR[e.cells[0]]!==inR[e.cells[1]]):inR[e.cells[0]]);
     const clue=Array.from({length:n*n},(x,c)=>fcCount(n,sol,c));
     if(fcEasy(n,clue))continue;
-    // 쉬운 규칙만으로 끝까지 풀리는 동안만 숫자를 숨긴다(그러면 답도 하나뿐). 숨긴 채로 찍어야 하는 판은 처음 하는 사람에게 4분 안에 어렵다
+    // 풀 수 있는 동안만 숫자를 숨긴다(끝까지 논리로 풀리면 답도 하나뿐). 쉬운 판: 쉬운 규칙만으로 / 어려운 판: 막힌 곳 2군데까지
+    const ok=hard?c=>{const d=fcDeduce(n,c,2);return d.left===0}:c=>!fcEasy(n,c);
     const keep=11+Math.floor(R()*3);let shown=n*n;
-    for(const c of shuffle([...clue.keys()],R)){if(shown<=keep)break;const k=clue[c];clue[c]=-1;if(!fcEasy(n,clue))shown--;else clue[c]=k}
-    return{n,clue,sol};
+    for(const c of shuffle([...clue.keys()],R)){if(shown<=keep)break;const k=clue[c];clue[c]=-1;if(ok(clue))shown--;else clue[c]=k}
+    if(hard&&!fcEasy(n,clue))continue; // 어려운 판인데 쉬운 규칙으로 다 풀리면 다시
+    return{n,clue,sol,hard};
   }
   throw new Error('울타리 문제를 만들지 못함');
 }
 const FC_ODDS=.55; // 봇이 풀 확률
-const EXPORT={FC_N,FC_T,FC_ODDS,fcGraph,fcLoop,fcCheck,fcSolve,fcEasy,fcRegionOk,fcGen,fcCount};
+const EXPORT={FC_N,FC_T,FC_ODDS,FC_HARD,fcGraph,fcLoop,fcCheck,fcSolve,fcEasy,fcDeduce,fcRegionOk,fcGen,fcCount};
 // CORE END
 
 const mmss=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;

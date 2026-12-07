@@ -1,14 +1,15 @@
 (()=>{
-// CORE START — 만칼라(칼라 6구멍×4씨앗) 규칙(화면과 상관없음, sim/kalah.test.js가 이 구간을 읽는다)
+// CORE START — 만칼라(칼라 6구멍×3씨앗, 선후를 바꿔 두 판 합산) 규칙(화면과 상관없음, sim/kalah.test.js가 이 구간을 읽는다)
 // 칸 번호: 0~5 = 0번 사람 구멍(뿌리는 차례대로), 6 = 0번 창고, 7~12 = 1번 사람 구멍, 13 = 1번 창고. 이 순서로 돈다.
 // 구멍 i의 맞은편은 12-i.
-const KA_SEEDS=4;
+// 12-07 한 판이면 레오끼리 선수가 75% 이겨서 선후를 바꿔 두 판, 창고는 이어서 합산. 시간이 두 배가 되지 않게 구멍당 4→3알
+const KA_SEEDS=3;
 // 봇 실력: 3=강함(9수 앞) 2=보통(4수 앞) 1=약함(2수 앞 + 가끔 아무 데나 — 12-07부터 안 씀: 조금만 약해도 생각하는 사람에게 80~98% 져서 노아·코코도 보통)
 const KA_LV={calc:3,fox:3,greedy:2,bluff:2,loyal:2,safe:2,coward:2};
 const KA_LVN=['','약함','보통','강함'],KA_DEPTH=[0,2,4,9];
 const kaStore=p=>p?13:6;
 function kaNew(R,players){const b=Array(14).fill(KA_SEEDS);b[6]=b[13]=0;const first=R()<.5?0:1;
-  return{R,b,first,turn:first,over:false,moves:0,P:players.map(p=>({id:p.id,type:p.type||'calc',me:!!p.me,caps:0,extra:0}))}}
+  return{R,b,first,turn:first,game:1,over:false,moves:0,P:players.map(p=>({id:p.id,type:p.type||'calc',me:!!p.me,caps:0,extra:0}))}}
 function kaSide(b,p){let s=0;for(let k=0;k<6;k++)s+=b[p*7+k];return s}
 // p가 자기 k번 구멍(0~5)을 뿌린다(b를 바꾼다). path=씨앗이 떨어진 칸 차례, extra=한 번 더, cap=잡기, end=끝(남은 씨앗 정리 전 양쪽 합)
 function kaSow(b,p,k){
@@ -24,34 +25,38 @@ function kaPlay(S,k){
   if(S.over||!Number.isInteger(k)||k<0||k>5||!S.b[S.turn*7+k])return null;
   const p=S.turn,r=kaSow(S.b,p,k);r.p=p;r.k=k;S.moves++;
   if(r.cap)S.P[p].caps++;if(r.extra)S.P[p].extra++;
-  if(r.end)S.over=true;else if(!r.extra)S.turn^=1;
+  // 첫 판이 끝나면 창고는 그대로 두고 구멍만 다시 채워, 이번엔 상대가 먼저 둔다
+  if(r.end){if(S.game===1){r.half=true;S.game=2;for(let j=0;j<6;j++)S.b[j]=S.b[7+j]=KA_SEEDS;S.first^=1;S.turn=S.first}else S.over=true}
+  else if(!r.extra)S.turn^=1;
   return r;
 }
 function kaMoves(b,p){const r=[];for(let k=0;k<6;k++)if(b[p*7+k])r.push(k);return r}
 const kaDiff=(b,p)=>b[kaStore(p)]-b[kaStore(1-p)];
 const kaFinal=(b,p)=>{const d=kaDiff(b,p);return d>0?1000+d:d<0?d-1000:0};
+// fin=이 판 끝이 경기 끝(두 번째 판)인지. 첫 판 끝은 승부가 아니라 창고 차이만
+const kaEnd=(b,p,fin)=>fin?kaFinal(b,p):kaDiff(b,p);
 // 미니맥스(알파베타): p 쪽에서 본 값. 한 번 더면 같은 사람이 이어서 둔다
-function kaNega(b,p,d,a,bt){
+function kaNega(b,p,d,a,bt,fin=true){
   if(d<=0)return kaDiff(b,p);
   let best=-Infinity;
   for(let k=5;k>=0;k--){if(!b[p*7+k])continue;
     const nb=b.slice(),r=kaSow(nb,p,k);
-    const v=r.end?kaFinal(nb,p):r.extra?kaNega(nb,p,d-1,a,bt):-kaNega(nb,1-p,d-1,-bt,-a);
+    const v=r.end?kaEnd(nb,p,fin):r.extra?kaNega(nb,p,d-1,a,bt,fin):-kaNega(nb,1-p,d-1,-bt,-a,fin);
     if(v>best){best=v;if(v>a){a=v;if(a>=bt)break}}}
   return best}
 // 12-06 가장 좋은 수와 1알 차이 안의 수 중 무작위: 늘 같은 응수면 사람이 이긴 수순을 되풀이할 수 있다
 function kaBot(S,type){
   const R=S.R,p=S.turn,lv=KA_LV[type]||2,mv=shuffle(kaMoves(S.b,p),R);
   if(mv.length===1||(lv===1&&R()<.25))return mv[0]; // 약한 봇의 실수: 아무 구멍
-  const D=KA_DEPTH[lv],vs=[];let a=-Infinity;
+  const D=KA_DEPTH[lv],vs=[],fin=S.game===2;let a=-Infinity;
   for(const k of mv){const nb=S.b.slice(),r=kaSow(nb,p,k),lo=a-1.5; // 1알 차이 안이면 정확한 값(점수는 정수라 .5를 둬야 경계값이 안 섞인다)
-    const v=r.end?kaFinal(nb,p):r.extra?kaNega(nb,p,D-1,lo,Infinity):-kaNega(nb,1-p,D-1,-Infinity,-lo);
+    const v=r.end?kaEnd(nb,p,fin):r.extra?kaNega(nb,p,D-1,lo,Infinity,fin):-kaNega(nb,1-p,D-1,-Infinity,-lo,fin);
     vs.push([k,v]);if(v>a)a=v}
   const ok=vs.filter(x=>x[1]>=a-1);return ok[Math.floor(R()*ok.length)][0]}
-// 결과: 창고가 많은 쪽 승, 동점이면 후수 승
-function kaWinner(S){const s0=S.b[6],s1=S.b[13];return s0>s1?0:s1>s0?1:S.first^1}
-function kaResult(S){const w=kaWinner(S),score={};score[S.P[0].id]=S.b[6];score[S.P[1].id]=S.b[13];return{order:[S.P[w].id,S.P[w^1].id],score}}
-const EXPORT={KA_SEEDS,KA_LV,KA_DEPTH,kaStore,kaNew,kaSow,kaPlay,kaMoves,kaNega,kaBot,kaWinner,kaResult};
+// 결과: 두 판 합친 창고가 많은 쪽 승, 같으면 무승부(-1). 12-07 '동점이면 후수 승'은 순서가 이기는 판정이라 뺌
+function kaWinner(S){const s0=S.b[6],s1=S.b[13];return s0>s1?0:s1>s0?1:-1}
+function kaResult(S){const w=kaWinner(S),score={};score[S.P[0].id]=S.b[6];score[S.P[1].id]=S.b[13];return{order:w===1?[S.P[1].id,S.P[0].id]:[S.P[0].id,S.P[1].id],score,draw:w<0}}
+const EXPORT={KA_SEEDS,KA_LV,KA_DEPTH,kaStore,kaNew,kaSow,kaPlay,kaMoves,kaNega,kaEnd,kaBot,kaWinner,kaResult};
 // CORE END
 
 const TALK={
@@ -73,30 +78,33 @@ function boardHTML(b,lab,o={}){const c=i=>o.cls&&o.cls[i]?' '+o.cls[i]:'',tg=o.s
 <div class="kalah-lab"><span>${lab[2]} ↓</span><span>↑ ${lab[3]}</span></div>
 <div class="kalah-grid">${[0,1,2,3,4,5].map(r=>`<${tg} class="kalah-pit${c(r)}" data-c="${r}">${pitIn(b,r)}</${tg}><div class="kalah-pit kalah-opp${c(12-r)}" data-c="${12-r}">${pitIn(b,12-r)}</div>`).join('')}</div>
 <div class="kalah-store kalah-mys${c(6)}" data-c="6">${storeIn(b,6,lab[0])}</div></div>`}
-const START=[4,4,4,4,4,4,0,4,4,4,4,4,4,0],DL=['내 창고','상대 창고','내 구멍','상대 구멍'];
+const DL=['내 창고','상대 창고','내 구멍','상대 구멍'];
 
 LS.register({
   id:'kalah',title:'만칼라',cat:'final',players:2,range:[2,2],
   sim(R,players){const S=kaNew(R,players);while(!S.over)kaPlay(S,kaBot(S,S.P[S.turn].type));return kaResult(S)},
-  desc:'구멍의 씨앗을 뿌려 내 창고에 더 많이 모으는 전통 놀이(칼라).',
-  goal:"내 창고에 씨앗을 더 많이",core:["내 구멍을 누르면 씨앗을 한 알씩 다음 칸으로 뿌려요.","마지막 씨앗이 내 창고에 들어가면 한 번 더 둬요.","마지막 씨앗이 내 빈 구멍에 떨어지면 맞은편 씨앗까지 잡아요."],
-  rules:`<ol><li>구멍 6개씩, 구멍마다 씨앗 4개로 시작해요. <b>왼쪽 줄과 아래 창고</b>가 내 것이에요. 누가 먼저 둘지는 무작위예요.</li>
+  desc:'구멍의 씨앗을 뿌려 내 창고에 더 많이 모으는 전통 놀이(칼라). 선후를 바꿔 두 판 합산.',
+  goal:"두 판 합쳐 내 창고에 씨앗을 더 많이",core:["선후를 바꿔 두 판. 내 구멍을 누르면 씨앗을 한 알씩 뿌려요.","마지막 씨앗이 내 창고에 들어가면 한 번 더 둬요.","마지막 씨앗이 내 빈 구멍에 떨어지면 맞은편 씨앗까지 잡아요."],
+  rules:`<ol><li>구멍 6개씩, 구멍마다 씨앗 ${KA_SEEDS}개로 시작해요. <b>왼쪽 줄과 아래 창고</b>가 내 것이에요. <b>두 판</b>을 두고, 첫 판에 먼저 둘 쪽은 무작위예요.</li>
 <li>내 구멍 하나를 누르면 씨앗을 모두 집어 <b>다음 칸부터 한 알씩</b> 뿌려요(내 줄은 아래로, 상대 줄은 위로). 상대 창고는 건너뛰어요.</li>
 <li>마지막 씨앗이 <b>내 창고</b>에 들어가면 한 번 더 둬요.</li>
 <li>마지막 씨앗이 <b>내 쪽 빈 구멍</b>에 떨어지고 맞은편에 씨앗이 있으면, 둘 다 잡아 내 창고에 넣어요.</li>
-<li>어느 한쪽 구멍 6개가 모두 비면 끝나요. 남은 씨앗은 각자 창고로 가고, 창고가 많은 쪽이 이겨요. 동점이면 후수가 이겨요.</li>
+<li>어느 한쪽 구멍 6개가 모두 비면 그 판이 끝나요. 남은 씨앗은 각자 창고로 가요.</li>
+<li>두 번째 판은 창고를 그대로 두고 구멍만 다시 채워, <b>먼저 두는 쪽을 바꿔</b> 둬요. 두 판 합친 창고가 많은 쪽이 이기고, 같으면 무승부예요.</li>
 <li>상대 실력은 성격 따라 달라요. 레오·루나는 강함, 나머지는 보통이에요.</li></ol>`,
   intro:{kick:'FINAL 04',slides:[
     {art:`<div class="tcard"><div class="kick">FINAL 04</div><div class="tt serif">만칼라</div><div class="ts">FINAL · 1:1 대결</div><div class="ln2"></div></div>`,line:'결승 네 번째 보드, 만칼라를 소개하겠습니다.'},
-    {art:boardHTML([0,5,5,5,5,4,0,4,4,4,4,4,4,0],DL,{sm:1,cls:{0:'kalah-src',1:'kalah-hot',2:'kalah-hot',3:'kalah-hot',4:'kalah-hot'}}),
-     line:'구멍마다 씨앗 넷. 내 구멍 하나를 골라 씨앗을 모두 집고, 다음 칸부터 한 알씩 뿌립니다.',memo:'왼쪽 줄과 아래 창고가 당신의 것입니다. 상대 창고는 건너뜁니다.'},
-    {art:boardHTML([4,4,0,5,5,5,1,4,4,4,4,4,4,0],DL,{sm:1,cls:{2:'kalah-src',6:'kalah-hot'}}),
-     line:'마지막 씨앗이 내 창고에 들어가면, 한 번 더 둡니다.',memo:'창고까지 남은 칸 수와 씨앗 수가 같은 구멍을 찾으십시오.'},
-    {art:boardHTML([1,0,6,6,5,5,2,4,5,4,0,7,5,3],DL,{sm:1,cls:{0:'kalah-src',1:'kalah-cap',11:'kalah-cap'}}),
+    {art:boardHTML([0,4,4,4,3,3,0,3,3,3,3,3,3,0],DL,{sm:1,cls:{0:'kalah-src',1:'kalah-hot',2:'kalah-hot',3:'kalah-hot'}}),
+     line:'구멍마다 씨앗 셋. 내 구멍 하나를 골라 씨앗을 모두 집고, 다음 칸부터 한 알씩 뿌립니다.',memo:'왼쪽 줄과 아래 창고가 당신의 것입니다. 상대 창고는 건너뜁니다.'},
+    {art:boardHTML([3,3,3,0,4,4,1,3,3,3,3,3,3,0],DL,{sm:1,cls:{3:'kalah-src',6:'kalah-hot'}}),
+     line:'마지막 씨앗이 내 창고에 들어가면, 한 번 더 둡니다.',memo:'창고에서 끝나면 차례가 넘어가지 않습니다.'},
+    {art:boardHTML([1,0,4,4,3,3,2,3,4,3,0,5,3,1],DL,{sm:1,cls:{0:'kalah-src',1:'kalah-cap',11:'kalah-cap'}}),
      line:'마지막 씨앗이 내 쪽 빈 구멍에 떨어지면, 맞은편 씨앗까지 모두 잡아 창고에 넣습니다.',memo:'맞은편이 비어 있으면 잡지 않습니다.'},
     {art:`<div class="tlw"><div class="tl"><span>내 창고</span>vs<span>상대 창고</span></div><div class="tlb">한쪽 구멍이 모두 비면 끝</div></div>`,
-     line:'한쪽 구멍 여섯 개가 모두 비면 끝납니다. 창고에 씨앗이 더 많은 쪽이 이깁니다.',memo:'남은 씨앗은 각자의 창고로 갑니다. 동점이면 후수가 이깁니다.'},
-    {art:`<div class="tlw"><div class="kalah-pile">${beads(24,1,24)}</div><div class="kick">SEEDS 48</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
+     line:'한쪽 구멍 여섯 개가 모두 비면 그 판이 끝납니다. 남은 씨앗은 각자의 창고로 갑니다.'},
+    {art:`<div class="tlw"><div class="tl"><span>1판</span>›<span>2판 · 선후 바꿈</span></div><div class="tlb">창고는 이어서, 두 판 합계로 승부</div></div>`,
+     line:'두 번째 판은 먼저 두는 쪽을 바꿉니다. 창고는 그대로 이어 갑니다.',memo:'두 판 합친 창고가 더 많은 쪽이 이깁니다. 같으면 무승부입니다.'},
+    {art:`<div class="tlw"><div class="kalah-pile">${beads(18,1,18)}</div><div class="kick">SEEDS 36 × 2</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
   ]},
   css:`/* 12-06 UI 최적화: 11px 미만 글씨를 11px로 */
 .kalah-bd{border-radius:18px;padding:7px;background:linear-gradient(160deg,#5b3e22,#3a2613);border:1px solid rgba(224,193,128,.35);box-shadow:0 12px 30px -12px #000,inset 0 1px 0 rgba(255,255,255,.08);margin-top:6px}
@@ -151,16 +159,20 @@ button.kalah-pit:disabled{cursor:default}
         await say(null,`잡기! 씨앗 ${r.cap.n}개가 ${r.p===0?'당신':op.name} 창고로 갑니다.`);await ctx.wait(700);
         V[kaStore(r.p)]+=r.cap.n;V[r.cap.at]=V[r.cap.opp]=0;draw({[kaStore(r.p)]:'kalah-hot'});await ctx.wait(350)}
       if(r.end){await say(null,`${!r.end[0]&&!r.end[1]?'양쪽':r.end[0]?op.name+' 쪽':'당신 쪽'} 구멍이 비었습니다. 남은 씨앗은 각자 창고로 갑니다.`);await ctx.wait(800)}
+      // 첫 판 끝: 창고만 남긴 판을 보여 주고, 두 번째 판(선후 바꿈)을 알린 뒤 구멍을 다시 채운다
+      if(r.half){V=S.b.map((x,i)=>i===6||i===13?x:0);draw();
+        await say(null,`첫 판 끝, 창고 ${S.b[6]} : ${S.b[13]}. 창고는 그대로 이어 갑니다.`);
+        ctx.card({kick:'FINAL 04',big:'두 번째 판',sm:`${S.first===0?'당신이':jo(op.name,'이','가')} 먼저 둡니다 · 창고는 이어서`});await ctx.wait(1900)}
       V=S.b.slice();draw()};
     draw();
-    ctx.card({kick:'FINAL 04',big:'만칼라',sm:`${S.first===0?'당신이 먼저 둡니다':jo(op.name,'이','가')+' 먼저 둡니다'} · 씨앗 48개`});
+    ctx.card({kick:'FINAL 04',big:'만칼라',sm:`두 판 합산 · 첫 판은 ${S.first===0?'당신이':jo(op.name,'이','가')} 먼저`});
     await ctx.wait(1900);
-    await say(null,S.first===0?'당신이 먼저 둡니다. 빛나는 왼쪽 구멍을 누르십시오.':`${jo(op.name,'이','가')} 먼저 둡니다.`);
+    await say(null,S.first===0?'첫 판은 당신이 먼저 둡니다. 빛나는 왼쪽 구멍을 누르십시오.':`첫 판은 ${jo(op.name,'이','가')} 먼저 둡니다.`);
     await say(op.id,T.hi);
     let spoke=-9,extras=0,tip=S.first===0;
     while(!S.over){
       const p=S.turn,mine=p===0;
-      ctx.pill(mine?'내 차례':`${op.name} 차례`);
+      ctx.pill(`${S.game}/2판 · ${mine?'내 차례':op.name+' 차례'}`);
       let k;
       if(mine&&!ctx.auto&&!tip++)await say(null,'빛나는 왼쪽 구멍을 누르면 씨앗을 뿌립니다.'); // 나중에 둘 때 첫 차례 한 번
       if(mine&&!ctx.auto)k=await ctx.input(res=>{draw({},true);ctx.hint('뿌릴 내 구멍(왼쪽 줄)을 누르세요.');
@@ -175,16 +187,16 @@ button.kalah-pit:disabled{cursor:default}
       if(!mine&&(r.cap||r.extra)&&S.moves-spoke>4&&ctx.R()<.55){spoke=S.moves;await say(op.id,r.cap?T.cap:T.extra)}
     }
     ctx.pill('끝');
-    const s0=S.b[6],s1=S.b[13],w=kaWinner(S),iWin=w===0;
-    ctx.turn(null,`${iWin?me.name:op.name} 승리`);ctx.flash(iWin?'승리':'패배',iWin?'good':'bad',`창고 ${s0} : ${s1}`);
-    await say(null,s0===s1?`${s0} : ${s1} 동점입니다. 규칙대로 후수 ${w===0?'당신':op.name}의 승리입니다.`:`최종 ${s0} : ${s1}. ${iWin?'당신':op.name}의 승리입니다.`);
-    await say(op.id,iWin?T.lose:T.win);
+    const s0=S.b[6],s1=S.b[13],w=kaWinner(S),iWin=w===0,dr=w<0;
+    ctx.turn(null,dr?'무승부':`${iWin?me.name:op.name} 승리`);ctx.flash(dr?'무승부':iWin?'승리':'패배',dr?'':iWin?'good':'bad',`두 판 합계 ${s0} : ${s1}`);
+    await say(null,dr?`두 판 합계 ${s0} : ${s1}, 무승부입니다.`:`두 판 합계 ${s0} : ${s1}. ${iWin?'당신':op.name}의 승리입니다.`);
+    if(!dr)await say(op.id,iWin?T.lose:T.win);
     if(ctx.auto)await ctx.wait(300);
     else await ctx.input(res=>{ctx.bar.innerHTML='<button class="btn">결과 보기</button>';ctx.bar.firstChild.onclick=()=>res()});
     ctx.bar.innerHTML='';
     const P0=S.P[0];
-    ctx.done({...kaResult(S),unit:'개',mine:[['내 창고',s0+'개'],[op.name+' 창고',s1+'개'],['잡기',P0.caps+'번'],['한 번 더',P0.extra+'번']],
-      note:iWin?'창고에 더 많이 모았습니다.':'상대 창고가 더 많았습니다.'});
+    ctx.done({...kaResult(S),unit:'개',mine:[['내 창고(두 판)',s0+'개'],[op.name+' 창고',s1+'개'],['잡기',P0.caps+'번'],['한 번 더',P0.extra+'번']],
+      note:dr?'두 판 합계가 같습니다.':iWin?'창고에 더 많이 모았습니다.':'상대 창고가 더 많았습니다.'});
   }
 });
 })();
