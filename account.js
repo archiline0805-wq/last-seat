@@ -17,7 +17,7 @@ function accMerge(L,R,gameIds){
   const sv=typeof L.lastseat_surv==='string'&&L.lastseat_surv!=='null'?L.lastseat_surv:typeof R.lastseat_surv==='string'&&R.lastseat_surv.length<15000?R.lastseat_surv:null;
   return{lastseat_rec:JSON.stringify(mx(obj(L.lastseat_rec),obj(R.lastseat_rec),['plays','wins','best'],'best')),
     lastseat_games:JSON.stringify(g),
-    lastseat_surv_rec:JSON.stringify(mx(obj(L.lastseat_surv_rec),obj(R.lastseat_surv_rec),['p','w','b'],'b')),
+    lastseat_surv_rec:JSON.stringify(mx(obj(L.lastseat_surv_rec),obj(R.lastseat_surv_rec),['p','w','c','b'],'b')), // c 공동 우승(12-07 전엔 빠져서 로그인 때 0이 됐음)
     lastseat_surv:sv,
     lastseat_nick:NICK_RE.test(R.lastseat_nick||'')?R.lastseat_nick:NICK_RE.test(L.lastseat_nick||'')?L.lastseat_nick:null};
 }

@@ -1,4 +1,4 @@
-// 전체 순위 「시즌 1」(대표 12-07 '추천대로'): 가입한 사람(아이디·비밀번호 로그인)만, 12-07부터 0에서 센 기록
+// 전체 순위 「시즌 1」(대표 12-07 '추천대로'): 가입한 사람(아이디·비밀번호 로그인)만. 12-07 대표 '기존 기록도 순위에' → 계정 저장본의 예전 기록을 한 번 옮김(sim/rank-import.js)
 //  서버 칸 ranks/{uid}: nm 닉네임 · sp/sw 서바이벌 판/우승(공동 우승 포함) · gp/gw 연습장 판/1등(마지막 의자·재도전 퍼즐 포함) · t 쓴 시각
 //  규칙(firestore.rules)이 한 번에 판 +1·우승 +1, 30초에 한 번만 허락 → 끝난 판은 이 기기에 쌓아 두었다가 하나씩 올린다
 //  손님 판·온라인 판·서바이벌 속 미니게임·화면 시험(?auto)은 세지 않는다. ?rkfake = 파이어베이스 없이 가짜 순위(화면 시험)
@@ -103,7 +103,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .rkme:not(:empty){margin-bottom:14px}.rkme .rkh{margin:0 2px 6px;font-size:12px;font-weight:800;letter-spacing:.08em;color:var(--gold)}
 .rkbox{padding:14px 12px;border:1px dashed rgba(203,165,94,.38);border-radius:6px;font-size:13px;line-height:1.55;color:var(--mu);text-align:center}.rkbox .btn{width:100%;margin-top:10px}
 </style>`);
-$('#lobby .main-sv').insertAdjacentHTML('afterend',`<div class="sec rkc frame"><h2>전체 순위</h2><p>가입한 사람들의 서바이벌 우승·승률과 연습장 승률을 겨뤄요. 시즌 1 · 12월 7일부터 센 기록이에요.</p><button class="btn ghost" id="rkGo" type="button">순위 보기</button></div>`);
+$('#lobby .main-sv').insertAdjacentHTML('afterend',`<div class="sec rkc frame"><h2>전체 순위</h2><p>가입한 사람들의 서바이벌 우승·승률과 연습장 승률을 겨뤄요. 시즌 1 · 계정에 저장된 예전 기록까지 합쳤어요.</p><button class="btn ghost" id="rkGo" type="button">순위 보기</button></div>`);
 $('#game').insertAdjacentHTML('beforebegin',`<section id="rank" class="screen" hidden>
 <div class="top"><button class="ib" id="rkBack" type="button" aria-label="로비로">←</button><div class="ttl">전체 순위</div><span class="pill">SEASON 1</span></div>
 <div class="tabs" role="group" aria-label="순위 종류">${RK_TABS.map(([k,t],i)=>`<button class="tab" type="button" data-rk="${k}" aria-pressed="${!i}">${t}</button>`).join('')}</div>
