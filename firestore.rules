@@ -10,17 +10,22 @@ service cloud.firestore {
       return exists(/databases/$(database)/documents/bans/$(request.auth.uid));
     }
 
-    // 내 기록 저장: 본인만 쓰기(읽기·지우기는 본인과 관리자). 글자 묶음 d(2만 자 이하), 저장 시각 t, 로그인 아이디 id(있으면 진짜 로그인 메일과 같아야 함)
+    // 내 기록 저장: 본인만 쓰기(읽기·지우기는 본인과 관리자). 글자 묶음 d(2만 자 이하), 저장 시각 t, 로그인 아이디 id(있으면 진짜 로그인 메일과 같아야 함), 가입 시각 c(없어도 됨 — 옛 화면 호환)
+    function okSave(uid, d) {
+      return request.auth != null && request.auth.uid == uid
+        && d.keys().hasOnly(['d', 't', 'id', 'c'])
+        && d.d is string && d.d.size() <= 20000
+        && d.t == request.time
+        && (!('id' in d) || (d.id is string && d.id.matches('^[a-z0-9]{4,12}$')
+          && d.id + '@last-seat-dd243.firebaseapp.com' == request.auth.token.email));
+    }
     match /saves/{uid} {
       allow read, delete: if (request.auth != null && request.auth.uid == uid) || isAdmin();
-      allow create, update: if request.auth != null && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['d', 't', 'id'])
-        && request.resource.data.d is string
-        && request.resource.data.d.size() <= 20000
-        && request.resource.data.t == request.time
-        && (!('id' in request.resource.data) || (request.resource.data.id is string
-          && request.resource.data.id.matches('^[a-z0-9]{4,12}$')
-          && request.resource.data.id + '@last-seat-dd243.firebaseapp.com' == request.auth.token.email));
+      // c는 문서를 처음 만들 때 서버 시각으로만. 고칠 때는 그대로만(옛 문서에 새로 넣으면 옛 회원 가입일이 오늘로 찍힘). 옛 화면이 통째로 덮어 c가 빠지는 건 허용
+      allow create: if okSave(uid, request.resource.data)
+        && (!('c' in request.resource.data) || request.resource.data.c == request.time);
+      allow update: if okSave(uid, request.resource.data)
+        && (!('c' in request.resource.data) || request.resource.data.c == resource.data.get('c', null));
     }
     // 이용 정지: 관리자만 쓰고, 본인은 자기 정지 여부만 읽는다. t 정지 시각, why 사유(60자까지)
     match /bans/{uid} {

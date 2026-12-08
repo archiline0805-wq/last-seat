@@ -35,7 +35,7 @@ const FB={apiKey:'AIzaSyDmCfjMQlzAbezrb6C77NvJK617oOwbCb4',authDomain:'last-seat
 const ID_RE=/^[a-z0-9]{4,12}$/,idMail=id=>id+'@last-seat-dd243.firebaseapp.com';
 // 관리자 계정(bless2002)의 회원 번호: 관리 단추를 보일지만 정한다. 진짜 권한은 firestore.rules의 isAdmin()
 const ADMIN='bg8cEZWGK4QqH8Ig6ckZ5x6ua9o1';
-let fa=null,db=null,uid='',me='',sent='',mode='in',banned=false,first=true,gateOk;
+let fa=null,db=null,uid='',me='',sent='',mode='in',banned=false,first=true,nw=false,gateOk;
 // 초대 링크(?room=)로 온 사람은 가입 창을 닫거나 계정 기록을 다 읽은 뒤에 방에 들어간다(online.js가 기다림 — 닉네임이 보이게)
 window.lsGate=new Promise(r=>gateOk=r);
 const get=k=>{try{return localStorage.getItem(k)}catch(e){return null}},put=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
@@ -61,8 +61,10 @@ function ui(msg){$('#acTx').textContent=msg||(uid?`${CAST[0].name!=='나'?CAST[0
 function push(){
   const d=JSON.stringify(local());
   if(!uid||d===sent||d.length>20000)return Promise.resolve();// shortcut: 2만 자 넘으면 안 올림, 기록 종류가 늘면 나눠 저장
-  // id: 관리자 회원 목록에 보일 로그인 아이디(규칙이 진짜 로그인 아이디와 같은지 검사)
-  sent=d;return db.doc('saves/'+uid).set({d,...(ID_RE.test(me)?{id:me}:{}),t:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{sent=''});
+  // id: 관리자 회원 목록에 보일 로그인 아이디(규칙이 진짜 로그인 아이디와 같은지 검사). t는 게임을 열 때마다 첫 저장이 늘 쓰여 관리자 '최근 접속'이 된다
+  // c 가입 시각: 계정 문서를 처음 만들 때만(규칙도 그때만 받음). merge라 앞서 쓴 c가 지워지지 않는다
+  const V=firebase.firestore.FieldValue.serverTimestamp,w={d,...(ID_RE.test(me)?{id:me}:{}),t:V(),...(nw?{c:V()}:{})};
+  sent=d;return db.doc('saves/'+uid).set(w,{merge:true}).then(()=>{nw=false},()=>{sent=''});
 }
 // 로그인되면 계정 기록을 먼저 읽어 합친 뒤에만 올린다. 못 읽으면 덮어쓰지 않게 연결하지 않는다
 async function useAcc(u){
@@ -74,7 +76,7 @@ async function useAcc(u){
   const [bn,s]=await Promise.all([db.doc('bans/'+u.uid).get().catch(()=>null),db.doc('saves/'+u.uid).get().catch(e=>({err:e}))]);
   if(bn&&bn.exists){banned=true;me='';gateOk();try{await fa.signOut()}catch(x){}return}
   try{
-    if(s.err)throw s.err;const r=s.exists&&typeof s.data().d==='string'?JSON.parse(s.data().d):{};
+    if(s.err)throw s.err;nw=!s.exists;const r=s.exists&&typeof s.data().d==='string'?JSON.parse(s.data().d):{};
     const m=accMerge(local(),r&&typeof r==='object'?r:{},PLAN.map(x=>x.id));for(const k of ACC_KEYS)put(k,m[k]);accName();
   }catch(e){gateOk();return ui('계정에 연결하지 못했어요 · 이 기기에만 저장돼요 · 다시 열면 연결돼요')}
   uid=u.uid;ui();push();gateOk();
@@ -108,7 +110,7 @@ ${up?'<small>비밀번호는 잊으면 찾을 수 없어요. 구글 Firebase가 
 }
 document.addEventListener('click',async e=>{
   const t=e.target.closest('#acBtn,#acAdm,[data-ac]');if(!t)return;const a=t.dataset.ac;
-  if(t.id==='acAdm'){if(uid!==ADMIN)return;if(!window.lsAdmin){t.disabled=true;try{await new Promise((ok,no)=>{const x=document.createElement('script');x.src='admin.js?v=20261207d';x.onload=ok;x.onerror=no;document.head.appendChild(x)})}catch(x){}t.disabled=false}if(window.lsAdmin)window.lsAdmin();return}
+  if(t.id==='acAdm'){if(uid!==ADMIN)return;if(!window.lsAdmin){t.disabled=true;try{await new Promise((ok,no)=>{const x=document.createElement('script');x.src='admin.js?v=20261208m';x.onload=ok;x.onerror=no;document.head.appendChild(x)})}catch(x){}t.disabled=false}if(window.lsAdmin)window.lsAdmin();return}
   if(t.id==='acBtn'){if(fa)open(uid?'me':'in');return}
   if(a==='in'||a==='up'||a==='del')return open(a);
   t.disabled=true;

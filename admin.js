@@ -7,19 +7,24 @@ const ADM_STALE=10*60000,ADM_WHY=60,ADM_MAX=500;
 const admJ=s=>{try{const o=JSON.parse(s);return o&&typeof o==='object'&&!Array.isArray(o)?o:{}}catch(e){return{}}};
 const admN=v=>{const n=+v;return Number.isFinite(n)&&n>=0?Math.floor(n):0};
 // 저장 문서 saves/{uid} → 회원 한 줄. d는 그 회원 기기의 기록 묶음(글자), id는 규칙이 로그인 아이디와 같은지 검사한 값
-function admRow(uid,x,ms){
+// ms = t(마지막 저장 = 최근 접속: 게임을 열 때마다 첫 저장이 쓰임), c = 가입 시각(12-08부터 가입한 회원만, 없으면 0 = 이전 가입)
+function admRow(uid,x,ms,c){
   x=x&&typeof x==='object'?x:{};
   const D=admJ(x.d),r=admJ(D.lastseat_rec),s=admJ(D.lastseat_surv_rec);
   const nick=typeof D.lastseat_nick==='string'&&/^[가-힣A-Za-z0-9]{1,6}$/.test(D.lastseat_nick)?D.lastseat_nick:'';
-  return{uid:String(uid),id:typeof x.id==='string'&&/^[a-z0-9]{4,12}$/.test(x.id)?x.id:'',nick,t:Number.isFinite(ms)?ms:0,
+  return{uid:String(uid),id:typeof x.id==='string'&&/^[a-z0-9]{4,12}$/.test(x.id)?x.id:'',nick,t:Number.isFinite(ms)&&ms>0?ms:0,c:Number.isFinite(c)&&c>0?c:0,
     plays:admN(r.plays),wins:admN(r.wins),best:admN(r.best),sp:admN(s.p),sw:admN(s.w),sb:admN(s.b),
     games:Object.keys(admJ(D.lastseat_games)).length,size:typeof x.d==='string'?x.d.length:0};
 }
-// 위 숫자 칸: 회원 수·오늘·7일 안에 저장한 사람·정지
+// 위 숫자 칸: 회원 수·오늘/7일 가입·오늘/7일 접속·정지
 function admSummary(rows,bans,now){
-  const day=new Date(now);day.setHours(0,0,0,0);
-  return{all:rows.length,today:rows.filter(r=>r.t>=day.getTime()).length,week:rows.filter(r=>r.t>=now-7*864e5).length,ban:rows.filter(r=>bans[r.uid]).length};
+  const day=new Date(now);day.setHours(0,0,0,0);const d0=day.getTime(),w0=now-7*864e5,n=f=>rows.filter(f).length;
+  return{all:rows.length,jt:n(r=>r.c>=d0),jw:n(r=>r.c>=w0),today:n(r=>r.t>=d0),week:n(r=>r.t>=w0),ban:n(r=>bans[r.uid])};
 }
+// 정렬: 가입일·최근 접속·판 수·서바이벌 우승. 기본은 큰 값(최근·많은 것)이 위, asc면 거꾸로. 같으면 불러온 순서(최근 접속) 그대로
+// 이전 가입(c 0)은 가입일 기록 전 회원이라 가입일 최근순에선 맨 아래, 오래된순에선 맨 위
+const ADM_SORT={c:'가입일',t:'최근 접속',plays:'판 수',sw:'서바이벌 우승'};
+const admSort=(rows,k,asc)=>k in ADM_SORT?[...rows].sort((a,b)=>asc?a[k]-b[k]:b[k]-a[k]):rows;
 // 찾기: 닉네임·아이디 일부(대소문자 무시). '정지'라고 치면 정지된 회원만
 function admFilter(rows,q,bans){
   q=String(q||'').trim().toLowerCase();if(!q)return rows;
@@ -30,7 +35,7 @@ function admFilter(rows,q,bans){
 const admWhy=s=>String(s||'').replace(/[\u0000-\u001f]/g,' ').trim().slice(0,ADM_WHY)||'사유 없음';
 // 오래된 방: 마지막 신호(hb)가 10분 넘게 없거나 시각이 이상한 방
 const admStale=(hb,now)=>!Number.isFinite(hb)||now-hb>ADM_STALE;
-const EXPORT={ADM_STALE,ADM_WHY,ADM_MAX,admRow,admSummary,admFilter,admWhy,admStale};
+const EXPORT={ADM_STALE,ADM_WHY,ADM_MAX,ADM_SORT,admRow,admSummary,admSort,admFilter,admWhy,admStale};
 // CORE END
 if(typeof window==='undefined'||window.lsAdmin)return;
 
@@ -39,7 +44,8 @@ const msOf=t=>t&&t.toMillis?t.toMillis():NaN;
 const ago=ms=>{if(!ms)return'기록 없음';const m=Math.round((Date.now()-ms)/60000);return m<1?'방금':m<60?m+'분 전':m<1440?Math.round(m/60)+'시간 전':Math.round(m/1440)+'일 전'};
 const when=ms=>ms?new Date(ms).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
 const errMsg=e=>/permission/.test(e&&e.code||'')?'권한이 없어요. 관리자 아이디로 로그인했는지 확인해 주세요':/network|unavailable/.test(e&&e.code||'')?'인터넷 연결을 확인해 주세요':'지금은 안 돼요. 조금 뒤 다시 해 주세요';
-const S={tab:'mem',rows:[],bans:{},q:'',rooms:[],sel:null,busy:false,msg:'',more:false};
+const S={tab:'mem',rows:[],bans:{},q:'',rooms:[],sel:null,busy:false,msg:'',more:false,sort:'t',asc:false};
+const day=ms=>{const x=new Date(ms);return`${x.getFullYear()%100}.${x.getMonth()+1}.${x.getDate()}`};
 
 document.head.insertAdjacentHTML('beforeend',`<style>
 .adm{position:fixed;inset:0;z-index:60;background:var(--bg);overflow:auto;-webkit-overflow-scrolling:touch;-webkit-user-select:text;user-select:text}
@@ -49,12 +55,15 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .adm-tabs{display:flex;gap:6px;margin-top:12px}
 .adm-tabs button{flex:1;min-height:42px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--mu);font:inherit;font-size:14px;font-weight:700}
 .adm-tabs button[aria-pressed=true]{color:#16130c;background:var(--gold);border-color:var(--gold)}
-.adm-sum{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}
+.adm-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px}
 .adm-sum div{padding:8px 4px;border:1px solid var(--line);border-radius:10px;text-align:center;font-size:12px;color:var(--mu)}
 .adm-sum b{display:block;font-size:19px;color:var(--tx)}
 .adm-tool{display:flex;gap:6px;margin-top:10px}
 .adm-tool input{flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#0b0b0f;color:var(--tx);font-size:16px}
 .adm-tool .btn,.adm-act .btn{flex:none;width:auto;margin:0;padding:10px 12px;font-size:13px}
+.adm-sort{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:8px}@media(min-width:480px){.adm-sort{grid-template-columns:repeat(4,1fr)}}
+.adm-sort button{min-height:40px;padding:6px 4px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--mu);font:inherit;font-size:13px;font-weight:700}
+.adm-sort button[aria-pressed=true]{color:var(--gold2);border-color:var(--gold)}
 .adm-msg{min-height:18px;margin-top:8px;font-size:13px;color:var(--gold2)}
 .adm-list{display:grid;gap:6px;margin-top:6px}
 .adm-r{display:block;width:100%;min-height:52px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--tx);font:inherit;text-align:left}
@@ -90,7 +99,7 @@ async function loadMem(){
   say('회원 목록을 불러오는 중…');
   try{
     const [q,b]=await Promise.all([db().collection('saves').orderBy('t','desc').limit(ADM_MAX).get(),db().collection('bans').limit(ADM_MAX).get()]);
-    S.rows=q.docs.map(x=>{const d=x.data({serverTimestamps:'estimate'});return admRow(x.id,d,msOf(d.t))});
+    S.rows=q.docs.map(x=>{const d=x.data({serverTimestamps:'estimate'});return admRow(x.id,d,msOf(d.t),msOf(d.c))});
     S.bans={};b.forEach(x=>{const d=x.data();S.bans[x.id]={why:typeof d.why==='string'?d.why:'',t:msOf(d.t)}});
     S.more=q.size>=ADM_MAX;say('');
   }catch(e){say(errMsg(e))}
@@ -114,24 +123,27 @@ function draw(){
   if(S.tab==='room')return rooms(B);
   if(S.sel)return member(B);
   const m=admSummary(S.rows,S.bans,Date.now());
-  B.innerHTML=`<div class="adm-sum"><div><b>${m.all}</b>회원</div><div><b>${m.today}</b>오늘</div><div><b>${m.week}</b>7일 안</div><div><b>${m.ban}</b>정지</div></div>
+  B.innerHTML=`<div class="adm-sum"><div><b>${m.all}</b>회원</div><div><b>${m.jt}</b>오늘 가입</div><div><b>${m.jw}</b>7일 가입</div><div><b>${m.today}</b>오늘 접속</div><div><b>${m.week}</b>7일 접속</div><div><b>${m.ban}</b>정지</div></div>
 <div class="adm-tool"><input class="adm-q" type="search" enterkeyhint="search" placeholder="닉네임·아이디 찾기" aria-label="회원 찾기" value="${esc(S.q)}"><button class="btn ghost" type="button" data-adm="reload">새로 고침</button></div>
+<div class="adm-sort" role="group" aria-label="정렬">${Object.keys(ADM_SORT).map(k=>`<button type="button" data-adm-sort="${k}"></button>`).join('')}</div>
 <div class="adm-list"></div>
-<p class="adm-note">'정지'라고 찾으면 정지된 회원만 보여요. '오늘·7일 안'은 기록이 계정에 저장된 때 기준이에요. 아이디는 이번 업데이트 뒤 한 번 이상 접속한 회원만 보여요.${S.more?` 최근 ${ADM_MAX}명까지만 보여요.`:''}</p>`;
-  list();
+<p class="adm-note">정렬 단추를 한 번 더 누르면 순서가 거꾸로 돼요(↓ 최근·많은 순, ↑ 반대). 가입일은 12월 8일부터 가입한 회원만 있어요(그 전 회원은 '이전 가입'). 최근 접속은 로그인한 채 게임을 열었거나 기록이 저장된 마지막 때예요. '정지'라고 찾으면 정지된 회원만 보여요. 회원은 최근 접속 순으로 ${ADM_MAX}명까지만 불러와요${S.more?` — 지금 ${ADM_MAX}명이 넘어서 정렬·숫자 칸은 최근 접속한 ${ADM_MAX}명 안에서만 맞아요`:''}.</p>`;
+  sorts();list();
 }
+// 정렬 단추: 고른 것만 눌린 모양과 화살표(↓ 최근·많은 순, ↑ 반대). 단추를 새로 그리지 않아 누른 단추에 초점이 남는다
+function sorts(){document.querySelectorAll('#adm [data-adm-sort]').forEach(b=>{const k=b.dataset.admSort,on=k===S.sort;b.setAttribute('aria-pressed',String(on));b.textContent=ADM_SORT[k]+(on?S.asc?' ↑':' ↓':'');b.setAttribute('aria-label',ADM_SORT[k]+(on?S.asc?', 작은·오래된 순':', 큰·최근 순':''))})}
 function list(){
   const L=$m('.adm-list');if(!L)return;
-  const rows=admFilter(S.rows,S.q,S.bans);
+  const rows=admSort(admFilter(S.rows,S.q,S.bans),S.sort,S.asc);
   L.innerHTML=rows.length?rows.map(r=>`<button class="adm-r" type="button" data-adm="sel" data-u="${esc(r.uid)}"><div class="adm-n"><span>${esc(r.nick||'(닉네임 없음)')}</span>${S.bans[r.uid]?'<em class="adm-ban">정지</em>':''}</div>
-<small>${r.id?'아이디 '+esc(r.id)+' · ':''}${esc(ago(r.t))} · ${r.plays}판 ${r.wins}승 · 서바이벌 ${r.sp}판 ${r.sw}승</small></button>`).join('')
+<small>${r.id?'아이디 <span class="adm-id">'+esc(r.id)+'</span> · ':''}가입 ${r.c?esc(day(r.c)):'이전 가입'} · 접속 ${esc(ago(r.t))}</small><small>${r.plays}판 ${r.wins}승 · 서바이벌 ${r.sp}판 ${r.sw}승</small></button>`).join('')
     :`<p class="mu">${S.rows.length?'찾는 회원이 없어요':'아직 회원이 없어요'}</p>`;
 }
 function member(B){
   const r=S.rows.find(x=>x.uid===S.sel);if(!r){S.sel=null;return draw()}
   const ban=S.bans[r.uid],self=r.uid===firebase.auth().currentUser?.uid;
   B.innerHTML=`<div class="adm-card"><h3>${esc(r.nick||'(닉네임 없음)')} ${ban?'<em class="adm-ban">정지</em>':''}</h3>
-<dl class="adm-kv"><dt>아이디</dt><dd>${esc(r.id||'아직 모름')}</dd><dt>회원 번호</dt><dd>${esc(r.uid.slice(0,8))}…</dd><dt>마지막 저장</dt><dd>${esc(when(r.t))} (${esc(ago(r.t))})</dd>
+<dl class="adm-kv"><dt>아이디</dt><dd>${esc(r.id||'아직 모름')}</dd><dt>회원 번호</dt><dd>${esc(r.uid.slice(0,8))}…</dd><dt>가입일</dt><dd>${r.c?esc(when(r.c)):'이전 가입(가입일 기록 전)'}</dd><dt>최근 접속</dt><dd>${esc(when(r.t))} (${esc(ago(r.t))})</dd>
 <dt>전체 기록</dt><dd>${r.plays}판 · ${r.wins}승 · 최고 ${r.best?r.best+'위':'—'}</dd><dt>서바이벌</dt><dd>${r.sp}판 · ${r.sw}승 · 최고 ${r.sb?r.sb+'위':'—'}</dd><dt>해 본 게임</dt><dd>${r.games}종</dd>
 ${ban?`<dt>정지 사유</dt><dd>${esc(ban.why)} · ${esc(when(ban.t))}</dd>`:''}</dl>
 ${self?'<p class="adm-note">관리자 본인 계정이에요. 정지·지우기는 막아 두었어요.</p>':ban
@@ -156,7 +168,8 @@ async function closeRoom(code){
   p.forEach(x=>b.delete(x.ref));k.forEach(x=>b.delete(x.ref));b.delete(r);await b.commit();
 }
 async function onClick(e){
-  const t=e.target.closest('[data-adm],[data-adm-tab]');if(!t||S.busy)return;
+  const t=e.target.closest('[data-adm],[data-adm-tab],[data-adm-sort]');if(!t||S.busy)return;
+  if(t.dataset.admSort){const k=t.dataset.admSort;S.asc=S.sort===k?!S.asc:false;S.sort=k;sorts();return list()}
   if(t.dataset.admTab){S.tab=t.dataset.admTab;S.sel=null;if(S.tab==='room')await loadRooms();return draw()}
   const a=t.dataset.adm;
   if(a==='close')return close();
