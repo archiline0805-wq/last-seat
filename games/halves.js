@@ -83,7 +83,16 @@ function hvMatch(R,ag){const tot=[0,0],log=[];let d=R()<.5?0:1;
   for(let r=0;r<HV_RN;r++){const g=hvDeal(R),m=ag[d].div(hvKn(g,d),R);if(!hvOk(m))throw new Error('잘못된 나누기 '+m);
     const left=!!ag[1-d].ch(hvKn(g,1-d),m,R),got=hvRound(g,d,m,left);tot[0]+=got[0];tot[1]+=got[1];log.push({d,m,left,got,g});d=1-d}
   const lastCh=1-log[HV_RN-1].d;return{w:hvWinner(tot,lastCh),tot,log,tie:tot[0]===tot[1]}}
-const EXPORT={HV_F,HV_G,HV_RN,HV_LO,HV_HI,HV_SEE,HV_MU,HV_BOT,HV_MIX,HV_DIV,HV_CH,HV_THINK,hvModel,hvThink,hvIn,hvCnt,hvOk,hvDeal,hvKn,hvEst,hvSum,hvFlip,hvEqSet,hvDivEq,hvLureBase,hvDivLure,hvDivOdd,hvChEV,hvChBig,hvChGood,hvLike,hvChInf,hvDivMC,hvMix,hvAgent,hvRound,hvWinner,hvMatch};
+// 판 기록: 판마다 보석 값 전부, 누가 어느 보석을 몰래 봤는지, 나눈 모양과 고른 쪽. log=hvMatch의 log 모양, nm=[이름0, 이름1]
+function hvReview(log,nm){
+  const o=[`몰래 본 보석: ( ) ${nm[0]} · [ ] ${nm[1]}`];
+  log.forEach((x,k)=>{const gem=i=>{const t='ABCDEF'[i]+fmt(x.g.v[i]);return x.g.see[0].includes(i)?`(${t})`:x.g.see[1].includes(i)?`[${t}]`:t},
+    pile=lf=>[...Array(HV_G).keys()].filter(i=>hvIn(x.m,i)===lf).map(gem).join(' ')||'없음';
+    o.push(`${k+1}판 ${nm[x.d]} 나눔 · ${nm[1-x.d]} ${x.left?'왼쪽':'오른쪽'} → ${nm[0]} ${fmt(x.got[0])} : ${nm[1]} ${fmt(x.got[1])}`);
+    o.push(`  왼쪽 ${pile(true)} | 오른쪽 ${pile(false)}`)});
+  return o;
+}
+const EXPORT={hvReview,HV_F,HV_G,HV_RN,HV_LO,HV_HI,HV_SEE,HV_MU,HV_BOT,HV_MIX,HV_DIV,HV_CH,HV_THINK,hvModel,hvThink,hvIn,hvCnt,hvOk,hvDeal,hvKn,hvEst,hvSum,hvFlip,hvEqSet,hvDivEq,hvLureBase,hvDivLure,hvDivOdd,hvChEV,hvChBig,hvChGood,hvLike,hvChInf,hvDivMC,hvMix,hvAgent,hvRound,hvWinner,hvMatch};
 // CORE END
 
 // 대사: 0 시작, 1 나눌 때, 2 고를 때, 3 더 받았을 때, 4 덜 받았을 때
@@ -163,7 +172,7 @@ LS.register({
   async play(ctx){
     const me=ctx.players[0],op=ctx.players[1],ag=hvAgent(op.type),line=k=>(HV_TALK[op.type]||HV_TALK.calc)[k];
     const nm=i=>i?op.name:'당신',ga=i=>i?jo(op.name,'이','가'):'당신이';
-    const tot=[0,0],hist=[];let d=ctx.R()<.5?0:1,r=0,g=null,m=0,kn=null,phase='',got=null,left=null,lastCh=-1;
+    const tot=[0,0],hist=[],log=[];let d=ctx.R()<.5?0:1,r=0,g=null,m=0,kn=null,phase='',got=null,left=null,lastCh=-1;
     ctx.body.innerHTML=`<div class="halves-wrap"><div class="halves-info"></div><div class="halves-piles"></div><div class="halves-msg"></div></div>`;
     const wrap=ctx.body.firstChild,info=wrap.querySelector('.halves-info'),piles=wrap.querySelector('.halves-piles'),msg=wrap.querySelector('.halves-msg');
     wrap.appendChild(ctx.talk);
@@ -210,7 +219,7 @@ LS.register({
       if(d===1)left=ctx.auto?(await ctx.wait(200),hvChInf(kn[0],m,ctx.R)):await myChoose();
       else{left=await think(()=>ag.ch(kn[1],m,ctx.R));if(ctx.R()<.5)await say(op.id,line(2))}
       await say(null,`${ga(1-d)} ${left?'왼쪽':'오른쪽'} 무더기를 가져갑니다.`);
-      got=hvRound(g,d,m,left);phase='show';tot[0]+=got[0];tot[1]+=got[1];lastCh=1-d;hist.push(got);draw();
+      got=hvRound(g,d,m,left);phase='show';tot[0]+=got[0];tot[1]+=got[1];lastCh=1-d;hist.push(got);log.push({d,m,left,got,g});draw();
       ctx.flash(`${fmt(got[0])} : ${fmt(got[1])}`,got[0]>got[1]?'good':got[0]<got[1]?'bad':'',`${r+1}판 공개`);
       await say(null,`공개합니다. 당신 ${fmt(got[0])}, ${op.name} ${fmt(got[1])}.`);
       if(got[0]!==got[1]&&ctx.R()<.6)await say(op.id,line(got[1]>got[0]?3:4));
@@ -226,7 +235,7 @@ LS.register({
     if(!ctx.auto)await ctx.input(res=>{ctx.bar.innerHTML='<button class="btn">결과 보기</button>';ctx.bar.firstChild.onclick=()=>res()});
     ctx.bar.innerHTML='';
     ctx.done({order:win?['me',op.id]:[op.id,'me'],score:{me:tot[0],[op.id]:tot[1]},unit:'점',note:tie?'합이 같아 마지막 판에 고른 사람이 이겼습니다.':undefined,
-      mine:[['보석 합',fmt(tot[0])],['상대 합',fmt(tot[1])],['더 받은 판',`${hist.filter(x=>x[0]>x[1]).length}/${HV_RN}`],['결과',win?'승리':'패배']]});
+      mine:[['보석 합',fmt(tot[0])],['상대 합',fmt(tot[1])],['더 받은 판',`${hist.filter(x=>x[0]>x[1]).length}/${HV_RN}`],['결과',win?'승리':'패배']],review:hvReview(log,['나',op.name])});
   }
 });
 })();

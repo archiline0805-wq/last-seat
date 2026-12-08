@@ -108,8 +108,15 @@ function fcGen(R,n=FC_N){
   }
   throw new Error('울타리 문제를 만들지 못함');
 }
+// 끝난 뒤 복기(글자 줄): 성공은 검산, 실패는 정답 고리 그림(. 점, --- | 선, 숫자는 보인 숫자)
+function fcReview(P,on,ok){const n=P.n,sh=P.clue.filter(k=>k>=0).length;
+  if(ok){const hit=P.clue.filter((k,c)=>k>=0&&fcCount(n,on,c)===k).length,L=fcLoop(n,on);return[`숫자 ${hit}/${sh}개 맞음 · 선 ${L?L.length:0}개가 고리 하나 ✓`]}
+  const H=(r,c)=>r*n+c,V=(r,c)=>(n+1)*n+r*(n+1)+c,out=['정답 고리 · 숫자는 그 칸 둘레의 선 수'];
+  for(let r=0;r<=n;r++){let a='.';for(let c=0;c<n;c++)a+=(P.sol[H(r,c)]?'---':'   ')+'.';out.push(a);
+    if(r<n){let b='';for(let c=0;c<=n;c++)b+=(P.sol[V(r,c)]?'|':' ')+(c<n?` ${P.clue[r*n+c]>=0?P.clue[r*n+c]:' '} `:'');out.push(b.trimEnd())}}
+  return out}
 const FC_ODDS=.55; // 봇이 풀 확률
-const EXPORT={FC_N,FC_T,FC_ODDS,FC_HARD,fcGraph,fcLoop,fcCheck,fcSolve,fcEasy,fcDeduce,fcRegionOk,fcGen,fcCount};
+const EXPORT={fcReview,FC_N,FC_T,FC_ODDS,FC_HARD,fcGraph,fcLoop,fcCheck,fcSolve,fcEasy,fcDeduce,fcRegionOk,fcGen,fcCount};
 // CORE END
 
 const mmss=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
@@ -205,7 +212,7 @@ LS.register({
     else{st=P.sol.slice();check();say('시간이 다 됐습니다. 정답은 이렇습니다.');
       if(ctx.auto)await ctx.wait(800);else await ctx.input(res=>{ctx.bar.innerHTML='<button class="btn">결과 보기</button>';ctx.bar.firstChild.onclick=()=>res()});}
     ctx.done({order:['me'],solved,score:{me:solved?s:0},unit:'초',note:'시간 안에 고리를 닫지 못했습니다.',
-      mine:[['남은 시간',solved?mmss(s):'0:00'],['판',`${n}×${n}`],['보인 숫자',P.clue.filter(k=>k>=0).length+'개'],['힌트',hintUsed?'씀':'안 씀']]});
+      mine:[['남은 시간',solved?mmss(s):'0:00'],['판',`${n}×${n}`],['보인 숫자',P.clue.filter(k=>k>=0).length+'개'],['힌트',hintUsed?'씀':'안 씀']],review:fcReview(P,st,solved)});
   }
 });
 })();

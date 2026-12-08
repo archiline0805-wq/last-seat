@@ -47,8 +47,13 @@ function knHint(S){ // {next:칸} 이어 갈 칸, 또는 {back:k} k칸 되돌리
   for(let k=S.path.length-1;k>=1;k--)if(knSolve(S.n,S.path.slice(0,k),S.bl))return{back:S.path.length-k};
   return{back:S.path.length-1};
 }
+// 끝난 뒤 복기(글자 줄): 성공은 검산, 실패는 ★에서 끝까지 가는 길 하나(숫자=밟는 차례, ×=못 가는 칸)
+function knReview(S,ok){const n=S.n,M=n*n-S.bl.length;
+  if(ok){const k=S.path.filter((x,j)=>j&&knMoves(n,S.path[j-1]).includes(x)).length;return[`밟은 칸 ${new Set(S.path).size}/${M} · 나이트 걸음 ${k}/${S.path.length-1} ✓`]}
+  const t=knSolve(n,[S.path[0]],S.bl);if(!t)return[]; // knNew가 이 길이 있는 판만 낸다
+  return['정답 길 · 숫자 = 밟는 차례(1이 ★) · ×는 못 가는 칸',...Array.from({length:n},(x,r)=>Array.from({length:n},(y,c)=>{const i=r*n+c;return S.bl.includes(i)?'  ×':String(t.indexOf(i)+1).padStart(3)}).join(''))]}
 const knSim=R=>({solved:R()<KN_BOT}); // 봇이 혼자 풀 확률
-const EXPORT={KN_BOT,knMoves,knSolve,knGreedy,knMaybe,knNew,knLegal,knMove,knUndo,knDone,knStuck,knHint,knSim};
+const EXPORT={knReview,KN_BOT,knMoves,knSolve,knGreedy,knMaybe,knNew,knLegal,knMove,knUndo,knDone,knStuck,knHint,knSim};
 // CORE END
 
 const KN='♞︎',mmss=t=>`${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`;
@@ -146,7 +151,7 @@ LS.register({
     ctx.bar.innerHTML='';
     await ctx.wait(1300);
     ctx.done({order:['me'],solved:ok,score:{me:ok?left:0},unit:'초',
-      mine:[['밟은 칸',`${S.path.length}/${M}`],['남은 시간',`${ok?left:0}초`],['힌트',hints?'안 씀':'1회']],
+      mine:[['밟은 칸',`${S.path.length}/${M}`],['남은 시간',`${ok?left:0}초`],['힌트',hints?'안 씀':'1회']],review:knReview(S,ok),
       note:ok?'':S.path.length>1?`${S.path.length}칸까지 밟았습니다. 다음엔 풀 수 있습니다.`:'시간이 다 됐습니다. 다음엔 풀 수 있습니다.'});
   }
 });

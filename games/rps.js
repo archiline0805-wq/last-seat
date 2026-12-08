@@ -70,7 +70,12 @@ function rpRank(S){return shuffle(S.P.slice(),S.R).sort((a,b)=>b.score-a.score).
 const rpDraw=S=>S.P[0].score===S.P[1].score;
 function rpSim(R,players){const S=rpNew(R,players);while(!S.over){rpDeclare(S,rpBotDecl(S,S.P[0]),rpBotDecl(S,S.P[1]));rpPlay(S,rpBotPlay(S,S.P[0]),rpBotPlay(S,S.P[1]))}
   const score={};for(const p of S.P)score[p.id]=p.score;return{order:rpRank(S),score}}
-const EXPORT={RP_N,RP_GOAL,RP_MAX,RP_STY,RP_K,rpBeat,rpWin,rpNew,rpDeclare,rpPlay,rpPost,rpGuess,rpVal,rpSoft,rpBotPlay,rpBotDecl,rpRank,rpDraw,rpSim};
+// 판 기록(12-08): 판마다 선언과 실제로 낸 손(거짓말은 ✗), 이긴 사람·점수. 숨은 것이 없어 한 줄씩 요약. nm(id)=부를 이름
+function rpReview(S,nm){
+  const [a,b]=S.P,h=(i,x)=>RP_N[x.p[i]]+(x.p[i]!==x.d[i]?'✗':'');
+  return[`말한 손(✗=말과 다르게 냄) · ${nm(a.id)} 대 ${nm(b.id)}`,...S.hist.map(x=>`${x.round}판 말 ${RP_N[x.d[0]]}·${RP_N[x.d[1]]} → 냄 ${h(0,x)}·${h(1,x)} · ${x.w<0?'비김':nm(S.P[x.w].id)+' +'+x.pts}`)].slice(0,40);
+}
+const EXPORT={RP_N,rpReview,RP_GOAL,RP_MAX,RP_STY,RP_K,rpBeat,rpWin,rpNew,rpDeclare,rpPlay,rpPost,rpGuess,rpVal,rpSoft,rpBotPlay,rpBotDecl,rpRank,rpDraw,rpSim};
 // CORE END
 
 // 손 그림(금색 선): 바위·보·가위
@@ -193,7 +198,7 @@ LS.register({
     if(!ctx.auto)await ctx.input(done=>{ctx.bar.innerHTML='<button class="btn">결과 보기</button>';ctx.bar.firstChild.onclick=()=>done()});
     ctx.bar.innerHTML='';
     ctx.done({order,score,unit:'점',draw,mine:[['점수',me.score],['말한 대로 이김',me.hon+'번'],['거짓말',me.lie+'번'],['상대 점수',op.score]],
-      note:`${S.round}판 · ${jo(O.name,'은','는')} 말한 대로 ${S.round-op.lie}번, 거짓 ${op.lie}번`});
+      note:`${S.round}판 · ${jo(O.name,'은','는')} 말한 대로 ${S.round-op.lie}번, 거짓 ${op.lie}번`,review:rpReview(S,id=>id==='me'?'나':I(id).name)});
   }
 });
 })();

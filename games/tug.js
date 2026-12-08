@@ -148,7 +148,16 @@ function tgSim(R,players){
   while(!tgOver(S)){tgGame(S);while(!S.G.end)tgStep(S,tgBot(S,0),tgBot(S,1))}
   const score={};for(const p of S.P)score[p.id]=p.wins;return{order:tgRank(S),score};
 }
-const EXPORT={TG_CH,TG_END,TG_WIN,TG_MAXG,TG_MAX,tgCap,TG_STY,TG_K,tgSt,tgNew,tgGame,tgOver,tgStep,tgNext,tgEv,tgV,tgH,tgEq,tgView,tgGuess,tgVals,tgBot,tgTalk,tgRank,tgSim};
+// 판 기록: 판마다 차례별로 건 칩 + 봇이 '칩 n개' 하고 말한 수와 실제로 건 수(h.say, 화면에서 붙임). N(id)=보일 이름
+function tgReview(S,N){
+  const nm=S.P.map(p=>N(p.id)),vw=t=>[...t].reduce((a,c)=>a+(c>'ÿ'?2:1),0),W=Math.max(...nm.map(vw)),pad=t=>t+' '.repeat(W-vw(t)),o=[];
+  S.games.forEach((e,g)=>{const hs=S.hist.filter(h=>h.g===g),sd=hs.filter(h=>h.say);
+    o.push(`${g+1}판 ${hs.length}차례 → ${e.winner==null?'아무도 못 당겨 다시':nm[e.winner]+' 승'}`);
+    for(let k=0;k<hs.length;k+=12)[0,1].forEach(i=>o.push(`  ${pad(nm[i])} ${hs.slice(k,k+12).map(h=>String(h.b[i]).padStart(2)).join(' ')}`));
+    if(sd.length)o.push(`  ${nm[sd[0].say.i]} 말한 수→건 수: ${sd.map(h=>h.say.n+'→'+h.b[h.say.i]).join(' ')}`)});
+  return o.map(l=>l.length>60?l.slice(0,59)+'…':l);
+}
+const EXPORT={tgReview,TG_CH,TG_END,TG_WIN,TG_MAXG,TG_MAX,tgCap,TG_STY,TG_K,tgSt,tgNew,tgGame,tgOver,tgStep,tgNext,tgEv,tgV,tgH,tgEq,tgView,tgGuess,tgVals,tgBot,tgTalk,tgRank,tgSim};
 // CORE END
 
 const TG_WINL={greedy:'역시 힘이 최고야.',safe:'아껴 둔 보람이 있네요.',calc:'계산대로입니다.',bluff:'봤지? 내 팔 힘.',loyal:'정직하게 당겼어요.',fox:'끝까지 숨겼지.',coward:'어, 어떻게 이겼지…'};
@@ -272,7 +281,7 @@ LS.register({
         // 상대도 바로 공개하지 않고 잠깐 고민(차례 띠에 '생각 중…') → 둘 다 고르면 공개
         ctx.picked(me.id);await ctx.think(op.id,700+ctx.R()*900);ctx.picked(op.id);ctx.bar.innerHTML='';
         const bids=[0,0];bids[mi]=x;bids[oi]=yb;
-        const r=tgStep(S,bids[0],bids[1]);
+        const r=tgStep(S,bids[0],bids[1]);if(talk.n!=null)S.hist[S.hist.length-1].say={i:oi,n:talk.n};
         drawRv([x,yb],r.pull);drawSc();drawRope();q('.tug-gd').textContent='';
         if(r.pull!=null){rope.classList.remove('tug-jerk');void rope.offsetWidth;rope.classList.add('tug-jerk')}
         await ctx.wait(350);
@@ -300,7 +309,7 @@ LS.register({
     await ctx.wait(1600);
     if(!ctx.auto)await ctx.input(res=>{ctx.bar.innerHTML='<button class="btn">결과 보기</button>';ctx.bar.firstChild.onclick=()=>res()});
     ctx.bar.innerHTML='';
-    ctx.done({order,score,unit:'승',mine:[['이긴 판',me.wins+'판'],['당긴 횟수',me.pulls+'번'],['상대 이긴 판',op.wins+'판']],note:`${jo(nm,'이','가')} 한 번에 건 칩은 평균 ${avg}개였습니다.`});
+    ctx.done({order,score,unit:'승',mine:[['이긴 판',me.wins+'판'],['당긴 횟수',me.pulls+'번'],['상대 이긴 판',op.wins+'판']],note:`${jo(nm,'이','가')} 한 번에 건 칩은 평균 ${avg}개였습니다.`,review:tgReview(S,id=>id===me.id?'나':nm)});
   }
 });
 })();

@@ -114,7 +114,14 @@ function bxSim(R,players){
     while(!M.res){const i=bxBotOpen(S,M,M.opener);if(i<0)bxStop(S,M);else bxOpen(S,M,i)}}
   const score={};for(const p of S.P)score[p.id]=p.chips;return{order:bxRank(S).order,score};
 }
-const EXPORT={BX_SETS,BX_VALS,BX_BONUS,BX_LINES,BX_LN,BX_TY,BX_K,bxNew,bxDeal,bxHide,bxOpen,bxStop,bxTrust,bxBelief,bxGains,bxBotOpen,bxBotHide,bxHabit,bxLine,bxRank,bxSim};
+// 판 기록(12-08): 세트마다 숨긴 사람·힌트 줄(참·거짓)·결과와 상자 숫자 3×3(폭탄 *x*, 연 상자 (x)). nm(id)=부를 이름
+function bxReview(S,nm){
+  const L=['폭탄 *3* · 연 상자 (3) · 나머지 3'];
+  for(const h of S.hist){L.push(`${h.set+1}세트 ${nm(h.hider)} 숨김 · 힌트 ${BX_LN[h.hint]} ${h.truth?'참':'거짓'} · ${nm(h.opener)} ${h.kind==='boom'?'폭탄':h.kind==='stop'?'멈춤':'다 엶'} +${h.gain}`);
+    for(let r=0;r<3;r++)L.push('   '+[0,1,2].map(c=>{const i=r*3+c,v=h.vals[i];return i===h.bomb?`*${v}*`:h.open.includes(i)?`(${v})`:` ${v} `}).join(' '))}
+  return L.slice(0,40);
+}
+const EXPORT={BX_SETS,bxReview,BX_VALS,BX_BONUS,BX_LINES,BX_LN,BX_TY,BX_K,bxNew,bxDeal,bxHide,bxOpen,bxStop,bxTrust,bxBelief,bxGains,bxBotOpen,bxBotHide,bxHabit,bxLine,bxRank,bxSim};
 // CORE END
 
 const BOMB=`<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="14" r="7" fill="currentColor"/><path d="M15 8.5l2-2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M17.5 5.5q1.5-2 3.5-1" fill="none" stroke="#e0b65a" stroke-width="1.6" stroke-linecap="round"/><circle cx="8.6" cy="11.6" r="1.6" fill="#fff" opacity=".35"/></svg>`;
@@ -277,7 +284,7 @@ LS.register({
     ctx.bar.innerHTML='';
     const oh=S.hist.filter(h=>h.hider===op.id);
     ctx.done({order:rk.order,draw:rk.draw,score,unit:'칩',mine:[['칩',me.chips],['상자에서 번 칩',me.got],['폭탄 연 횟수',me.booms+'번'],['상대 칩',op.chips]],
-      note:`${oi.name}의 힌트: 참 ${oh.filter(h=>h.truth).length}번 · 거짓 ${oh.filter(h=>!h.truth).length}번`});
+      note:`${oi.name}의 힌트: 참 ${oh.filter(h=>h.truth).length}번 · 거짓 ${oh.filter(h=>!h.truth).length}번`,review:bxReview(S,id=>id==='me'?'나':oi.name)});
   }
 });
 })();

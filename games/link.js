@@ -73,8 +73,14 @@ function lkCheck(P,paths){
   })&&seen.size===n*n;
 }
 const lkSize=R=>R()<.35?5:6;
+// 끝난 뒤 복기(글자 줄): 성공은 검산, 실패는 정답 격자(같은 숫자끼리 한 선, [ ]는 점)
+function lkReview(P,paths,ok){const n=P.n,K=P.pairs.length;
+  if(ok){const all=paths.flat(),u=new Set(all).size,k=P.pairs.filter((ab,j)=>{const p=paths[j]||[];return p.length>1&&ab.includes(p[0])&&ab.includes(p[p.length-1])&&p[0]!==p[p.length-1]}).length;
+    return[`이은 쌍 ${k}/${K} · 채운 칸 ${u}/${n*n} · 겹친 칸 ${all.length-u} ✓`]}
+  const own=[],end=new Set(P.pairs.flat());P.sol.forEach((p,k)=>p.forEach(c=>own[c]=k+1));
+  return['정답 · 같은 숫자끼리 한 선 · [ ]는 점',...Array.from({length:n},(x,r)=>Array.from({length:n},(y,c)=>end.has(r*n+c)?`[${own[r*n+c]}]`:` ${own[r*n+c]} `).join('').trimEnd())]}
 const lkOdds=n=>n===5?.7:.55; // 봇이 풀 확률
-const EXPORT={LK_T,lkNb,lkAdj,lkGen,lkCount,lkShort,lkCheck,lkSize,lkOdds};
+const EXPORT={lkReview,LK_T,lkNb,lkAdj,lkGen,lkCount,lkShort,lkCheck,lkSize,lkOdds};
 // CORE END
 
 const mmss=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
@@ -199,7 +205,7 @@ LS.register({
     else{paths=P.sol.map(p=>p.slice());draw();say('시간이 다 됐습니다. 정답은 이렇습니다.');
       if(ctx.auto)await ctx.wait(800);else await ctx.input(res=>{ctx.bar.innerHTML='<button class="btn">결과 보기</button>';ctx.bar.firstChild.onclick=()=>res()});}
     ctx.done({order:['me'],solved,score:{me:solved?s:0},unit:'초',note:'시간 안에 판을 다 채우지 못했습니다.',
-      mine:[['남은 시간',solved?mmss(s):'0:00'],['채운 칸',`${got}/${n*n}`],['이은 쌍',`${gotK}/${K}`],['힌트',hintUsed?'씀':'안 씀']]});
+      mine:[['남은 시간',solved?mmss(s):'0:00'],['채운 칸',`${got}/${n*n}`],['이은 쌍',`${gotK}/${K}`],['힌트',hintUsed?'씀':'안 씀']],review:lkReview(P,paths,solved)});
   }
 });
 })();

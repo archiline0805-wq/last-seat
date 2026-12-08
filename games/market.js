@@ -211,7 +211,11 @@ LS.register({
       ctx.bar.innerHTML='';
     }
     const score={};for(const p of S.P)score[p.id]=p.chips;
-    ctx.done({order:mkRank(S),score,unit:'칩',mine:[['칩',me.chips],['팔린 상자',me.sold+'개'],['안 팔림',me.unsold+'개'],['매출',me.earn]]});
+    // 판 기록: 라운드마다 손님 수·마감가, 각자 몰래 낸 상자(물건 첫 글자+값, x = 안 팔림)
+    const RN=id=>id==='me'?'나':info(id).name,wrap=(h,a)=>a.reduce((o,x)=>{const l=o[o.length-1];if((l+' '+x).length>60)o.push('   '+x);else o[o.length-1]=l+' '+x;return o},[h]);
+    const review=['상자: 물건 첫 글자+값, x = 안 팔림, 쉼 = 안 냄',...S.hist.flatMap((r,i)=>[`${i+1}R 손님 ${MK_NAME.map((n,g)=>n+' '+r.cust[g]).join(' ')} · 마감가 ${r.cut.map(c=>c||'−').join('/')}`,
+      ...wrap('  ',S.P.map(p=>`${RN(p.id)} ${r.box[p.id].map(x=>MK_NAME[x.g][0]+x.p+(r.lines[x.g].some(y=>y.id===p.id&&y.p===x.p&&y.got>=0)?'':'x')).join(' ')||'쉼'} ·`)).map((l,j,a)=>j===a.length-1?l.replace(/ ·$/,''):l)])];
+    ctx.done({order:mkRank(S),score,unit:'칩',review,mine:[['칩',me.chips],['팔린 상자',me.sold+'개'],['안 팔림',me.unsold+'개'],['매출',me.earn]]});
   }
 });
 })();

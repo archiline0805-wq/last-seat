@@ -111,7 +111,7 @@ LS.register({
     const drawPrice=(v,b,sold)=>{pv.className='dutch-pv'+(sold?' dutch-sold':'');pv.innerHTML=v?`<b>${v}</b>칩`:'<b>-</b>';bar.style.width=(b?Math.max(0,v/b.start*100):0)+'%'};
     // 말 한 줄 뒤엔 읽을 틈(0.9초 + 글자당 0.04초)
     const line=async(id,t)=>{ctx.say(id,t);await ctx.wait(900+40*t.length)};
-    drawPs();
+    const log=[];drawPs();
     ctx.card({kick:'GAME 04',big:'떨이 경매',sm:`상자 ${S.rounds}개 · 칩 ${DU_START}개로 시작`});
     await ctx.wait(1900);
     await line(null,`이번 판 주머니에는 폭탄 ${S.nb}개, 왕보석 ${S.nc}개가 섞여 있습니다.`);
@@ -144,7 +144,7 @@ LS.register({
         if(winner)break;
       }
       ctx.bar.innerHTML='';ctx.hint('');ctx.turn(null,winner?`${info(winner).name} 낙찰`:'유찰');
-      const r=duPlay(S,winner?{[winner]:price}:{});
+      const r=duPlay(S,winner?{[winner]:price}:{});log.push({k,r,th});
       if(r.winner){drawPrice(r.price,b,1);
         ctx.flash('낙찰',r.winner==='me'?'good':'',`${info(r.winner).name} · 칩 ${r.price}개`);await ctx.wait(1200);
         bx.innerHTML=BOXV(b,1);drawPs(r);note.textContent=`보석 합 ${fmt(r.val)}`; // 낙찰 뒤 잠깐 두고 상자를 연다(칸의 보석 점수도 그때)
@@ -160,7 +160,11 @@ LS.register({
       ctx.bar.innerHTML='';
     }
     const order=duRank(S),score={};for(const p of S.P)score[p.id]=duScore(p);
-    ctx.done({order,score,unit:'점',mine:[['남은 칩',me.chips],['보석',me.tre],['산 상자',me.won+'개'],['쓴 칩',me.paid]]});
+    // 판 기록: 상자 속 보석(괄호 = 안 보이던 것)·낙찰, 봇마다 몰래 정해 둔 '이 값이면 누른다'(− = 안 누름)
+    const RN=id=>id==='me'?'나':info(id).name,wrap=(h,a)=>a.reduce((o,x)=>{const l=o[o.length-1];if((l+' '+x).length>60)o.push('   '+x);else o[o.length-1]=l+' '+x;return o},[h]);
+    const review=log.flatMap(({k,r,th})=>[`${k}R 보석 ${r.t.map((v,i)=>r.show.includes(i)?v:`(${v})`).join(' ')} = ${fmt(r.val)} · ${r.winner?`${RN(r.winner)} ${r.price}칩`:'유찰'}`,
+      ...wrap('   누를 값:',S.P.filter(p=>!p.me).map(p=>`${RN(p.id)} ${th[p.id]||'−'}`))]);
+    ctx.done({order,score,unit:'점',mine:[['남은 칩',me.chips],['보석',me.tre],['산 상자',me.won+'개'],['쓴 칩',me.paid]],review});
   }
 });
 })();

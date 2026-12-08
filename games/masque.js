@@ -59,10 +59,12 @@ function mqPlay(S,visits,steal){
     if(v.chips>0){v.chips--;th.pouch++;v.robbed++;res.rob=v.id;
       // 털린 사람만 안다: 이번에 나를 찾아온 사람 중 맞방문하지 않은 누군가가 도둑
       const cand=vis[v.id].filter(id=>!paired(id)&&!mqSafe(S,v,mqById(S,id)));for(const id of cand)S.sus[v.id][id]+=1/cand.length;
+      if(cand.length===1)S.know[v.id][cand[0]]='thief'; // 용의자가 하나뿐이면 털린 사람은 확실히 안다(12-08 벌주기)
       // 모두가 안다: 이번에 맞방문한 사람은 이번 도둑질을 하지 않았다
       for(const o of act){if(o===v)continue;const c2=act.filter(q=>q!==o&&!paired(q.id)&&!mqSafe(S,o,q));for(const q of c2)S.sus[o.id][q.id]+=.15/c2.length}}}
   const d=act.find(p=>p.role==='det');
   if(d){const q=mqById(S,visits[d.id]);S.know[d.id][q.id]=q.role==='thief'?'thief':'ok';res.det={id:q.id,thief:q.role==='thief'}}
+  (S.log=S.log||[]).push({k:S.round+1,v:{...visits},steal:th?th.id:null,rob:res.rob});
   S.round++;return res;
 }
 // 투표 전 한마디(공개): 손님은 가장 의심하는 사람, 탐정은 아는 도둑, 도둑은 남을 민다. 없으면 null
@@ -80,7 +82,7 @@ function mqClaims(S){
 const MQ_FOLLOW={greedy:.2,safe:.3,calc:.25,bluff:.1,loyal:.4,fox:.1,coward:.6};
 function mqVote(S,p,claims){
   const R=S.R,T=mqOthers(S,p),k=mqThiefKnown(S,p);
-  if(k&&p.role==='det')return k;
+  if(k&&p.role!=='thief')return k; // 확실히 아는 도둑은 성격과 상관없이 찍는다(12-08: 여우가 잘나가는 사람을 찍어 83%였다)
   const sus=T.filter(q=>!mqSafe(S,p,q)),pool=sus.length?sus:T,said=id=>Object.entries(claims).filter(([a,b])=>b===id&&a!==p.id).length;
   if(p.role==='thief')return mqTop(shuffle(pool,R),q=>said(q.id)+R()).id;
   if(p.type==='fox'&&R()<.3)return mqTop(shuffle(pool,R),q=>q.chips).id; // 수상한 사람보다 잘나가는 사람
@@ -97,6 +99,7 @@ function mqAccuse(S,votes){
     const d=act.find(p=>p.role==='det');if(d){d.chips+=MQ_DET;res.det=d.id} // 탐정 보너스
     for(const p of S.P)S.know[p.id][q.id]='thief';
   }else{q.chips+=MQ_FALSE;q.clear=true}
+  (S.log=S.log||[]).push({vote:1,k:S.round,v:{...votes},who:res.who,thief:res.thief});
   return res;
 }
 const mqScore=p=>p.chips+(p.role==='thief'&&!p.out?p.pouch*2:0); // 끝까지 안 잡힌 도둑은 훔친 칩을 2배로
@@ -107,7 +110,15 @@ function mqSim(R,players){
     if(mqVoteNow(S)){const c=mqClaims(S),vt={};for(const p of mqAct(S))vt[p.id]=mqVote(S,p,c);mqAccuse(S,vt)}}
   return S;
 }
-const EXPORT={mqOver,mqBotSteal,MQ_ROUNDS,MQ_START,MQ_FALSE,MQ_DET,MQ_VOTE,mqNew,mqAct,mqOthers,mqBotVisit,mqPlay,mqClaims,mqVote,mqAccuse,mqVoteNow,mqScore,mqRank,mqSim,mqSafe};
+// 판 기록(12-08): 가면, 라운드마다 누가 누구를 몰래 찾아갔는지(도둑이 훔친 방문 표시), 고발 때 누가 누구를 찍었는지. nm(id)=부를 이름
+const mqWrap=(head,items)=>{const L=[];let cur=head;for(const it of items){if((cur+' '+it).length>60){L.push(cur);cur='   '+it}else cur+=' '+it}L.push(cur);return L};
+function mqReview(S,nm){
+  const th=S.P.find(p=>p.role==='thief'),d=S.P.find(p=>p.role==='det'),L=[`도둑 ${nm(th.id)} · 탐정 ${nm(d.id)} · 나머지 손님`];
+  for(const x of S.log||[])L.push(...(x.vote?mqWrap(`${x.k}R 고발`,[...Object.entries(x.v).filter(([,t])=>t).map(([a,t])=>`${nm(a)}→${nm(t)}`),`⇒ ${x.who?nm(x.who)+(x.thief?' 도둑':' 손님'):'표 갈림'}`])
+    :mqWrap(`${x.k}R`,Object.entries(x.v).map(([a,t])=>`${nm(a)}→${nm(t)}${a===x.steal&&x.rob?'(훔침)':''}`))));
+  return L.length>40?[...L.slice(0,39),`(뒤 ${L.length-39}줄 생략)`]:L;
+}
+const EXPORT={mqReview,mqOver,mqBotSteal,MQ_ROUNDS,MQ_START,MQ_FALSE,MQ_DET,MQ_VOTE,mqNew,mqAct,mqOthers,mqBotVisit,mqPlay,mqClaims,mqVote,mqAccuse,mqVoteNow,mqScore,mqRank,mqSim,mqSafe};
 // CORE END
 
 const MQ_ROLE={thief:'도둑',det:'탐정',guest:'손님'};
@@ -257,7 +268,7 @@ button.masque-p[aria-pressed="true"]{border-color:var(--gold2);box-shadow:0 0 0 
     await line(null,thief.out?'도둑이 잡혀 무도회가 끝났습니다.':`끝까지 숨은 도둑은 ${jo(dn(thief.id),'이었','였')}습니다. 훔친 칩 ${thief.pouch}개를 2배로 셉니다.`);
     await next('결과 보기');
     const score={};for(const p of S.P)score[p.id]=mqScore(p);
-    ctx.done({order:mqRank(S),score,unit:'칩',mine:[['칩',mqScore(me)],['내 가면',MQ_ROLE[me.role]],['맞방문',me.pairs+'번'],['도둑맞음',me.robbed+'번']]});
+    ctx.done({order:mqRank(S),score,unit:'칩',mine:[['칩',mqScore(me)],['내 가면',MQ_ROLE[me.role]],['맞방문',me.pairs+'번'],['도둑맞음',me.robbed+'번']],review:mqReview(S,id=>id==='me'?'나':nm(id))});
   }
 });
 })();

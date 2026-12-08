@@ -45,8 +45,16 @@ function mgCount(s){ // 조각을 빈칸에 넣는 모든 방법 중 합이 다 
     g[s.holes[k]]=null};
   go(0);return cnt;
 }
+// 끝난 뒤 복기(글자 줄): 푼 판은 검산, 못 푼 판은 정답 격자([ ]는 빈칸이던 곳). 못 가 본 판은 숨긴다('같은 문제 다시'에서 처음 보게)
+function mgReview(S){const out=[];
+  S.st.forEach((s,k)=>{if(k>S.k)return;
+    if(k<S.k){const L=mgLines(s.n).map(l=>l.reduce((a,i)=>a+s.sol[i],0)),u=a=>[...new Set(a)].join('/');
+      out.push(`${k+1}단계 ✓ 가로 ${u(L.slice(0,s.n))} · 세로 ${u(L.slice(s.n,2*s.n))} · 대각 ${u(L.slice(2*s.n))}`);return}
+    out.push(`${k+1}단계 정답 · 목표 합 ${s.target} · [ ]는 빈칸이던 곳`);
+    for(let r=0;r<s.n;r++)out.push([...Array(s.n).keys()].map(c=>{const i=r*s.n+c,v=String(s.sol[i]).padStart(2);return s.holes.includes(i)?`[${v}]`:` ${v} `}).join('').trimEnd())});
+  return out}
 const mgSim=R=>({solved:R()<MG_BOT}); // 봇이 혼자 풀 확률
-const EXPORT={mgSim,MG_T,MG_BOT,MG_HOLES,mgSquare,mgLeft,mgStage,mgNew,mgLines,mgSums,mgSolved,mgFree,mgPut,mgHint,mgNext,mgCount};
+const EXPORT={mgReview,mgSim,MG_T,MG_BOT,MG_HOLES,mgSquare,mgLeft,mgStage,mgNew,mgLines,mgSums,mgSolved,mgFree,mgPut,mgHint,mgNext,mgCount};
 // CORE END
 
 const mmss=t=>`${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`;
@@ -163,7 +171,7 @@ LS.register({
     ctx.say(null,ok?'두 판을 모두 풀었습니다. 재도전 성공입니다.':'시간이 다 됐습니다.');
     await ctx.wait(1300);
     ctx.done({order:['me'],solved:ok,score:{me:ok?left:0},unit:'초',
-      mine:[['푼 판',`${Math.min(S.k,N)}/${N}`],['남은 시간',`${ok?left:0}초`],['힌트',hints?'안 씀':'1회']],
+      mine:[['푼 판',`${Math.min(S.k,N)}/${N}`],['남은 시간',`${ok?left:0}초`],['힌트',hints?'안 씀':'1회']],review:mgReview(S),
       note:ok?'':S.k?`${Math.min(S.k,N)}판까지 풀었습니다. 다음엔 풀 수 있습니다.`:'시간이 다 됐습니다. 다음엔 풀 수 있습니다.'});
   }
 });

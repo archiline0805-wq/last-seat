@@ -129,7 +129,15 @@ function tfPlay(S,picks){
 }
 const tfRank=S=>shuffle(S.P.slice(),S.R).sort((a,b)=>b.chips-a.chips||b.fit-a.fit).map(p=>p.id);
 function tfSim(R,players){const S=tfNew(R,players);while(S.round<TF_ROUNDS){tfDeal(S);tfTalk(S,0);tfTalk(S,1);const k={};for(const p of S.P)k[p.id]=tfBot(S,p);tfPlay(S,k)}return S}
-const EXPORT={TF_ROUNDS,TF_START,TF_NT,TF_PEN,TF_V1R,tfRep,tfV,tfNew,tfDeal,tfOdds,tfPred,tfDist,tfBot,tfTalk,tfSay,tfPlay,tfRank,tfSim,tfTop};
+// 판 기록(12-08): 라운드마다 테이블(정원·칩)과 앉은 사람·결과, "나는 ○번" 말을 지켰는지(✓·✗). nm(id)=부를 이름
+function tfReview(S,nm){
+  const L=['테이블: 번호 정원석 칩 · 딱=딱 맞음 · 말 ✓지킴 ✗안 지킴'];
+  S.hist.forEach((h,r)=>{const items=h.T.map((t,k)=>`${k+1}번 ${t.c}석${t.v}칩:${h.res[k].ids.map(nm).join(',')||'빈'} ${{fit:'딱',over:'넘침',under:'모자람'}[h.res[k].st]}`),
+    said=Object.entries(h.ann).map(([id,k])=>`${nm(id)} ${k+1}번${tfById(S,id).picks[r]===k?'✓':'✗'}`);
+    let cur=`${r+1}R`;for(const it of[...items,...(said.length?['말:',...said]:[])]){if((cur+' '+it).length>60){L.push(cur);cur='   '+it}else cur+=' '+it}L.push(cur)});
+  return L.slice(0,40);
+}
+const EXPORT={TF_ROUNDS,tfReview,TF_START,TF_NT,TF_PEN,TF_V1R,tfRep,tfV,tfNew,tfDeal,tfOdds,tfPred,tfDist,tfBot,tfTalk,tfSay,tfPlay,tfRank,tfSim,tfTop};
 // CORE END
 
 // 봇 말(15자 안팎, 성격대로): 선언 n=번호, v=1인당 칩
@@ -296,7 +304,7 @@ button.tablefit-t{cursor:pointer}button.tablefit-t:active{transform:scale(.96)}
       ctx.bar.innerHTML='';
     }
     const score={};for(const p of S.P)score[p.id]=p.chips;
-    ctx.done({order:tfRank(S),score,unit:'칩',mine:[['칩',me.chips],['딱 맞음',me.fit+'번'],['넘침',me.over+'번'],['말한 대로',me.made?`${me.kept}/${me.made}`:'-']]});
+    ctx.done({order:tfRank(S),score,unit:'칩',mine:[['칩',me.chips],['딱 맞음',me.fit+'번'],['넘침',me.over+'번'],['말한 대로',me.made?`${me.kept}/${me.made}`:'-']],review:tfReview(S,id=>id==='me'?'나':info(id).name)});
   }
 });
 })();

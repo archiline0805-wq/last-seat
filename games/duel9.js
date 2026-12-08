@@ -72,7 +72,13 @@ function d9Bot(S,p){
 }
 function d9Rank(S){return shuffle(S.P.slice(),S.R).sort((a,b)=>b.score-a.score||b.won-a.won).map(p=>p.id)}
 function d9Sim(R,players){const S=d9New(R,players);while(S.round<D9_N)d9Play(S,d9Bot(S,S.P[0]),d9Bot(S,S.P[1]));const score={};for(const p of S.P)score[p.id]=p.score;return{order:d9Rank(S),score}}
-const EXPORT={D9_N,D9_STY,D9_K,d9New,d9Val,d9Play,d9RankCard,d9Bot,d9Guess,d9Hands,d9Rank,d9Sim};
+// 판 기록(결과 화면 '판 기록 보기'): 판마다 상금과 두 사람이 낸 카드. N(id)=보일 이름(나는 '나')
+function d9Review(S,N){
+  const[a,b]=S.P;
+  return[...S.hist.map(h=>`${h.round}판 상금${String(h.V).padStart(3)}  ${N(a.id)} ${h.cards[a.id]} : ${N(b.id)} ${h.cards[b.id]}  → ${h.winner?N(h.winner):'같은 수'}`),
+    `상금 합 ${N(a.id)} ${a.score} : ${N(b.id)} ${b.score}`];
+}
+const EXPORT={D9_N,D9_STY,D9_K,d9New,d9Val,d9Play,d9RankCard,d9Bot,d9Guess,d9Hands,d9Rank,d9Sim,d9Review};
 // CORE END
 
 const LINES={greedy:['큰 상금은 내 거야.','다 이길 거야.'],safe:['작은 건 양보할게요.','아껴 두는 중이에요.'],calc:['남은 카드를 세고 있습니다.','순서대로 갑니다.'],
@@ -194,7 +200,7 @@ LS.register({
     await ctx.wait(1600);
     if(!ctx.auto)await ctx.input(res=>{ctx.bar.innerHTML='<button class="btn">결과 보기</button>';ctx.bar.firstChild.onclick=()=>res()});
     ctx.bar.innerHTML='';
-    ctx.done({order,score,unit:'점',mine:[['상금',me.score],['이긴 판',me.won+'판'],['상대 상금',op.score]],note:`${oi.name}의 카드: ${op.used.join(' · ')}`});
+    ctx.done({order,score,unit:'점',mine:[['상금',me.score],['이긴 판',me.won+'판'],['상대 상금',op.score]],note:`${oi.name}의 카드: ${op.used.join(' · ')}`,review:d9Review(S,id=>id===me.id?'나':oi.name)});
   }
 });
 })();

@@ -15,14 +15,20 @@ const blOver=S=>S.round>=BL_ROUNDS;
 function blTrue(S,q,c,N){
   const cnt=Array(10).fill(4);for(const x of q.hand)cnt[x]--;for(const x of S.shown)cnt[x]--;
   let pool=0,lo=0;for(let v=1;v<=9;v++){const m=Math.max(0,cnt[v]);pool+=m;if(v<N)lo+=m}
-  // 겁쟁이는 한 사람이 같은 큰 숫자(7 이상)를 세 번째 부르면 다시 센다: 앞의 말(안 뒤집힘)이 다 참이려면 처음 카드(손 + 낸 k장)에
-  // 그 숫자 이상이 k+1장 있어야 한다(초기하분포). 예전엔 지금 손만 봐서 '늘 7 이상'이 겁쟁이 판 66%였다(2026-12-07)
-  const k0=q.type==='coward'&&N>=7?S.log.filter(x=>x.c===c.id&&!x.doubt&&x.N===N).length:0,k=k0>=2?k0:0,m=c.hand.length+k,hi=pool-lo;
+  const hi=pool-lo;if(!hi)return 0; // 남은 카드에 N 이상이 하나도 없으면 확실히 거짓(12-08 벌주기: 모든 성격이 의심)
+  // 겁쟁이는 한 사람이 큰 숫자(7 이상)를 세 번째 부르면 다시 센다: 앞의 말(안 뒤집힘)이 다 참이려면 처음 카드(손 + 낸 k장)에
+  // 그 숫자 이상이 k+1장 있어야 한다(초기하분포). 예전엔 지금 손만 봐서 '늘 7 이상'이 겁쟁이 판 66%였다(2026-12-07).
+  // 12-08: 같은 숫자만 세던 것을 '그 숫자 이상'으로 넓힘 — 9·8·7로 내려 부르는 '늘 3 부풀리기'가 겁쟁이 판 45%였다.
+  // 12-08: 봇끼리는 서로 성격(이름)을 알아 말버릇으로 판단하고, 처음 보는 사람(나)의 큰 말은 모든 봇이 세어 본다.
+  // 기억 정확도가 성격마다 다르다(BL_MEM, 계산은 다·욕심은 흐리게). 셈으로 거의 불가능하면(BL_LOW 밑) 평판으로 봐주지 않는다.
+  // (모든 성격이 봇의 말까지 세게 해 보니 봇끼리 헛의심이 늘어 8명 판 1등 칩이 커지고 생각하는 전략이 15.7→11%로 떨어졌다)
+  const mem=c.me?BL_MEM[q.type]??.8:1,k0=(c.me||q.type==='coward')&&N>=7?S.log.filter(x=>x.c===c.id&&!x.doubt&&x.N>=N&&(mem>=1||S.R()<mem)).length:0,k=k0>=2?k0:0,m=c.hand.length+k;
   const Cb=(n,r)=>{if(r<0||r>n)return 0;let x=1;for(let i=0;i<r;i++)x=x*(n-i)/(i+1);return x};
   let A=0;for(let j=k+1;j<=m;j++)A+=Cb(hi,j)*Cb(lo,m-j);A/=Cb(pool,m)||1;
   const H=(c.truths+.4)/(c.lies+c.truths+1); // H: 뒤집힌 기록으로 본 '정직할 믿음'(처음 0.4, 참이 드러날수록 오름)
-  return A+(1-A)*H;
+  return c.me&&A<BL_LOW?A:A+(1-A)*H;
 }
+const BL_MEM={calc:1,coward:1,fox:.9,safe:.9,loyal:.9,bluff:.8,greedy:.7},BL_LOW=.1;
 // 받는 사람 버릇: 두 번 넘게 판정했는데 한 번도 의심 안 함 = 잘 믿음, 늘 의심 = 잘 의심함
 const blSoft=q=>BL_SOFT.includes(q.type)&&!q.me||q.jq>=2&&!q.dq,blHard=q=>q.jq>=2&&q.dq===q.jq;
 // 봇이 받는 쪽일 때: 의심했을 때 기대 칩 − 믿었을 때 기대 칩 > 성격 기준 이면 의심(짠돌이·의리 1.5→1, 2026-12-07: '늘 7 이상'이 노아·케이 판 42%)
@@ -63,7 +69,13 @@ function blPlay(S,card,N,doubt){
   return res;
 }
 function blRank(S){return shuffle(S.P.slice(),S.R).sort((a,b)=>b.chips-a.chips||a.lies-b.lies).map(p=>p.id)}
-const EXPORT={BL_ROUNDS,BL_START,BL_HAND,BL_PAY,blNew,blWho,blResp,blOver,blTrue,blBotDoubt,blBotClaim,blPlay,blRank};
+// 판 기록(12-08): 차례마다 엎은 카드(믿어 준 말은 판 도중 안 보임)·참거짓·판정, 끝에 남은 카드. nm(id)=부를 이름
+function blReview(S,nm){
+  const L=S.log.map((x,i)=>`${Math.floor(i/S.P.length)+1}바퀴 ${nm(x.c)}→${nm(x.q)} "${x.N} 이상" 카드 ${x.card} ${x.truth?'참':'거짓'} · ${x.doubt?'의심':'믿음'}`);
+  L.push('남은 카드: '+S.P.map(p=>nm(p.id)+' '+p.hand.join(' ')).join(' · '));
+  return L.slice(0,40);
+}
+const EXPORT={BL_ROUNDS,blReview,BL_START,BL_HAND,BL_PAY,blNew,blWho,blResp,blOver,blTrue,blBotDoubt,blBotClaim,blPlay,blRank};
 // CORE END
 
 const LINES={greedy:['이번엔 크게 부른다.','내 카드는 늘 높지.'],safe:['있는 그대로 말할게요.','정직이 제일 싸요.'],calc:['숫자는 거짓말을 안 하죠.','남은 카드를 세 봤습니다.'],
@@ -201,7 +213,7 @@ LS.register({
       ctx.bar.innerHTML='';
     }
     const order=blRank(S),score={};for(const p of S.P)score[p.id]=p.chips;
-    ctx.done({order,score,unit:'칩',mine:[['남은 칩',me.chips],['의심 승부 이김',me.won+'번'],['의심 승부 짐',me.lost+'번'],['거짓 들킴',me.lies+'번']]});
+    ctx.done({order,score,unit:'칩',mine:[['남은 칩',me.chips],['의심 승부 이김',me.won+'번'],['의심 승부 짐',me.lost+'번'],['거짓 들킴',me.lies+'번']],review:blReview(S,id=>id==='me'?'나':info(id).name)});
   }
 });
 })();

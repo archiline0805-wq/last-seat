@@ -87,6 +87,7 @@ function hdSettle(S){
     }
   }
   for(const id of new Set(res.pots.flatMap(x=>x.ids)))S.P.find(p=>p.id===id).won++;
+  (S.log=S.log||[]).push({h:S.hand+1,board:S.board.slice(),pot:hdPot(S),win:[...new Set(res.pots.flatMap(x=>x.ids))],P:S.P.filter(p=>p.inh).map(p=>({id:p.id,hole:p.hole.slice(),fold:p.fold}))});
   S.hand++;
   for(const p of S.P)if(p.inh&&!p.chips&&!p.out)p.out=S.hand;
   return res;
@@ -128,7 +129,15 @@ function hdHand(S,decide){
 }
 function hdOrder(S){return shuffle(S.P.slice(),S.R).sort((a,b)=>b.chips-a.chips||(b.out||99)-(a.out||99)).map(p=>p.id)}
 function hdSim(R,players){const S=hdNew(R,players);while(!hdOver(S))hdHand(S,hdBot);return S}
-const EXPORT={HD_HANDS,HD_START,HD_SB,HD_BB,HD_CAP,hv,hvCat,hdName,hdNew,hdLive,hdPot,hdOver,hdStart,hdOpts,hdActor,hdAct,hdStreet,hdSettle,hdEq,hdBot,hdHand,hdOrder,hdSim};
+// 판 기록(12-08): 판마다 공용 카드·가져간 사람, 모두의 손 카드(접은 손은 판 도중 안 보임). nm(id)=부를 이름
+const hdCard=c=>{const r=(c>>2)+2;return(r===14?'A':r===13?'K':r===12?'Q':r===11?'J':String(r))+'♠♥♦♣'[c&3]};
+function hdReview(S,nm){
+  const L=[];
+  for(const x of S.log||[]){L.push(`${x.h}판 보드 ${x.board.map(hdCard).join(' ')||'-'} · ${x.win.map(nm).join('·')} +${x.pot}칩`);
+    L.push('   '+x.P.map(p=>`${nm(p.id)} ${p.hole.map(hdCard).join('')}${p.fold?'(폴드)':''}`).join(' · '))}
+  return L.slice(0,40);
+}
+const EXPORT={HD_HANDS,hdReview,HD_START,HD_SB,HD_BB,HD_CAP,hv,hvCat,hdName,hdNew,hdLive,hdPot,hdOver,hdStart,hdOpts,hdActor,hdAct,hdStreet,hdSettle,hdEq,hdBot,hdHand,hdOrder,hdSim};
 // CORE END
 
 const SU='♠♥♦♣',SN=['스페이드','하트','다이아','클로버'],ST=['프리플롭','플롭','턴','리버'];
@@ -294,7 +303,7 @@ LS.register({
       ctx.bar.innerHTML='';
     }
     const order=hdOrder(S),score={};for(const p of S.P)score[p.id]=p.chips;
-    ctx.done({order,score,unit:'칩',mine:[['남은 칩',me.chips],['가져간 판',me.won+'번'],['최고 족보',me.best?hdName(me.best):'-'],['폴드',me.folds+'번']]});
+    ctx.done({order,score,unit:'칩',mine:[['남은 칩',me.chips],['가져간 판',me.won+'번'],['최고 족보',me.best?hdName(me.best):'-'],['폴드',me.folds+'번']],review:hdReview(S,id=>id==='me'?'나':info(id).name)});
   }
 });
 })();

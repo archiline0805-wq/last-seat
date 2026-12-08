@@ -63,10 +63,10 @@ const c3Accept=(S,j)=>S.R()<(C3_OK[S.P[j].type]||.8);
 function c3Q(S,a,b,cards){
   const has=cards.filter(c=>S.P[b].hand.includes(c)),A=S.P[a];
   cards.forEach(c=>A.K.cons.push({p:b,cards:[c],k:has.includes(c)?1:0}));
-  A.log.push({p:b,cards,has});c3Prop(S,A.K);A.asks++;A.last=b;return has;
+  A.log.push({p:b,cards,has});(S.ev=S.ev||[]).push({a:A.id,b:S.P[b].id,cards,has});c3Prop(S,A.K);A.asks++;A.last=b;return has;
 }
 function c3Guess(S,i,g){
-  const p=S.P[i],ok=g.join()===S.hid.join();
+  const p=S.P[i],ok=g.join()===S.hid.join();(S.ev=S.ev||[]).push({g:g.slice(),i:p.id,ok});
   if(ok){S.solved.push(i);p.done=S.solved.length;p.pts+=C3_PTS[p.done-1];
     S.P.forEach(q=>{if(q!==p){p.hand.forEach(c=>q.K.poss[c]=1<<i);c3Prop(S,q.K)}})} // 맞힌 사람은 패를 공개하고 일어난다
   else{p.pts-=C3_MISS;p.miss++;p.K.wrong.push(g.join())}
@@ -84,7 +84,18 @@ function c3Turn(S,i,o={}){
   return{type:'trade',q,k1,back,k2};
 }
 const c3Rank=S=>shuffle(S.P.slice(),S.R).sort((a,b)=>b.pts-a.pts||(a.done||99)-(b.done||99)).map(p=>p.id);
-const EXPORT={C3_N,C3_Q,C3_ROUNDS,C3_PTS,C3_MISS,c3New,c3Prop,c3Cands,c3Partners,c3Ask,c3Plan,c3Accept,c3Q,c3Guess,c3Over,c3Next,c3Turn,c3Rank,c3Name};
+// 판 기록(12-08): 숨긴 카드, 모두의 패, 차례대로 누가 누구에게 무엇을 물었고 답이 무엇이었는지(두 사람만 알던 것)·맞히기. nm(id)=부를 이름
+// 40줄이 넘으면 맞히기는 모두 남기고 질문을 앞에서부터 남긴다
+function c3Review(S,nm){
+  const cn=cs=>cs.map(c3Name).join(' '),H=[`숨긴 카드: ${cn(S.hid)}`,...S.P.map(p=>`${nm(p.id)} 패: ${cn(p.hand)}`)];
+  if(S.open.length)H.push(`공개 카드: ${cn(S.open)}`);
+  const ev=S.ev||[],gs=ev.filter(e=>e.g).length,room=40-H.length-1-gs,L=[...H];let q=0,cut=0;
+  for(const e of ev){if(e.g)L.push(`${nm(e.i)} 맞히기 ${cn(e.g)} → ${e.ok?'정답':'틀림'}`);
+    else if(q<room){q++;L.push(`${nm(e.a)}→${nm(e.b)} ${cn(e.cards)} 중 가짐: ${e.has.length?cn(e.has):'없음'}`)}else cut++}
+  if(cut)L.push(`(질문 ${cut}개 생략)`);
+  return L.slice(0,40);
+}
+const EXPORT={C3_N,c3Review,C3_Q,C3_ROUNDS,C3_PTS,C3_MISS,c3New,c3Prop,c3Cands,c3Partners,c3Ask,c3Plan,c3Accept,c3Q,c3Guess,c3Over,c3Next,c3Turn,c3Rank,c3Name};
 // CORE END
 
 const SC=['#e3b84a','#9fc0e0','#b9a0f5'];
@@ -135,6 +146,7 @@ LS.register({
 .cards3-p .mono{margin:0 auto 1px}
 .cards3-p .nm{display:block;font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cards3-p .st{display:block;font-size:11px;color:var(--mu);white-space:nowrap}
+@media (max-width:359px){.cards3-p .st{white-space:normal;line-height:1.25}}
 .cards3-p .st b{color:var(--gold2)}
 .cards3-p:disabled{cursor:default}
 .cards3-p.cards3-turn{border-color:var(--gold)}
@@ -269,7 +281,7 @@ LS.register({
     else await ctx.input(res=>{ctx.bar.innerHTML='<button class="btn">결과 보기</button>';ctx.bar.firstChild.onclick=()=>res()});
     ctx.bar.innerHTML='';
     const order=c3Rank(S),score=Object.fromEntries(S.P.map(p=>[p.id,p.pts]));
-    ctx.done({order,score,unit:'점',mine:[['점수',M.pts],['맞힌 순서',M.done?M.done+'번째':'못 맞힘'],['틀린 선언',M.miss+'번'],['받은 답',M.log.length+'개']]});
+    ctx.done({order,score,unit:'점',mine:[['점수',M.pts],['맞힌 순서',M.done?M.done+'번째':'못 맞힘'],['틀린 선언',M.miss+'번'],['받은 답',M.log.length+'개']],review:c3Review(S,id=>id==='me'?'나':ctx.players.find(p=>p.id===id).name)});
   }
 });
 })();

@@ -94,8 +94,21 @@ function tgCheck(keys,pcs){
     for(const k of tgQ(p.t,p.o,p.x,p.y)){if(!keys.has(k)||got.has(k))return false;got.add(k)}}
   return got.size===keys.size;
 }
+// 판 하나: 모양을 고르고, 판에 들어가는 방향 중 하나로(ctx.R만 씀 — 같은 시드면 같은 문제)
+const tgNew=R=>{const k=Math.floor(R()*TG_SHAPES.length),os=tgOrients(k);return tgShape(k,os[Math.floor(R()*os.length)])};
+// 끝난 뒤 복기(글자 줄): 성공은 넓이 검산, 실패는 정답 배치 그림. 칸마다 3글자: 한 조각이면 AAA, 대각선으로 나뉘면 A\B(왼아래 A·오른위 B) 또는 A/B(왼위 A·오른아래 B)
+const TG_AB='ABCDEFG',TG_CN=['금빛','빨간','파란','초록','보라','주황','청록']; // 조각 색 이름(아래 COL과 같은 순서 — COL을 바꾸면 함께)
+function tgReview(S,pcs,ok){const A=p=>tgQ(p.t,p.o,p.x,p.y).length/4;
+  if(ok){const all=pcs.flatMap(p=>tgQ(p.t,p.o,p.x,p.y)),u=new Set(all).size;return[`그림자 ${S.keys.size/4}칸 = 조각 ${pcs.map(A).join('+')} · 겹침 ${(all.length-u)/4}칸 ✓`]}
+  const own=new Map();for(const s of S.sol)for(const q of tgQ(s.t,s.o,s.x,s.y))own.set(q,TG_AB[s.i]);
+  const out=['정답 배치 · 글자 = 조각, / \\ 는 칸을 대각선으로 나눈 곳'];
+  const nm=i=>`${TG_AB[i]} ${TG_CN[i]} ${TG_NAME[TG_SET[i]]}`;out.push([0,1,2].map(nm).join(' · '),[3,4].map(nm).join(' · '),[5,6].map(nm).join(' · '));
+  for(let y=0;y<S.h;y++){let l='';for(let x=0;x<S.w;x++){const[a,b,c,d]=[0,1,2,3].map(q=>own.get(tgKey(x,y,q))||' ');
+      l+=a===b&&b===c&&c===d?a+a+a:a===b&&c===d?d+'\\'+a:a===d&&b===c?a+'/'+b:'???'}
+    out.push(l.trimEnd())}
+  return out}
 const TG_ODDS=.6; // 봇이 풀 확률
-const EXPORT={tgTurn,TG_T,TG_W,TG_H,TG_TOP,TG_TY,TG_SET,TG_SHAPES,TG_ODDS,tgPoly,tgQ,tgBox,tgShape,tgOrients,tgCheck};
+const EXPORT={tgNew,tgReview,TG_AB,tgTurn,TG_T,TG_W,TG_H,TG_TOP,TG_TY,TG_SET,TG_SHAPES,TG_ODDS,tgPoly,tgQ,tgBox,tgShape,tgOrients,tgCheck};
 // CORE END
 
 const mmss=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
@@ -137,7 +150,7 @@ LS.register({
 .tangram-msg{font-size:13px;line-height:1.45;color:var(--gold2);text-align:center;min-height:38px;margin-top:6px;display:flex;align-items:center;justify-content:center;gap:6px}
 .tangram-msg b{flex:none;font-size:11px;font-weight:900;color:#1a140a;background:var(--gold);border-radius:4px;padding:0 5px;line-height:17px}`,
   async play(ctx){
-    const k=Math.floor(ctx.R()*TG_SHAPES.length),os=tgOrients(k),S=tgShape(k,os[Math.floor(ctx.R()*os.length)]),ox=Math.floor((TG_W-S.w)/2),oy=Math.floor((TG_TOP-S.h)/2);
+    const S=tgNew(ctx.R),ox=Math.floor((TG_W-S.w)/2),oy=Math.floor((TG_TOP-S.h)/2);
     let pc=TG_SET.map((t,i)=>({t,o:HOME[i][0],x:HOME[i][1],y:HOME[i][2]})),zs=[0,1,2,3,4,5,6],sel=-1,drag=null,fin=false,hintUsed=false,win=null,hot=false;
     const grid=[];for(let y=0;y<=TG_TOP;y++)for(let x=0;x<=TG_W;x++)grid.push(`<circle cx="${x}" cy="${y}" r=".045" fill="rgba(236,210,154,.22)"/>`);
     ctx.body.innerHTML=`<svg class="tangram-fd" viewBox="-.15 -.15 ${TG_W+.3} ${TG_H+.3}" role="group" aria-label="칠교 판"><g>${S.sol.map(s=>`<polygon points="${pts(tgPoly(s.t,s.o),s.x+ox,s.y+oy)}" fill="#2f2f39" stroke="#2f2f39" stroke-width=".05" stroke-linejoin="round"/>`).join('')}${grid.join('')}<path d="M.2 ${TG_TOP+.3}H${TG_W-.2}" stroke="rgba(201,164,92,.25)" stroke-width=".03" stroke-dasharray=".15 .15"/></g><g class="tangram-pcs"></g></svg><div class="tangram-msg"></div>`;
@@ -186,13 +199,13 @@ LS.register({
           for(let f=1;f<=5;f++){p.x=f<5?x0+(x1-x0)*f/5:x1;p.y=f<5?y0+(y1-y0)*f/5:y1;check();await ctx.wait(300)}}
       })();
     });
-    fin=true;const s=left(),pct=solved?100:fill();ctx.bar.innerHTML='';sel=-1;
+    fin=true;const s=left(),pct=solved?100:fill(),pcs=pc.map(rel);ctx.bar.innerHTML='';sel=-1;
     fd.classList.remove('tangram-hot');ctx.flash(solved?'성공':'실패',solved?'good':'bad',solved?`${mmss(s)} 남기고 풀었습니다`:'시간이 다 됐습니다');
     if(solved){fd.classList.add('tangram-ok');draw();say(`완성입니다. ${mmss(s)} 남기고 풀었습니다.`);await ctx.wait(1500)}
     else{pc=pc.map((p,j)=>{const t=S.sol.find(x=>x.i===j);return{t:p.t,o:t.o,x:t.x+ox,y:t.y+oy}});draw();say('시간이 다 됐습니다. 정답은 이렇습니다.');
       if(ctx.auto)await ctx.wait(800);else await ctx.input(res=>{ctx.bar.innerHTML='<button class="btn">결과 보기</button>';ctx.bar.firstChild.onclick=()=>res()});}
     ctx.done({order:['me'],solved,score:{me:solved?s:0},unit:'초',note:'시간 안에 그림자를 채우지 못했습니다.',
-      mine:[['남은 시간',solved?mmss(s):'0:00'],['그림자',S.name],['채운 비율',pct+'%'],['힌트',hintUsed?'씀':'안 씀']]});
+      mine:[['남은 시간',solved?mmss(s):'0:00'],['그림자',S.name],['채운 비율',pct+'%'],['힌트',hintUsed?'씀':'안 씀']],review:tgReview(S,pcs,solved)});
   }
 });
 })();

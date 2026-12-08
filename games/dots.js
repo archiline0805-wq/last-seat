@@ -151,10 +151,10 @@ LS.register({
     ctx.card({kick:'GAME 09',big:'땅 넓히기',sm:`점과 선 · ${S.W}×${S.H} 칸 · 참가자 ${n}명`});
     await ctx.wait(1900);
     await line(null,`${S.W*S.H}칸의 땅입니다. ${ga(S.turn)} 먼저 긋습니다.`);
-    let prev=-1,streak=0,told=false;
+    let prev=-1,streak=0,told=false;const runs=[]; // 판 기록용: 2칸 넘게 이어 가져간 순간
     while(!dtOver(S)){
       const i=S.turn,p=S.P[i];ctx.pill(`${S.W*S.H-S.own.filter(x=>x>=0).length}칸 남음`);drawSc();
-      if(i!==prev){streak=0;prev=i}
+      if(i!==prev){if(streak>=2&&prev>=0)runs.push([S.moves,prev,streak]);streak=0;prev=i}
       let l;
       if(i===me&&!ctx.auto){
         if(!told){told=true;ctx.say(null,`${call(me)} 차례입니다. 두 점 사이를 눌러 선을 그으십시오.`)}
@@ -169,13 +169,17 @@ LS.register({
         if(streak>=2)await line(null,`${ga(i)} ${streak}칸을 가져갔습니다.`);
         if(i!==me&&!safeBefore&&!takeBefore&&dtTakes(S).length&&Math.random()<.4)await line(p.id,GIVEL[p.type]||'…');}
     }
-    drawSc();
+    drawSc();if(streak>=2)runs.push([S.moves,prev,streak]);
     const order=dtRank(S),top=S.P.find(p=>p.id===order[0]);
     await line(null,`모든 선이 그어졌습니다. 가장 넓은 땅은 ${top.boxes}칸, ${call(S.P.indexOf(top))}의 땅입니다.`);
     if(ctx.auto)await ctx.wait(1200);
     else await ctx.input(res=>{ctx.bar.innerHTML='<button class="btn">결과 보기</button>';ctx.bar.firstChild.onclick=()=>res()});
     ctx.bar.innerHTML='';
-    ctx.done({order,score:Object.fromEntries(S.P.map(p=>[p.id,p.boxes])),unit:'칸',
+    // 판 기록: 끝난 땅 지도(칸마다 주인 이름 첫 글자, 나는 '나')·칸 수·2칸 이상 이어 가져간 순간(앞의 숫자 = 그때까지 그은 선 수)
+    const RN=i=>S.P[i].me?'나':nm(i),wrap=(h,a)=>a.reduce((o,x)=>{const l=o[o.length-1];if((l+' '+x).length>60)o.push('   '+x);else o[o.length-1]=l+' '+x;return o},[h]);
+    const review=[...wrap('칸 수:',S.P.map((p,i)=>`${RN(i)} ${p.boxes}`)),...Array.from({length:S.H},(_,r)=>'  '+S.own.slice(r*S.W,r*S.W+S.W).map(o=>o<0?'·':RN(o)[0]).join(' ')),
+      ...runs.slice(0,12).map(([m,i,k])=>`${m}번째 선쯤 ${RN(i)} ${k}칸 이어 가져감`)];
+    ctx.done({order,score:Object.fromEntries(S.P.map(p=>[p.id,p.boxes])),unit:'칸',review,
       mine:[['내 땅',M.boxes+'칸'],['전체',S.W*S.H+'칸'],['순위',order.indexOf('me')+1+'위']]});
   }
 });

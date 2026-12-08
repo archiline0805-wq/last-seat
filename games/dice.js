@@ -44,6 +44,7 @@ function diAct(S,act){
   if(!a.call){S.bid={q:a.q,f:a.f};S.by=i;S.turn=diNext(S,i);(S.rb=S.rb||[]).push({i,f:a.f});return{type:'bid',id:p.id,q:a.q,f:a.f}}
   const cnt=diCount(S,b.f),ok=cnt>=b.q,li=ok?i:S.by,loser=S.P[li];
   for(let f=2;f<=6;f++){const x=(S.rb||[]).find(x=>x.f===f);if(x&&!diHas(S.P[x.i].d,f))S.P[x.i].fib=(S.P[x.i].fib||0)+1}
+  (S.log=S.log||[]).push({r:S.rounds,bid:b,by:S.P[S.by].id,id:p.id,cnt,loser:loser.id,dice:S.P.filter(x=>x.d.length&&x.n).map(x=>({id:x.id,d:x.d.slice()}))});
   loser.n--;const out=loser.n===0;if(out)S.out.push(loser.id);
   S.start=out?diNext(S,li):li;
   return{type:'call',id:p.id,by:S.P[S.by].id,bid:b,cnt,ok,loser:loser.id,out,dice:S.P.map(x=>({id:x.id,d:x.d.slice()}))};
@@ -52,7 +53,16 @@ const diOver=S=>diAlive(S).length<=1;
 function diRank(S){return[...diAlive(S).map(p=>p.id),...S.out.slice().reverse()]}
 // 봇끼리(또는 나 포함) 끝까지: pick(S,p)가 있으면 그 사람 수는 pick으로
 function diFinish(S,pick){let g=0;while(!diOver(S)&&g++<5000){diRoll(S);let r;do{const p=S.P[S.turn];r=diAct(S,pick&&p.me?pick(S,p):diBot(S,p))}while(r.type!=='call')}}
-const EXPORT={DI_DICE,diNew,diAlive,diTotal,diRoll,diHas,diCount,diLegal,diProb,diSeen,diBot,diAct,diOver,diRank,diFinish};
+// 판 기록(12-08): 라운드마다 마지막 선언·의심·실제 개수 + 모두의 주사위(판 도중엔 공개 순간에만 보임). nm(id)=부를 이름
+// 내가 탈락한 뒤 봇끼리 이어 간 라운드는 한 줄로 줄이고, 40줄이 넘으면 앞 라운드부터 줄인다
+function diReview(S,nm){
+  const L=[],J=f=>f===3||f===6?'이':'가',lg=S.log||[],mine=lg.filter(x=>x.dice.some(d=>d.id==='me')),rest=lg.length-mine.length;
+  for(const x of(mine.length?mine:lg)){L.push(`${x.r}R ${nm(x.by)} "${x.bid.f}${J(x.bid.f)} ${x.bid.q}개" → ${nm(x.id)} 의심 · 실제 ${x.cnt}개 · ${nm(x.loser)} −1`);
+    L.push(' '+x.dice.map(d=>nm(d.id)+' '+d.d.join('')).join(' '))}
+  if(mine.length&&rest)L.push(`이후 봇끼리 ${rest}라운드 · 1위 ${nm(diRank(S)[0])}`);
+  return L.length>40?[`(앞 ${L.length-39}줄 생략)`,...L.slice(-39)]:L;
+}
+const EXPORT={DI_DICE,diReview,diNew,diAlive,diTotal,diRoll,diHas,diCount,diLegal,diProb,diSeen,diBot,diAct,diOver,diRank,diFinish};
 // CORE END
 
 const FN={2:'2가',3:'3이',4:'4가',5:'5가',6:'6이'},FW={2:'2와',3:'3과',4:'4와',5:'5와',6:'6과'};
@@ -204,7 +214,7 @@ LS.register({
       ctx.bar.innerHTML='';
     }
     const order=diRank(S),pos=order.indexOf('me')+1;
-    ctx.done({order,score:{},unit:'',mine:[['순위',pos+'위'],['버틴 라운드',st.rounds],['선언',st.bids+'번'],['의심 성공',`${st.good}/${st.calls}`]]});
+    ctx.done({order,score:{},unit:'',mine:[['순위',pos+'위'],['버틴 라운드',st.rounds],['선언',st.bids+'번'],['의심 성공',`${st.good}/${st.calls}`]],review:diReview(S,id=>id==='me'?'나':info(id).name)});
   }
 });
 })();

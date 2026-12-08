@@ -205,7 +205,10 @@ LS.register({
     ctx.hint('');ctx.bar.innerHTML='';
     const score={};for(const p of S.P)score[p.id]=rcScore(S,p);
     const rk=me.back.map(h=>o.indexOf(h)+1);
-    ctx.done({order:rcRank(S),score,unit:'점',mine:[['점수',fmt(rcScore(S,me))],['응원 말',me.back.map(h=>RC_NM[h]).join('·')],['응원 등수',rk.join('·')+'등'],['내 차례',S.log.filter(x=>x.id===me.id).length+'번']]});
+    // 판 기록: 결승 순서, 각자 몰래 고른 응원 말(★)·점수, 그 사람이 +2로 민 말과 −1로 끈 말(여러 번이면 반복)
+    const RN=id=>id==='me'?'나':info(id).name,hs=a=>a.flatMap((c,i)=>Array(c).fill(RC_NM[i])).join(' ')||'−';
+    const review=[`결승 순서: ${o.map(h=>RC_NM[h]).join(' > ')}`,...S.P.flatMap(p=>[`${RN(p.id)} ★${p.back.map(h=>RC_NM[h]).join('·')} → ${p.back.map(h=>o.indexOf(h)+1).join('·')}등 ${fmt(rcScore(S,p))}점`,`   +2: ${hs(p.pl)} / −1: ${hs(p.mi)}`])];
+    ctx.done({order:rcRank(S),score,unit:'점',review,mine:[['점수',fmt(rcScore(S,me))],['응원 말',me.back.map(h=>RC_NM[h]).join('·')],['응원 등수',rk.join('·')+'등'],['내 차례',S.log.filter(x=>x.id===me.id).length+'번']]});
   }
 });
 })();

@@ -160,7 +160,7 @@ button.council-p{border-color:var(--line);background:linear-gradient(180deg,#181
     const head=(html,right)=>{top.innerHTML=`${CO_IC}<div>${html}</div><div class="council-r">${right||''}</div>`};
     const call=id=>{const n=info(id).name;return n==='나'?'당신':n}; // 딜러가 부르는 이름(닉네임 그대로)
     const line=async(id,t)=>{ctx.say(id,t);await ctx.wait(900+t.length*40)}; // 읽을 틈: 0.9초 + 글자당 0.04초
-    draw();
+    const log=[];draw();
     ctx.card({kick:'GAME 10',big:'의자 회의',sm:`안건 ${S.rounds}개 · 칩 ${CO_START}개로 시작`});
     await ctx.wait(1900);
     while(S.round<S.rounds){
@@ -197,7 +197,7 @@ button.council-p{border-color:var(--line);background:linear-gradient(180deg,#181
       const votes={};ctx.picked(c.id);ctx.picked('me');
       for(const p of S.P)if(!p.me&&p!==c){await ctx.think(p.id,600+ctx.R()*400);ctx.picked(p.id)}
       for(const p of S.P)votes[p.id]=p.me?(c.me||myVote):coVote(S,p,prop);
-      const r=coPlay(S,prop,votes);
+      const r=coPlay(S,prop,votes);log.push({k,c:c.id,r});
       draw(r.prop,r);ctx.turn(null,'투표 공개');
       head(r.pass?'<b>통과</b>':'<b style="color:var(--red)">부결</b>',`찬성<br><b>${r.yes.length}</b>/${S.n}`);
       ctx.flash(r.pass?'통과':'부결',r.pass?'good':'bad',`찬성 ${r.yes.length} · 반대 ${S.n-r.yes.length}`);
@@ -212,7 +212,10 @@ button.council-p{border-color:var(--line);background:linear-gradient(180deg,#181
       ctx.bar.innerHTML='';
     }
     const score={};for(const p of S.P)score[p.id]=p.chips;
-    ctx.done({order:coRank(S),score,unit:'칩',mine:[['칩',me.chips],['받은 칩',me.got],['내 안 통과',`${me.pass}/${me.pass+me.fail}`],['찬성표',me.yes+'번']]});
+    // 판 기록: 안건마다 의장·통과 여부, 각자 받을 몫과 몰래 낸 찬반(찬/반, 의장은 몫만)
+    const RN=id=>id==='me'?'나':info(id).name,wrap=(h,a)=>a.reduce((o,x)=>{const l=o[o.length-1];if((l+' '+x).length>60)o.push('   '+x);else o[o.length-1]=l+' '+x;return o},[h]);
+    const review=log.flatMap(({k,c,r})=>wrap(`${k}R 의장 ${RN(c)} ${r.pass?'통과':'부결'}:`,S.P.map(p=>`${RN(p.id)} ${r.prop[p.id]||0}${p.id===c?'':r.yes.includes(p.id)?'찬':'반'}`)));
+    ctx.done({order:coRank(S),score,unit:'칩',review,mine:[['칩',me.chips],['받은 칩',me.got],['내 안 통과',`${me.pass}/${me.pass+me.fail}`],['찬성표',me.yes+'번']]});
   }
 });
 })();

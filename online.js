@@ -168,6 +168,9 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .olcd{text-align:center}
 .olcode{margin:6px 0 12px;font-family:"Noto Sans KR","Apple SD Gothic Neo",sans-serif;font-size:48px;font-weight:900;line-height:1.1;letter-spacing:.3em;padding-left:.3em;background:linear-gradient(180deg,#f6e2b0,#b8904c);-webkit-background-clip:text;background-clip:text;color:transparent}
 .olcd .btn{width:100%}
+.olnet{position:fixed;top:0;left:0;right:0;z-index:60;pointer-events:none;padding:9px 14px calc(9px);padding-top:calc(9px + env(safe-area-inset-top));background:#6b1a24;color:#fff;font-size:13px;font-weight:700;text-align:center;box-shadow:0 6px 18px -6px #000}
+.olcb{display:flex;gap:8px}.olcb .btn{flex:1}
+.olhid{margin-top:6px;min-height:40px;padding:0 12px;background:none;border:0;color:var(--mu);font:inherit;font-size:12.5px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 /* 방 설정: 목록 줄 + 오른쪽 스위치(애플 지침 '스위치는 목록 줄 안에서', 크기는 머티리얼 3 — 판 52×32, 손잡이 꺼짐 16·켜짐 24·누름 28) */
 .olsw{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:9px 0;border:0;background:none;color:var(--tx);font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .olsw+.olsw{border-top:1px solid rgba(203,165,94,.14)}
@@ -207,11 +210,15 @@ $('#lobby .main-sv').insertAdjacentHTML('afterend',`<div class="sec olb"><h2>친
 <div class="olmsg" id="olMsg" role="status"></div></div>`);
 $('#game').insertAdjacentHTML('beforebegin',`<section id="room" class="screen" hidden>
 <div class="top"><button class="ib" id="olQuit" type="button" aria-label="나가기">←</button><div class="ttl">친구와 온라인</div><span class="pill" id="olPill"></span></div>
-<div class="sec olcd frame"><div class="kick">ROOM CODE</div><div class="olcode" id="olCode"></div><button class="btn ghost" id="olCopy" type="button">링크 복사</button><div class="olurl" id="olUrl" role="status"></div></div>
+<div class="sec olcd frame"><div class="kick">ROOM CODE</div><div class="olcode" id="olCode"></div><div class="olcb"><button class="btn ghost" id="olCopy" type="button">링크 복사</button><button class="btn ghost" id="olCopyC" type="button">코드 복사</button></div><button class="olhid" id="olHide" type="button" aria-pressed="false">코드 가리기</button><div class="olurl" id="olUrl" role="status"></div></div>
 <div class="sec frame" id="olSet" hidden><h2>방 설정</h2><button class="olsw" id="olPub" type="button" role="switch" aria-checked="false"><span class="olsw-t"><b>방 목록에 공개</b><small></small></span><span class="sw" aria-hidden="true"></span></button><button class="olsw" id="olLk" type="button" role="switch" aria-checked="false"><span class="olsw-t"><b>비밀번호</b><small></small></span><span class="sw" aria-hidden="true"></span></button><button class="olsw" id="olWa" type="button" role="switch" aria-checked="true"><span class="olsw-t"><b>탈락 뒤 관전</b><small></small></span><span class="sw" aria-hidden="true"></span></button></div>
 <div class="sec frame"><h2>자리 8칸</h2><div class="olseats" id="olSeats"></div><p class="olnote" id="olNote"></p></div>
 <div class="bar"><button class="btn cta" id="olGo" type="button">시작</button></div></section>`);
 const msg=t=>{$('#olMsg').textContent=t||''};
+// 연결 끊김 띠(12-08 팬 사이트 '연결 끊김 · 다시 연결하는 중'): 방·판에 있을 때만. 파이어베이스는 다시 이어지면 저절로 따라온다
+function netBar(on){let b=$('#olNet');if(!on||!C){if(b)b.remove();return}if(b)return;b=document.createElement('div');b.id='olNet';b.className='olnet';b.setAttribute('role','status');b.textContent='인터넷 연결이 끊겼어요. 다시 연결하는 중…';document.body.appendChild(b)}
+addEventListener('offline',()=>netBar(true));addEventListener('online',()=>netBar(false));
+const olHid=()=>{try{return localStorage.getItem('ls_olhide')==='1'}catch(e){return false}};
 
 // 파이어베이스(account.js가 켠 앱을 그대로 씀)와 로그인: 계정이면 그 uid, 아니면 손님(익명). 로비를 열 때 방 목록을 부르며 한 번 로그인한다
 let connP=null;
@@ -361,7 +368,7 @@ async function lock(pw){
   const r=rref(c.code),b=db.batch();b.set(r.collection('x').doc('pw'),{pw});b.update(r,{lk:true,hb:SV()});c.lastW=Date.now();
   try{await b.commit();c.pw=pw;c.lkd=true;if(C===c)roomView()}catch(e){warn(e);if(C===c)openDlg('<h3>비밀번호를 걸지 못했어요</h3><p class="mu">조금 뒤 다시 해 주세요.</p><button class="btn" data-close>확인</button>')}
 }
-function leave(t){
+function leave(t){netBar(false);
   if(!C)return;const c=C;C=null;clearInterval(c.iv);(c.un||[]).forEach(f=>f());bye(c);
   if(IX)closeIntro(false);
   clearTimers();phase='idle';const a=$('#again');a.textContent='다시 하기';a.disabled=false;
@@ -404,7 +411,7 @@ function tick(){
 function toRoom(){closeDlg();hideCard();clearTimers();phase='idle';C.V=null;vWatch(null);C.key=null;C.rk=0;ready();roomView();show('room')}
 function roomView(){
   const L=olOrder(C.PD,C.hostId).slice(0,OL_MAX),g=$('#olGo'),cols=olCols(C.code),kickable=id=>C.host&&id!==U&&!!(C.room&&C.room.st==='wait');
-  $('#olCode').textContent=C.code;$('#olPill').textContent=`${L.length}/${OL_MAX}명`;
+  const hid=olHid();$('#olCode').textContent=hid?'••••':C.code;$('#olCode').setAttribute('aria-label',hid?'방 코드 가려짐':'방 코드 '+C.code.split('').join(' '));$('#olHide').setAttribute('aria-pressed',hid);$('#olHide').textContent=hid?'코드 보이기':'코드 가리기';$('#olPill').textContent=`${L.length}/${OL_MAX}명`;
   $('#olSeats').innerHTML=Array.from({length:OL_MAX},(x,i)=>{const p=L[i];
     if(!p)return`<div class="ols e"><span class="mono" style="--c:#5d584f">?</span><div><b>빈 자리</b><small>시작하면 봇</small></div></div>`;
     const tag=[p.id===C.hostId?'방장':rdy(p.id)?'준비 완료':'규칙 보는 중…',p.id===U?'나':''].filter(Boolean).join(' · '),
@@ -527,7 +534,7 @@ document.addEventListener('click',e=>{
   else if(t.id==='home'||t.id==='quit'&&confirm(C.host?'방을 닫고 로비로 갈까요? 모두의 게임이 끝나요.':'방에서 나갈까요? 내 자리는 봇이 맡아요.'))leave();
 },true);
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-ol],[data-kick],#olQuit,#olCopy,#olGo,#olPub,#olLk,#olWa');if(!t)return;
+  const t=e.target.closest('[data-ol],[data-kick],#olQuit,#olCopy,#olCopyC,#olHide,#olGo,#olPub,#olLk,#olWa');if(!t)return;
   // 방 만들기는 목록에 보이는 방으로(방장이 대기실에서 숨길 수 있음)
   if(t.dataset.ol==='make')run(()=>make(true));
   else if(t.dataset.ol==='list')run(list);
@@ -540,6 +547,8 @@ document.addEventListener('click',e=>{
   else if(t.dataset.ol==='auto')run(auto);
   else if(t.id==='olGo')go();
   else if(t.id==='olQuit'){if(C&&(!C.host||Object.keys(C.PD).length<2||confirm('방을 닫을까요? 들어온 사람도 모두 나가요.')))leave()}
+  else if(t.id==='olHide'&&C){try{localStorage.setItem('ls_olhide',olHid()?'0':'1')}catch(e){}roomView()}
+  else if(t.id==='olCopyC'&&C){const c=C.code;Promise.resolve(navigator.clipboard&&navigator.clipboard.writeText(c)).then(()=>{$('#olUrl').textContent='방 코드를 복사했어요'},()=>{$('#olUrl').textContent=olHid()?'복사하지 못했어요':c})}
   else if(t.id==='olCopy'&&C){const u=location.origin+location.pathname+'?'+(FAKE?'olfake&':FB?'fb&':'')+'room='+C.code;
     Promise.resolve(navigator.clipboard&&navigator.clipboard.writeText(u)).then(()=>{$('#olUrl').textContent='링크를 복사했어요. 친구에게 보내 주세요'},()=>{$('#olUrl').textContent=u})}
 });

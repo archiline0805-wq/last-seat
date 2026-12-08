@@ -188,7 +188,10 @@ LS.register({
       ctx.bar.innerHTML='';
     }
     const order=auRank(S),score={};for(const p of S.P)score[p.id]=auScore(p);
-    ctx.done({order,score,unit:'점',mine:[['보물',me.tre],['남은 칩',me.chips],['낙찰',me.won+'번'],['2등 수입',me.got2]]});
+    // 판 기록: 상자마다 모두의 입찰(큰 순)과 낙찰. 60자 넘으면 다음 줄로
+    const RN=id=>id==='me'?'나':info(id).name,wrap=(h,a)=>a.reduce((o,x)=>{const l=o[o.length-1];if((l+' '+x).length>60)o.push('   '+x);else o[o.length-1]=l+' '+x;return o},[h]);
+    const review=hist.flatMap((r,i)=>wrap(`${i+1}R 보물 ${r.V}:`,[...r.bids.map(x=>`${RN(x.id)} ${x.b}`),r.carry?'→ 이월':`→ ${RN(r.winner)} 낙찰`]));
+    ctx.done({order,score,unit:'점',mine:[['보물',me.tre],['남은 칩',me.chips],['낙찰',me.won+'번'],['2등 수입',me.got2]],review});
   }
 });
 })();

@@ -6,11 +6,12 @@
 const JR_START=5,JR_BASE=4,JR_ADD=3,JR_PEN=2,JR_MIN=6,JR_MAX=8;
 // 성격: th=손 넣는 항아리 크기(판마다 ±mood 흔듦), rho=문턱을 넘었을 때 넣고 싶은 정도, c=사람 몰림을 꺼리는 정도, say=한마디 하는 확률
 const JR_K={T:{greedy:{th:8,rho:.7,c:.6,say:.5},safe:{th:6,rho:.6,c:.6,say:.3},calc:{th:8,rho:.7,c:1,say:.25},bluff:{th:7,rho:.5,c:.8,say:.6},loyal:{th:10,rho:.6,c:1,say:.5},fox:{th:9,rho:.5,c:1,say:.45},coward:{th:8,rho:.6,c:1.5,say:.35}},
-  grow:8,fox:.6,bluffR:.1,small:1,lock:.85,mood:4,lead:2,leadR:3,leadD:3,catch:.8,catchR:5,crowd:.3};
+  grow:8,fox:.6,bluffR:.1,small:1,lock:.85,mood:4,lead:2,leadR:3,leadD:3,catch:.8,catchR:5,crowd:.33}; // 12-08: crowd .3→.33·lead ≥ — 동점 가르기 뒤 8인 think 23.5→19.0%, r6 16.5% (정식 시험)
 const JR_T=JR_K.T;
-// 그 사람의 문턱: 성격 문턱 + 남은 사람이 적을수록 더 기다림, 그리고 먼저 나간 사람보다 많아지는 크기 이상
+// 그 사람의 문턱: 성격 문턱 + 남은 사람이 적을수록 더 기다림, 그리고 먼저 나간 사람과 같아지는 크기 이상(같으면 늦게 손 넣은 쪽이 앞이라 같아도 됨)
+// 12-08: 동점 가르기를 넣으며 '+1'(먼저 나간 사람보다 많아야)을 뺌 — 그대로면 봇은 같아지는 7개를 안 가져가 8인 '나간 직후 7개'가 20.8%(기준 18.75)
 const jrTh=(S,q,base)=>{const n=jrIn(S).length,out=S.P.filter(x=>!x.in).map(x=>x.chips);
-  return Math.max(base+Math.max(0,JR_K.small*(6-n)),out.length?Math.max(...out)-q.chips+1:0)};
+  return Math.max(base+Math.max(0,JR_K.small*(6-n)),out.length?Math.max(...out)-q.chips:0)};
 // 지금 혼자 넣으면 남은 라운드에 아무도 못 따라오는 크기인가(공개 정보만: 칩, 라운드, 항아리)
 const jrLock=(S,q)=>{const k=S.round+1,top=JR_BASE+JR_ADD*Math.max(0,JR_MAX-k-1);
   return S.P.every(x=>x===q||(x.in?x.chips+top:x.chips)<=q.chips+S.jar)};
@@ -57,13 +58,13 @@ const JR_TH=[];for(let t=3;t<=30;t++)JR_TH.push(t);
 const JR_RHO=[[.1,.3],[.25,.3],[.45,.25],[.7,.15]];   // 문턱을 넘었을 때 실제로 넣는 비율 후보와 처음 무게
 const jrSig=(J,t,r)=>.02+r/(1+Math.exp(-(J-t+.5)*1.2));
 // 넣고 싶은 정도(0~1): 못 따라오는 크기면 lock, 늦은 라운드에 기다려 나눠 가져도 지는데 지금 가져가면 앞서면 catch,
-// 아니면 문턱 위에서 rho(크면 더), 지금 가져가면 나간 사람들보다 앞서면 ×lead
+// 아니면 문턱 위에서 rho(크면 더), 지금 가져가면 나간 사람들과 같거나 앞서면 ×lead
 function jrWant(S,q,th0){
   if(!jrCan(q))return 0;
   const J=S.jar,T=JR_T[q.type]||JR_T.calc,K=JR_K,k=S.round+1,n=jrIn(S).length,out=S.P.filter(x=>!x.in).map(x=>x.chips),top=out.length?Math.max(...out):-1;
   if(jrLock(S,q))return K.lock;
   if(k>=K.catchR&&top>=0&&q.chips+J>top&&top>=q.chips+J/n)return K.catch;
-  const th=jrTh(S,q,th0),lead=k>=K.leadR&&top>=0&&q.chips+J>top&&J>=th-K.leadD;
+  const th=jrTh(S,q,th0),lead=k>=K.leadR&&top>=0&&q.chips+J>=top&&J>=th-K.leadD; // 같아져도 앞섬(늦게 넣은 쪽이 이김)
   if(J<th&&!lead)return 0;
   return Math.min(.95,T.rho*(1+Math.max(0,J-th)/K.grow)*(lead?K.lead:1));
 }
@@ -99,11 +100,15 @@ function jrBot(S,p,said=[]){
   if(p.type==='bluff'&&R()<JR_K.bluffR)return J>=5?'g':'w';
   return R()<jrHz(S,p,said)?'g':'w';
 }
-// 칩 많은 순, 같으면 제비뽑기. 12-07: '늦게 남은 사람 우선'은 8인 '나간 직후 7개 가져가기'를 1.68배로, '먼저 나간 사람 우선'은 3인 '10개면 넣기'를 1.60배로 키워서 뺐다
-function jrRank(S){return shuffle(S.P.slice(),S.R).sort((a,b)=>b.chips-a.chips).map(p=>p.id)}
+// 순위: 칩 많은 순 → 마지막으로 손 넣은 라운드가 늦은 쪽 → 처음 손 넣은 라운드가 이른 쪽 → 제비뽑기(안 넣었으면 마지막 0·처음 99)
+// 12-07: '늦게 남은 사람 우선'은 8인 '나간 직후 7개 가져가기'를 1.68배로, '먼저 나간 사람 우선'은 3인 '10개면 넣기'를 1.60배로 키워서 뺐다
+// 12-08: 칩만 보면 3인 1위 동점(제비뽑기) 27.6% — 셋이 두 번씩 부딪혀 칩 1개로 묶이고 끝에 똑같이 나누는 판이 많아서. 부딪힌 시점은 다르니 그걸로 가름 → 6.5%
+const jrLastTry=p=>{let r=0;p.h.forEach((x,i)=>{if(x.g)r=i+1});return r},jrFirstTry=p=>{const i=p.h.findIndex(x=>x.g);return i<0?99:i+1};
+const jrCmp=(a,b)=>b.chips-a.chips||jrLastTry(b)-jrLastTry(a)||jrFirstTry(a)-jrFirstTry(b);
+function jrRank(S){return shuffle(S.P.slice(),S.R).sort(jrCmp).map(p=>p.id)}
 function jrRound(S,pick){const said=jrTalk(S),picks={};for(const p of jrIn(S))picks[p.id]=pick&&pick(S,p,said)||jrBot(S,p,said);for(const p of S.P)delete p.plan;return jrPlay(S,picks)}
 function jrSim(R,players){const S=jrNew(R,players);while(!S.over)jrRound(S);return S}
-const EXPORT={JR_K,JR_T,JR_START,JR_BASE,JR_ADD,JR_PEN,JR_MIN,JR_MAX,jrNew,jrIn,jrCan,jrPlay,jrTalk,jrTh,jrLock,jrWant,jrHz0,jrHz,jrGuess,jrSig,jrCrowd,jrBot,jrRank,jrRound,jrSim};
+const EXPORT={jrLastTry,jrFirstTry,jrCmp,JR_K,JR_T,JR_START,JR_BASE,JR_ADD,JR_PEN,JR_MIN,JR_MAX,jrNew,jrIn,jrCan,jrPlay,jrTalk,jrTh,jrLock,jrWant,jrHz0,jrHz,jrGuess,jrSig,jrCrowd,jrBot,jrRank,jrRound,jrSim};
 // CORE END
 
 // 봇 한마디(15자 안팎): 말 종류(g 넣겠다·w 기다리겠다·pact 다 같이 기다리자·x 속뜻 없음) × 성격
@@ -129,7 +134,7 @@ LS.register({
 <li><b>둘 이상</b>이 넣으면 넣은 사람 모두 <b>2칩</b>을 내고, 그 칩은 항아리로 들어가요.</li>
 <li>라운드 수는 <b>6~8 중 비밀</b>이에요. 끝까지 남은 사람은 항아리를 <b>똑같이 나눠요</b>(나누고 남는 칩은 사라져요). 혼자 남으면 다 가져요.</li>
 <li>봇은 가끔 한마디를 해요. 말대로 하는지는 성격마다 달라요.</li>
-<li>끝나면 칩이 가장 많은 사람이 1위예요. 같으면 제비뽑기로 정해요.</li></ol>`,
+<li>끝나면 칩이 가장 많은 사람이 1위예요. 같으면 <b>마지막으로 손을 넣은 라운드가 늦은 사람</b>, 그것도 같으면 처음 손을 넣은 라운드가 이른 사람이 앞서요(그래도 같으면 제비뽑기).</li></ol>`,
   intro:{kick:'GAME 16',slides:[
     {art:`<div class="tcard"><div class="kick">GAME 16</div><div class="tt serif">쌓이는 항아리</div><div class="ts">STACKING JAR · 3~8인</div><div class="ln2"></div></div>`,line:'열여섯 번째 게임을 소개하겠습니다.'},
     {art:`<div class="jar-demo">${POT(4)}<b class="jar-arrow">+3</b>${POT(7)}</div>`,line:'가운데 항아리에 칩 4개가 있습니다. 라운드마다 3개씩 늘어납니다.'},
@@ -175,7 +180,7 @@ LS.register({
     ctx.body.innerHTML=`<div class="jar-ps"></div><div class="jar-stage"><div class="jar-num"><small>항아리</small><b></b><em></em></div>${POT(0)}</div><div class="jar-hist"></div>`;
     ctx.body.appendChild(ctx.talk);
     const q=s=>ctx.body.querySelector(s),ps=q('.jar-ps'),num=q('.jar-num b'),plus=q('.jar-num em'),jar=q('.jar-jar'),pot=q('.jar-pot'),hist=q('.jar-hist');
-    let fast=false,tags={};
+    let fast=false,tags={};const log=[];
     const W=ms=>ctx.wait(fast?60:ms);
     const line=async(id,t)=>{if(fast)return;ctx.say(id,t);await ctx.wait(900+40*t.length)}; // 읽을 시간(0.9초 + 글자당 0.04초)
     const drawPs=()=>{ps.style.gridTemplateColumns=`repeat(${Math.min(4,S.P.length)},minmax(0,1fr))`;
@@ -215,7 +220,7 @@ LS.register({
       // 봇이 한 명씩 고름(✓만 보임) → 모두 고르면 함께 공개
       for(const p of shuffle(live.filter(x=>!x.me),ctx.R)){if(!fast)await ctx.think(p.id,700+ctx.R()*500);picks[p.id]=jrBot(S,p,said);if(!fast)ctx.picked(p.id)}
       for(const p of S.P)delete p.plan;
-      const r=jrPlay(S,picks);
+      const r=jrPlay(S,picks);log.push({said,r});
       for(const p of live)tags[p.id]=r.taker===p.id?['jar-gold',`+${r.J} 나감`]:r.grab.includes(p.id)?['jar-red','쾅 −2']:['','기다림'];
       drawPs();drawHist();
       if(r.taker){const t=byId(r.taker);
@@ -244,14 +249,22 @@ LS.register({
         :`끝까지 남은 ${rest.length}명이 항아리 칩을 ${last.share}개씩 나눕니다.${S.left?` 남은 ${S.left}개는 사라집니다.`:''}`);
     }
     const order=jrRank(S),score={};for(const p of S.P)score[p.id]=p.chips;
-    const pos=order.indexOf(me.id)+1,top=byId(order[0]);
+    const pos=order.indexOf(me.id)+1,top=byId(order[0]),sec=byId(order[1]);
+    if(top.chips===sec.chips)await line(null,jrCmp(top,sec)?'1위 칩이 같아, 손을 넣은 라운드로 순위를 가립니다.':'1위 칩과 손 넣은 라운드가 모두 같아 제비뽑기로 정합니다.');
     ctx.turn(null,`${nm(top)} 1위`);
     ctx.flash(`최종 ${pos}위`,pos===1?'good':'bad',`칩 ${me.chips}개`);
     if(!top.me)await line(top.id,WIN[top.type]||'…');
     await ctx.wait(1600);
     if(!ctx.auto)await ctx.input(done=>{ctx.bar.innerHTML='<button class="btn">결과 보기</button>';ctx.bar.firstChild.onclick=()=>done()});
     ctx.bar.innerHTML='';
-    ctx.done({order,score,unit:'칩',mine:[['남은 칩',me.chips],['가져간 항아리',me.took?me.took+'개':'없음'],['부딪힘',me.hits+'번'],['나눠 받음',me.in?me.share+'개':'-']]});
+    // 판 기록: 비밀이던 라운드 수, 라운드마다 손 넣은 사람(말과 다르게 한 봇 표시), 봇 마음속 문턱, 1위 동점 가르기
+    const RN=id=>id==='me'?'나':info(id).name,wrap=(h,a)=>a.reduce((o,x)=>{const l=o[o.length-1];if((l+' '+x).length>60)o.push('   '+x);else o[o.length-1]=l+' '+x;return o},[h]);
+    const review=[`라운드 수: ${S.rounds} (비밀이었음)`,...log.flatMap(({said,r})=>{const odd=said.filter(x=>(x.kind==='g')!==r.grab.includes(x.id)&&x.kind!=='x').map(x=>`${RN(x.id)} 말과 반대`);
+        return wrap(`${r.round}R 항아리 ${r.J} · 손: ${r.grab.map(RN).join('·')||'없음'}${r.taker?` → ${RN(r.taker)} 가져감`:r.grab.length>1?' → 쾅':''}`,odd.length?['·',...odd]:[])}),
+      ...wrap('봇 문턱(이 크기부터 넣고 싶음):',S.P.filter(p=>!p.me).map(p=>`${RN(p.id)} ${p.k.th}`))];
+    {const [a,b]=order.map(byId),LT=p=>jrLastTry(p)?jrLastTry(p)+'R':'안 넣음',FT=p=>jrFirstTry(p)<99?jrFirstTry(p)+'R':'안 넣음';
+      if(a.chips===b.chips)review.push(`1위 동점(칩 ${a.chips}) → `+(!jrCmp(a,b)?'제비뽑기':`마지막 손 넣기 ${RN(a.id)} ${LT(a)}·${RN(b.id)} ${LT(b)}`+(jrLastTry(a)===jrLastTry(b)?`, 처음 ${FT(a)}·${FT(b)}`:'')))}
+    ctx.done({order,score,unit:'칩',review,mine:[['남은 칩',me.chips],['가져간 항아리',me.took?me.took+'개':'없음'],['부딪힘',me.hits+'번'],['나눠 받음',me.in?me.share+'개':'-']]});
   }
 });
 })();

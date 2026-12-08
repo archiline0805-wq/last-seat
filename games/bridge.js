@@ -176,7 +176,11 @@ LS.register({
       ctx.bar.innerHTML='';
     }
     const order=brRank(S),score={};for(const p of S.P)score[p.id]=p.pts;
-    ctx.done({order,score,unit:'점',mine:[['점수',me.pts],['얻은 무게',me.got],['벌점',me.fell+'번'],['남은 추',me.left.join(',')||'-']]});
+    // 판 기록: 라운드마다 한계·합과 각자 몰래 올린 추(큰 순), 끝에 남긴 추
+    const RN=id=>id==='me'?'나':info(id).name,wrap=(h,a)=>a.reduce((o,x)=>{const l=o[o.length-1];if((l+' '+x).length>60)o.push('   '+x);else o[o.length-1]=l+' '+x;return o},[h]);
+    const review=[...S.hist.flatMap((h,i)=>wrap(`${i+1}R 한계 ${h.L} 합 ${h.total} ${h.over?'붕괴':'버팀'}:`,S.P.map(p=>p.id).sort((a,b)=>h.w[b]-h.w[a]).map(id=>`${RN(id)} ${h.w[id]}`))),
+      ...wrap('남긴 추:',S.P.map(p=>`${RN(p.id)} ${p.left.join(',')||'-'}`))];
+    ctx.done({order,score,unit:'점',mine:[['점수',me.pts],['얻은 무게',me.got],['벌점',me.fell+'번'],['남은 추',me.left.join(',')||'-']],review});
   }
 });
 })();

@@ -11,7 +11,7 @@ function ckPairs(n){
   return Array.from({length:CK_ROUNDS},(x,i)=>lap[i%lap.length]);
 }
 function ckNew(R,players){
-  return{R,round:0,bank:0,pairs:ckPairs(players.length),
+  return{R,round:0,bank:0,pairs:ckPairs(players.length),hist:[],
     P:players.map(p=>({id:p.id,type:p.type||'calc',me:!!p.me,chips:CK_START,win:0,lose:0,crash:0,acts:0,holds:0,late:0,lateHold:0,peace:{},seen:{},hand:CK_ALL.slice(),shown:[],mood:R()}))}; // hand: 남은 무게 카드(나만 앎), shown: 쓴 카드(모두 앎), mood: 이 판의 성격 세기
 }
 // 상대가 지금 낸 무게일 수 있는 것 = 아직 공개 안 된 카드(모두가 셀 수 있음)
@@ -40,7 +40,7 @@ function ckStep(S,M,ha,hb){
   // 끝난 뒤 두 무게 카드 공개(모두가 남은 카드를 센다) → 직접 붙은 상대가 무게 몇으로 몇 턴 버텼는지도 기억
   a.shown.push(M.w[a.id]);b.shown.push(M.w[b.id]);
   for(const[p,o,i]of[[a,b,1],[b,a,0]])(p.seen[o.id]=p.seen[o.id]||[]).push({w:M.w[o.id],acts:M.log.map(x=>x[i])});
-  res.t=k;M.res=res;return res;
+  res.t=k;M.res=res;S.hist.push({r:S.round,M});return res;
 }
 function ckPay(S,p,x){const v=Math.min(x,p.chips);p.chips-=v;S.bank+=v;return v}
 // 봇: 이 상대와 지난 승부(끝나면 무게 공개)로 상대 버릇 = 턴마다 '무게 몇 이상이면 버티나'(문턱 3개)를 짐작하고,
@@ -103,7 +103,15 @@ function ckSim(R,players){
   for(const pr of S.pairs){for(const[x,y]of pr){const a=S.P[x],b=S.P[y],M=ckMatch(S,a,b,ckCard(S,a),ckCard(S,b));ckAuto(S,M,p=>ckBot(S,M,p))}S.round++}
   const score={};for(const p of S.P)score[p.id]=p.chips;return{order:ckRank(S),score};
 }
-const EXPORT={CK_ROUNDS,CK_START,CK_STAKE,CK_CRASH,CK_TURNS,CK_W,ckPairs,ckNew,ckLeft,ckOppW,ckMatch,ckStep,ckEV,ckBot,ckCard,ckAuto,ckRank,ckSim};
+// 판 기록: 승부마다 두 사람의 무게 카드와 턴별 행동(버=버팀, 피=피함), 결과. N(id)=보일 이름
+function ckReview(S,N){
+  const act=(M,i)=>M.log.map(x=>x[i]?'버':'피').join(''),o=['승부. 이름 무게 행동(버=버팀 피=피함) → 결과'];
+  for(const{r,M}of S.hist){const{a,b,res:x}=M;
+    o.push(`${r+1}. ${N(a.id)} ${M.w[a.id]} ${act(M,0)} : ${N(b.id)} ${M.w[b.id]} ${act(M,1)} → `+
+      (x.kind==='both'?'둘 다 피함':x.kind==='swerve'?`${N(x.winner)} +${x.amt}칩`:x.winner?`충돌, ${N(x.loser)} −${x.lost}칩`:`충돌, 둘 다 −${CK_CRASH/2}칩`))}
+  return o;
+}
+const EXPORT={CK_ROUNDS,CK_START,CK_STAKE,CK_CRASH,CK_TURNS,CK_W,ckPairs,ckNew,ckLeft,ckOppW,ckMatch,ckStep,ckEV,ckBot,ckCard,ckAuto,ckRank,ckSim,ckReview};
 // CORE END
 
 const CAR=c=>`<svg viewBox="0 0 44 22" aria-hidden="true"><path d="M2 16v-4.5l6-1.5 6-6h13l8 6 7 1.5v4.5z" fill="${c}"/><path d="M15.5 6h5v4h-9zM22.5 6h4l5 4h-9z" fill="#0d0d11" opacity=".55"/><circle cx="12" cy="17" r="3.4" fill="#0d0d11" stroke="${c}" stroke-width="1.4"/><circle cx="33" cy="17" r="3.4" fill="#0d0d11" stroke="${c}" stroke-width="1.4"/></svg>`;
@@ -283,7 +291,7 @@ LS.register({
     await ctx.wait(1600);
     if(!ctx.auto)await ctx.input(done=>{ctx.bar.innerHTML='<button class="btn">결과 보기</button>';ctx.bar.firstChild.onclick=()=>done()});
     ctx.bar.innerHTML='';
-    ctx.done({order,score,unit:'칩',mine:[['남은 칩',me.chips],['이긴 승부',me.win],['진 승부',me.lose],['충돌',me.crash]]});
+    ctx.done({order,score,unit:'칩',mine:[['남은 칩',me.chips],['이긴 승부',me.win],['진 승부',me.lose],['충돌',me.crash]],review:ckReview(S,id=>id===me.id?'나':info(id).name)});
   }
 });
 })();

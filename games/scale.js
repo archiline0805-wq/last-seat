@@ -62,18 +62,32 @@ function scSolvable(P){const k=P.w-P.log.length;return P.f===2?sc2Ok(P.n,P.dir,s
 // 이 조건을 반드시 푸는 가장 적은 저울 횟수(무거움·가벼움은 같은 문제)
 function scNeed(P){const key='need|'+P.n+'|'+P.f+'|'+(P.dir?1:0)+'|'+(P.ref>=0);if(SC_MEMO.has(key))return SC_MEMO.get(key);
   const Q={...P,dir:P.dir?1:0,log:[]};let k=1;for(;k<8;k++){Q.w=k;if(scSolvable(Q))break}SC_MEMO.set(key,k);return k}
-// 반드시 찾는 다음 저울(없으면 null). R을 주면 같은 값의 수 가운데 무작위
-function scBest(P,R){const k=P.w-P.log.length;if(k<=0)return null;
+// 반드시 찾는 다음 저울(없으면 null). R을 주면 같은 값의 수 가운데 무작위, tight면 가장 나쁜 결과에도 후보가 가장 적게 남는 수(복기용)
+function scBest(P,R,tight){const k=P.w-P.log.length;if(k<=0)return null;
   if(P.f===2){const pairs=scPairs(P);if(pairs.length<=1)return null;
     const cls=sc2Cls(P.n,pairs,P.log).map(a=>R?shuffle(a.slice(),R):a),good=sc2Moves(cls).filter(([L,Rt])=>sc2Good(P.n,P.dir,pairs,P.log,k,L,Rt));
-    if(!good.length)return null;const[L,Rt]=good[R?Math.floor(R()*good.length):0];return{L:L.slice(),R:Rt.slice()}}
+    if(!good.length)return null;const w2=([L,Rt])=>Math.max(...[1,0,-1].map(r=>pairs.filter(p=>scRes(p,L,Rt,P.dir)===r).length));
+    const[L,Rt]=tight?good.reduce((a,b)=>w2(b)<w2(a)?b:a):good[R?Math.floor(R()*good.length):0];return{L:L.slice(),R:Rt.slice()}}
   const{cls,s}=scState(P);if(s[0]+s[1]+s[2]<=1)return null;
   const good=scSplits(...s).filter(x=>scNext(s,x).every(t=>scOk(t,k-1)));if(!good.length)return null;
-  const x=good[R?Math.floor(R()*good.length):0],L=[],Rt=[],pool=cls.map(a=>R?shuffle(a.slice(),R):a.slice());
+  const w1=x=>Math.max(...scNext(s,x).map(t=>t[0]+t[1]+t[2])),x=tight?good.reduce((a,b)=>w1(b)<w1(a)?b:a):good[R?Math.floor(R()*good.length):0],L=[],Rt=[],pool=cls.map(a=>R?shuffle(a.slice(),R):a.slice());
   for(let c=0;c<4;c++){for(let j=0;j<x[c];j++)L.push(pool[c].shift());for(let j=0;j<x[4+c];j++)Rt.push(pool[c].shift())}
   return{L,R:Rt}}
+// 끝난 뒤 복기(글자 줄): 푼 단계는 답·쓴 저울, 못 푼 단계는 가짜 칩 + 그걸 반드시 찾는 저울 순서(이 가짜일 때 나오는 결과) + 내가 단 저울
+const scLine=(x,j)=>`${'①②③④⑤⑥⑦'[j]} ${x.L.map(i=>i+1).join(' ')} ${x.r>0?'>':x.r<0?'<':'='} ${x.R.map(i=>i+1).join(' ')}`;
+const scNo=a=>a.map(i=>i+1+'번').join('·');
+function scPath(P){const Q={...P,log:[]};for(let b;(b=scBest(Q,null,true));)scWeigh(Q,b.L,b.R);return Q.log} // 같은 조건·같은 가짜로 처음부터 최선 수
+function scReview(S){const out=[];
+  S.st.forEach((P,k)=>{if(k>S.k)return;
+    if(k<S.k){out.push(`${k+1}단계 ✓ 가짜 ${scNo(P.fakes)} · 저울 ${P.log.length}/${P.w}번`);return}
+    out.push(`${k+1}단계 정답: 가짜 ${scNo(P.fakes)} (${P.f===2?'둘 다 ':''}더 ${P.fd>0?'무거움':'가벼움'})`,
+      `  칩 ${P.n}개 · ${P.f===2?'가짜 2개':'가짜 1개'}${P.ref>=0?` · ★${P.ref+1}번 진짜`:''} · 저울 ${P.w}번`,'  찾는 순서(> 왼쪽이 무거움):');
+    scPath(P).forEach((x,j)=>out.push('    '+scLine(x,j)));
+    out.push(`    → 남은 후보: ${scNo(P.fakes)}`,P.log.length?'  내가 단 저울:':'  내가 단 저울: 없음');
+    P.log.forEach((x,j)=>out.push('    '+scLine(x,j)))});
+  return out}
 const scSim=R=>({solved:R()<SC_ODDS});
-const EXPORT={SC_T,SC_ODDS,SC_KIND,SC_FIRST,scRes,scStage,scNew,scWeigh,scPairs,scCands,scCheck,scSplits,scNext,scOk,scState,sc2Ok,scSolvable,scNeed,scBest,scSim};
+const EXPORT={scReview,scPath,SC_T,SC_ODDS,SC_KIND,SC_FIRST,scRes,scStage,scNew,scWeigh,scPairs,scCands,scCheck,scSplits,scNext,scOk,scState,sc2Ok,scSolvable,scNeed,scBest,scSim};
 // CORE END
 
 const mmss=t=>`${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`;
@@ -212,7 +226,7 @@ LS.register({
     if(ok)ctx.say(null,'두 단계를 모두 풀었습니다. 재도전 성공입니다.');else if(!S.miss)ctx.say(null,why+'.');
     await ctx.wait(1300);
     ctx.done({order:['me'],solved:ok,score:{me:ok?Math.max(0,left):0},unit:'초',
-      mine:[['푼 단계',`${Math.min(S.k,N)}/${N}`],['남은 시간',`${ok?Math.max(0,left):0}초`],['쓴 저울',`${S.st.reduce((a,p)=>a+p.log.length,0)}번`],['힌트',hints?'안 씀':'1회']],
+      mine:[['푼 단계',`${Math.min(S.k,N)}/${N}`],['남은 시간',`${ok?Math.max(0,left):0}초`],['쓴 저울',`${S.st.reduce((a,p)=>a+p.log.length,0)}번`],['힌트',hints?'안 씀':'1회']],review:scReview(S),
       note:ok?'':S.k?`${Math.min(S.k,N)}단계까지 풀었습니다. 다음엔 풀 수 있습니다.`:why+'. 다음엔 풀 수 있습니다.'});
   }
 });

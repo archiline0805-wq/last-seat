@@ -95,7 +95,7 @@ function eqPlay(S,guesses){
   else if(S.round>=EQ_ROUNDS){const[a,b]=S.P.map(p=>eqGreens(res.rows[p.id].h));why='limit';w=a>b?S.P[0]:b>a?S.P[1]:null}
   if(why){
     if(w)w.wins++;
-    S.sets.push({winner:w?w.id:null,why,rounds:S.round,secrets:Object.fromEntries(S.P.map(p=>[p.id,p.secret]))});
+    S.sets.push({winner:w?w.id:null,why,rounds:S.round,secrets:Object.fromEntries(S.P.map(p=>[p.id,p.secret])),G:Object.fromEntries(S.P.map(p=>[p.id,p.G]))});
     for(const p of S.P)p.past.push(p.secret);
     S.set++;S.over=S.P.some(p=>p.wins>=2)||S.set>=EQ_SETS;
     res.end={winner:w?w.id:null,why};
@@ -109,7 +109,15 @@ function eqSim(R,players){
   while(!S.over){eqStart(S,Object.fromEntries(S.P.map(p=>[p.id,eqBotSecret(S)])));let r;do r=eqPlay(S,Object.fromEntries(S.P.map(p=>[p.id,eqBot(S,p)])));while(!r.end)}
   const score={};for(const p of S.P)score[p.id]=p.wins;return{order:eqRank(S),score};
 }
-const EXPORT={EQ_LEN,EQ_ROUNDS,EQ_SETS,EQ_STY,EQ_K,eqShow,eqShape,eqVal,eqWhy,eqOk,eqAll,eqHint,eqGreens,eqNew,eqStart,eqLearn,eqBot,eqBotSecret,eqPlay,eqRank,eqSim};
+// 판 기록: 판마다 두 정답과 번째마다 두 사람의 추측·맞음 칸 수(판 도중엔 상대 추측이 마지막 것만 보임). N(id)=보일 이름
+function eqReview(S,N){
+  const[a,b]=S.P,o=['추측 뒤 숫자 = 맞음 칸 수(7이면 정답)'];
+  S.sets.forEach((x,k)=>{
+    o.push(`${k+1}판 → ${x.winner?N(x.winner)+' 승':'무승부'} · 정답 ${N(a.id)} ${eqShow(x.secrets[a.id])} · ${N(b.id)} ${eqShow(x.secrets[b.id])}`);
+    for(let r=0;r<x.rounds;r++)o.push(`  ${r+1}번째 `+[a,b].map(p=>{const g=x.G[p.id][r];return`${N(p.id)} ${eqShow(g.g)} ${eqGreens(g.h)}`}).join(' · '))});
+  return o;
+}
+const EXPORT={eqReview,EQ_LEN,EQ_ROUNDS,EQ_SETS,EQ_STY,EQ_K,eqShow,eqShape,eqVal,eqWhy,eqOk,eqAll,eqHint,eqGreens,eqNew,eqStart,eqLearn,eqBot,eqBotSecret,eqPlay,eqRank,eqSim};
 // CORE END
 
 const LINES={greedy:['한 번에 끝내 주지.','다음 줄에 맞힌다.'],safe:['천천히, 확실하게요.','아닌 건 지워 가요.'],calc:['후보가 줄고 있습니다.','남은 경우를 셉니다.'],
@@ -259,7 +267,7 @@ LS.register({
     ctx.flash(win?'최종 승리':'최종 패배',win?'good':'bad',me.wins!==op.wins?`이긴 판 ${me.wins} 대 ${op.wins}`:`맞음 칸 합 ${me.greens} 대 ${op.greens}`);
     await ctx.wait(1600);
     if(!ctx.auto)await next('결과 보기');
-    ctx.done({order,score,unit:'판',mine:[['이긴 판',me.wins+'판'],['상대 이긴 판',op.wins+'판'],['맞음 칸 합',me.greens]],note:`${ON}의 정답: ${S.sets.map(x=>eqShow(x.secrets[op.id])).join(' · ')}`});
+    ctx.done({order,score,unit:'판',mine:[['이긴 판',me.wins+'판'],['상대 이긴 판',op.wins+'판'],['맞음 칸 합',me.greens]],note:`${ON}의 정답: ${S.sets.map(x=>eqShow(x.secrets[op.id])).join(' · ')}`,review:eqReview(S,id=>id===me.id?'나':ON)});
   }
 });
 })();

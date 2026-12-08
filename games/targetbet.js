@@ -10,7 +10,7 @@ const tbT=S=>S.tg[0]+S.tg[1];
 const TB_K={calc:{r:.6,c:0,bl:.07,d:0,up:2},greedy:{r:.5,c:-.1,bl:.1,d:.06,up:3},safe:{r:.7,c:.06,bl:.03,d:-.04,up:1},coward:{r:.8,c:.14,bl:.01,d:-.08,up:1},
   bluff:{r:.56,c:-.04,bl:.3,d:.02,up:3},loyal:{r:.64,c:-.16,bl:.05,d:0,up:2},fox:{r:.56,c:0,bl:.15,d:0,up:2}};
 const tbMood=(t,R)=>{const T=TB_K[t]||TB_K.calc;return{...T,r:T.r+(R()-.5)*.1,c:T.c+(R()-.5)*.08,bl:T.bl*(.5+R())}};
-function tbNew(R,players){return{R,hand:0,carry:0,lost:0,shown:[],btn:Math.floor(R()*players.length)-1,deck:[],tg:[],tShow:0,phase:'',bet:0,raises:0,turn:0,
+function tbNew(R,players){return{R,hand:0,carry:0,lost:0,shown:[],log:[],btn:Math.floor(R()*players.length)-1,deck:[],tg:[],tShow:0,phase:'',bet:0,raises:0,turn:0,
   P:players.map(p=>({id:p.id,type:p.type||'calc',me:!!p.me,chips:TB_START,cards:[],inh:false,fold:true,allin:false,stop:true,sb:0,put:0,acted:false,last:'',out:0,won:0,exact:0,folds:0,rz:0,ac:0,fr:0,ff:0,up:false,k:tbMood(p.type||'calc',R)}))}}
 const tbLive=S=>S.P.filter(p=>p.inh&&!p.fold);
 const tbPot=S=>S.carry+S.P.reduce((a,p)=>a+p.put,0);
@@ -85,6 +85,7 @@ function tbSettle(S){
   S.carry=res.carry;S.hand++;
   for(const p of S.P)if(p.inh&&!p.chips&&!p.out)p.out=S.hand;
   if(S.carry&&tbOver(S)){res.lost=S.carry;S.lost+=S.carry;S.carry=0} // 마지막 판에 모두 넘으면 판돈은 사라진다
+  S.log.push({tg:S.tg.slice(),P:S.P.filter(p=>p.inh).map(p=>({id:p.id,c:p.cards.slice(),f:p.fold})),win:[...new Set(res.pots.flatMap(x=>x.ids))],lost:res.lost}); // 판 기록용
   return res;
 }
 // ── 봇: 그 자리에서 보이는 것만 쓴다(남의 숨긴 카드는 남은 카드에서 무작위로 어림) ──
@@ -148,7 +149,15 @@ function tbHand(S,bet=tbBot,draw=tbBotDraw){
 }
 function tbOrder(S){return shuffle(S.P.slice(),S.R).sort((a,b)=>b.chips-a.chips||(b.out||99)-(a.out||99)).map(p=>p.id)}
 function tbSim(R,players){const S=tbNew(R,players);while(!tbOver(S))tbHand(S);return S}
-const EXPORT={TB_HANDS,TB_START,TB_ANTE,TB_UP,TB_CAP,TB_MORE,TB_TG,TB_K,tbSum,tbT,tbNew,tbLive,tbPot,tbOver,tbStart,tbOpts,tbActor,tbAct,tbDrawer,tbStartDraw,tbDraw,tbReveal,tbBetter,tbSettle,tbPool,tbAgg,tbFoldR,tbWant,tbRoll,tbEq,tbBotDraw,tbBot,tbHand,tbOrder,tbSim};
+// 판 기록: 판마다 목표와 모두의 카드([ ]=숨긴 첫 카드. 포기한 사람 것은 판 도중 끝까지 안 보였다). N(id)=보일 이름
+function tbReview(S,N){
+  const o=['[ ]=숨긴 첫 카드 · 포기한 사람 카드는 판 도중 안 보였음'];
+  S.log.forEach((h,k)=>{const T=h.tg[0]+h.tg[1];
+    o.push(`${k+1}판 목표 ${h.tg[0]}+${h.tg[1]}=${T} → ${h.win.length?h.win.map(N).join(', ')+' 가져감':h.lost?'모두 넘음, 판돈 사라짐':'모두 넘음, 이월'}`);
+    for(let i=0;i<h.P.length;i+=2)o.push('  '+h.P.slice(i,i+2).map(p=>{const s=tbSum(p.c);return`${N(p.id)} [${p.c[0]}]${p.c.slice(1).join(' ')}=${s}${p.f?' 포기':s>T?' 넘음':''}`}).join(' · '))});
+  return o;
+}
+const EXPORT={tbReview,TB_HANDS,TB_START,TB_ANTE,TB_UP,TB_CAP,TB_MORE,TB_TG,TB_K,tbSum,tbT,tbNew,tbLive,tbPot,tbOver,tbStart,tbOpts,tbActor,tbAct,tbDrawer,tbStartDraw,tbDraw,tbReveal,tbBetter,tbSettle,tbPool,tbAgg,tbFoldR,tbWant,tbRoll,tbEq,tbBotDraw,tbBot,tbHand,tbOrder,tbSim};
 // CORE END
 
 const LINES={
@@ -353,7 +362,7 @@ LS.register({
       ctx.bar.innerHTML='';
     }
     const order=tbOrder(S),score={};for(const p of S.P)score[p.id]=p.chips;
-    ctx.done({order,score,unit:'칩',mine:[['남은 칩',me.chips],['가져간 판',me.won+'번'],['목표 딱 맞힘',me.exact+'번'],['포기',me.folds+'번']]});
+    ctx.done({order,score,unit:'칩',mine:[['남은 칩',me.chips],['가져간 판',me.won+'번'],['목표 딱 맞힘',me.exact+'번'],['포기',me.folds+'번']],review:tbReview(S,id=>id===me.id?'나':info(id).name)});
   }
 });
 })();

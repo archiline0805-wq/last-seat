@@ -209,7 +209,10 @@ LS.register({
     if(ctx.auto)await ctx.wait(1200);
     else await ctx.input(res=>{ctx.bar.innerHTML='<button class="btn">결과 보기</button>';ctx.bar.firstChild.onclick=()=>res()});
     ctx.bar.innerHTML='';
-    ctx.done({order:vaRank(S),score:Object.fromEntries(S.P.map(p=>[p.id,p.chips])),unit:'칩',
+    // 판 기록: 금고마다 번호(끝까지 안 열린 건 판 중엔 비밀)·연 사람·시도 수·마지막 남은 후보 수
+    const RN=j=>S.P[j].me?'나':nm(j);
+    const review=S.P.map((v,j)=>`${RN(j)} 금고 ${VA_CODES[v.code]} · ${v.open?`${v.open}바퀴에 엶(${RN(v.by)})`:'버팀'} · 시도 ${v.tries.length}번`+(v.open?'':` · 후보 ${v.cand.length}개`));
+    ctx.done({order:vaRank(S),score:Object.fromEntries(S.P.map(p=>[p.id,p.chips])),unit:'칩',review,
       mine:[['칩',M.chips],['연 금고',M.cracks+'개'],['내 금고',M.open?'열림':'버팀'],['넣어 본 번호',S.P.reduce((a,v)=>a+v.tries.filter(x=>x.by===me).length,0)+'번']]});
   }
 });

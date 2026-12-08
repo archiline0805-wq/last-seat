@@ -59,7 +59,7 @@ function fpResolve(S){
   const c=S.cur;if(c.k<4)throw new Error('아직 다 안 고름');
   const v=c.hands.map(h=>fpHv(h.concat(c.comm))),w=v[0]>v[1]?0:v[1]>v[0]?1:-1;
   if(w>=0)S.P[w].wins++;
-  const r={round:S.round+1,v,w,first:c.seq[0],hands:c.hands.map(h=>h.slice()),comm:c.comm.slice()};
+  const r={round:S.round+1,v,w,first:c.seq[0],hands:c.hands.map(h=>h.slice()),comm:c.comm.slice(),grid:c.grid.slice(),mem:S.P.map(p=>[...p.mem])};
   S.hist.push(r);S.round++;S.cur=null;return r;
 }
 const fpOver=S=>S.round>=FP_ROUNDS||S.P.some(p=>p.wins>=FP_NEED);
@@ -118,7 +118,18 @@ function fpPlayRound(S,f){
 }
 function fpRank(S){const w=fpWinner(S),ids=S.P.map(p=>p.id);return w<0?shuffle(ids,S.R):w===0?ids:ids.reverse()}
 function fpSim(R,players){const S=fpNew(R,players);while(!fpOver(S))fpPlayRound(S);const score={};for(const p of S.P)score[p.id]=p.wins;return{order:fpRank(S),score}}
-const EXPORT={FP_ROUNDS,FP_NEED,FP_N,FP_COLS,FP_SHOW,FP_BOT,fpHv,fpCat,fpName,fpNew,fpRemember,fpDeal,fpOpen,fpWho,fpTake,fpResolve,fpOver,fpWinner,fpEval,fpChoose,fpPlayRound,fpRank,fpSim};
+// 판 기록: 판마다 두 사람의 카드·족보, 그리고 4×3 판 전체에 상대(봇)가 8초 동안 외운 칸(*). N(id)=보일 이름
+function fpReview(S,N){
+  const tx=c=>'♠♥♦♣'[c&3]+'2 3 4 5 6 7 8 9 10 J Q K A'.split(' ')[c>>2],o=[];
+  for(const r of S.hist){
+    o.push(`${r.round}판 선 ${N(S.P[r.first].id)} · 공용 ${r.comm.map(tx).join(' ')} → ${r.w<0?'비김':N(S.P[r.w].id)+' 승'}`);
+    o.push('  '+S.P.map((p,i)=>`${N(p.id)} ${r.hands[i].map(tx).join(' ')} ${fpName(r.v[i])}`).join(' · '));
+    S.P.forEach((p,i)=>{if(p.me)return;
+      o.push(`  ${jo(N(p.id),'이','가')} 외운 칸 *표 (${r.mem[i].length}/${FP_N})`);
+      for(let y=0;y<FP_N;y+=FP_COLS)o.push('   '+r.grid.slice(y,y+FP_COLS).map((c,x)=>(tx(c)+(r.mem[i].includes(y+x)?'*':'')).padEnd(5)).join('').trimEnd())})}
+  return o;
+}
+const EXPORT={fpReview,FP_ROUNDS,FP_NEED,FP_N,FP_COLS,FP_SHOW,FP_BOT,fpHv,fpCat,fpName,fpNew,fpRemember,fpDeal,fpOpen,fpWho,fpTake,fpResolve,fpOver,fpWinner,fpEval,fpChoose,fpPlayRound,fpRank,fpSim};
 // CORE END
 
 const SU='♠♥♦♣',SN=['스페이드','하트','다이아','클로버'],RK=r=>r===14?'A':r===13?'K':r===12?'Q':r===11?'J':String(r);
@@ -273,7 +284,7 @@ LS.register({
     await ctx.wait(1600);
     if(!ctx.auto)await ctx.input(res=>{ctx.bar.innerHTML='<button class="btn">결과 보기</button>';ctx.bar.firstChild.onclick=()=>res()});
     ctx.bar.innerHTML='';
-    ctx.done({order,score,unit:'승',draw:w<0,mine:[['이긴 판',me.wins+'판'],['진 판',lost+'판'],['비긴 판',dr+'판']]});
+    ctx.done({order,score,unit:'승',draw:w<0,mine:[['이긴 판',me.wins+'판'],['진 판',lost+'판'],['비긴 판',dr+'판']],review:fpReview(S,id=>id===me.id?'나':info(oi).name)});
   }
 });
 })();

@@ -26,18 +26,19 @@ function bzBoard(R){
 }
 function bzNew(R,players){
   if(players.length<2||players.length>4)throw new Error('숫자 조합 버저는 2~4명');
-  return{R,round:0,cur:null,seen:[],P:players.map(p=>({id:p.id,type:p.type||'calc',me:!!p.me,score:0,right:0,wrong:0,out:false}))};
+  return{R,round:0,cur:null,seen:[],hist:[],P:players.map(p=>({id:p.id,type:p.type||'calc',me:!!p.me,score:0,right:0,wrong:0,out:false}))};
 }
-function bzStart(S){S.cur=bzBoard(S.R);for(const p of S.P)p.out=false;return S.cur}
+function bzStart(S){S.cur=bzBoard(S.R);S.cur.ev=[];for(const p of S.P)p.out=false;return S.cur}
 const bzOk=(S,cells)=>bzChain(cells)&&bzSum(S.cur.b,cells)===S.cur.t;
 // 버저: 맞으면 +1 판 끝, 틀리면 −2 이번 판 더 못 누름. t=누른 시각(ms, 봇이 보는 '나'의 기록 S.seen에 남김)
 // S.seen: 내가 맞힘 +시각, 남이 먼저 맞힘 −시각(나는 그보다 느렸다), 내가 틀림 ∞(서두를 필요 없음). 시각은 문제 어려움으로 나눈 값
 function bzBuzz(S,id,cells,t){
   const p=S.P.find(x=>x.id===id);if(!p||p.out||!S.cur)throw new Error('누를 수 없음');
+  S.cur.ev.push({id,cells:Array.isArray(cells)?cells.slice():[],t,ok:bzOk(S,cells)}); // 판 기록용(규칙과 상관없음)
   if(bzOk(S,cells)){p.score++;p.right++;if(t>0&&isFinite(t))S.seen.push((p.me?1:-1)*t/bzEase(S.cur));return true}
   p.score-=BZ_PEN;p.wrong++;p.out=true;if(p.me)S.seen.push(Infinity);return false;
 }
-function bzEnd(S){S.round++;S.cur=null}
+function bzEnd(S){S.hist.push(S.cur);S.round++;S.cur=null}
 // 문제 어려움: 두 칸 답이 있으면 빨리(사람도 두 칸부터 본다), 답이 적을수록 느리게
 const bzEase=c=>(c.sol.some(x=>x.length===2)?.8:1.15)*(1+.1*(4-c.n));
 // 봇이 어림한 '나'의 속도: 최근 4문제 기록 중 가장 느린 값(내가 그사이 한 번도 못 맞혔거나 틀렸으면 Infinity = 안 따라감)
@@ -62,7 +63,17 @@ function bzAuto(S,f=bzPlan){ // f(S,p): 사람 모형을 끼울 수 있다
 }
 function bzRank(S){return shuffle(S.P.slice(),S.R).sort((a,b)=>b.score-a.score||a.wrong-b.wrong).map(p=>p.id)}
 function bzSim(R,players){const S=bzNew(R,players);while(S.round<BZ_ROUNDS)bzAuto(S);const score={};for(const p of S.P)score[p.id]=p.score;return{order:bzRank(S),score}}
-const EXPORT={bzSim,bzEase,bzPace,BZ_PEN,BZ_ROUNDS,BZ_W,BZ_LIMIT,BZ_BOT,BZ_CH,bzAdj,bzChain,bzSum,bzBoard,bzNew,bzStart,bzOk,bzBuzz,bzEnd,bzPlan,bzAuto,bzRank};
+// 판 기록: 문제마다 모든 정답(판 도중엔 맞힌 하나만 보임)과 누가 몇 초에 무엇을 눌렀는지. N(id)=보일 이름
+function bzReview(S,N){
+  const o=['문제마다 정답 전부 · 버저 기록(○ 맞힘 ✕ 틀림)'];
+  S.hist.forEach((c,k)=>{const v=cs=>cs.map(i=>c.b[i]).join('+');
+    const n={};for(const ch of c.sol){const x=ch.map(i=>c.b[i]).sort((p,q)=>p-q).join('+');n[x]=(n[x]||0)+1} // 같은 숫자 조합은 자리만 달라도 한 번(몇 곳인지)
+    o.push(`${k+1}번 목표 ${c.t} · 답 ${Object.entries(n).map(([x,m])=>m>1?`${x}(${m}곳)`:x).join(' / ')}`);
+    const ev=c.ev.map(e=>`${N(e.id)} ${(e.t/1000||0).toFixed(1)}초 ${e.ok?'○':'✕ '+v(e.cells)}`);
+    if(!ev.length)o.push('   아무도 못 맞힘');for(let i=0;i<ev.length;i+=2)o.push('   '+ev.slice(i,i+2).join(' · '))});
+  return o;
+}
+const EXPORT={bzReview,bzSim,bzEase,bzPace,BZ_PEN,BZ_ROUNDS,BZ_W,BZ_LIMIT,BZ_BOT,BZ_CH,bzAdj,bzChain,bzSum,bzBoard,bzNew,bzStart,bzOk,bzBuzz,bzEnd,bzPlan,bzAuto,bzRank};
 // CORE END
 
 const HIT={greedy:'내가 제일 빠르지!',safe:'천천히, 정확하게요.',calc:'계산 끝.',bluff:'눈 감고도 맞혀.',loyal:'찾았어요!',fox:'먼저 실례할게.',coward:'어, 맞았어요…?'};
@@ -190,7 +201,7 @@ LS.register({
     await ctx.wait(1600);
     if(!ctx.auto)await ctx.input(res=>{ctx.bar.innerHTML='<button class="btn">결과 보기</button>';ctx.bar.firstChild.onclick=()=>res()});
     ctx.bar.innerHTML='';
-    ctx.done({order,score,unit:'점',mine:[['점수',me.score],['맞힘',me.right],['틀림',me.wrong]]});
+    ctx.done({order,score,unit:'점',mine:[['점수',me.score],['맞힘',me.right],['틀림',me.wrong]],review:bzReview(S,id=>id===me.id?'나':info(id).name)});
   }
 });
 })();

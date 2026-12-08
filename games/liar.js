@@ -50,8 +50,17 @@ function lrText(x,nm){const A=nm[x.a],B=x.b>=0?nm[x.b]:'';
     case'A':return`${jo(A,'과','와')} ${B} 중 적어도 한 명은 거짓말쟁이예요.`;case'C':return`${jo(A,'과','와')} ${jo(B,'은','는')} 둘 다 거짓말쟁이예요.`;
     case'K':return`범인은 ${jo(A,'이에요','예요')}.`;case'N':return`${jo(A,'은','는')} 범인이 아니에요.`;case'O':return`범인은 ${A} 아니면 ${jo(B,'이에요','예요')}.`}
   throw new Error('모르는 말 '+x.t)}
+// 끝난 뒤 복기(글자 줄): 푼 단계는 답 한 줄, 못 푼 단계는 답 + 왜(누구 말이 거짓인지, 다른 답이면 어긋나는 말). 못 가 본 단계는 숨긴다
+function lrReview(S){const out=[],wrap=(head,items)=>{out.push(head);let l='    ';for(const x of items){if(l.trim()&&(l+x).length>34){out.push(l.replace(/,\s*$/,''));l='    '}l+=x+', '}out.push(l.replace(/,\s*$/,''))}; // 한글은 폭이 넓어 폰에서 한 줄에 들게 짧게
+  S.st.forEach((P,k)=>{if(k>S.k)return;const nm=W=>W.map((w,i)=>w?P.names[i]:'').filter(Boolean).join('·'),who=P.kind==='K'?'범인':'거짓말쟁이',ans=nm(P.W);
+    if(k<S.k){out.push(`${k+1}단계 ✓ ${who} ${ans}`);return}
+    out.push(`${k+1}단계 정답: ${who} ${ans}`,`  ${ans}의 말만 거짓이고, 나머지 ${P.n-P.k}명의 말은 모두 참입니다.`);
+    // 다른 답마다 맞지 않게 되는 첫 말(그 사람이 정직하면 참, 거짓말쟁이면 거짓이어야 함)
+    const alt=lrWorlds(P).filter(W=>W.some((w,i)=>w!==P.W[i])).map(W=>`${nm(W)}→${P.names[P.says.findIndex((x,s)=>lrTrue(x,W)!==!W[s])]}`);
+    wrap('  다른 답이면 안 맞는 말(후보→누구 말):',alt)});
+  return out}
 const lrSim=R=>({solved:R()<LR_ODDS});
-const EXPORT={lrText,LR_T,LR_LIFE,LR_ODDS,LR_ST,LR_NAMES,LR_TY,lrTrue,lrWorlds,lrCount,lrNeed,lrStage,lrNew,lrCheck,lrHint,lrSim};
+const EXPORT={lrReview,lrText,LR_T,LR_LIFE,LR_ODDS,LR_ST,LR_NAMES,LR_TY,lrTrue,lrWorlds,lrCount,lrNeed,lrStage,lrNew,lrCheck,lrHint,lrSim};
 // CORE END
 
 const mmss=t=>`${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`;
@@ -157,7 +166,7 @@ LS.register({
     ctx.say(null,ok?'세 단계를 모두 풀었습니다. 재도전 성공입니다.':why+'.');
     await ctx.wait(1300);
     ctx.done({order:['me'],solved:ok,score:{me:ok?Math.max(0,left):0},unit:'초',
-      mine:[['푼 단계',`${Math.min(S.k,N)}/${N}`],['남은 시간',`${ok?Math.max(0,left):0}초`],['틀린 답',`${S.miss}번`],['힌트',hints?'안 씀':'1회']],
+      mine:[['푼 단계',`${Math.min(S.k,N)}/${N}`],['남은 시간',`${ok?Math.max(0,left):0}초`],['틀린 답',`${S.miss}번`],['힌트',hints?'안 씀':'1회']],review:lrReview(S),
       note:ok?'':S.k?`${Math.min(S.k,N)}단계까지 풀었습니다. 다음엔 풀 수 있습니다.`:why+'. 다음엔 풀 수 있습니다.'});
   }
 });
