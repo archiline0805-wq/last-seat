@@ -79,7 +79,8 @@ const ITEM={
 const svgI=(inner,cls)=>`<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${inner}</svg>`;
 // 게임 그림(없으면 의자). 얼굴: 봇·나는 그림, 온라인 사람처럼 모르는 id는 이름 첫 글자
 function gicon(id){return svgI(GICON[id]||GICON.chair,'gi')}
-function face(p){return FACE[p.id]?svgI(FACE[p.id],'fc'):esc(p.name[0])}
+// 대표 12-08: 캐릭터 얼굴 그림은 별로 → 이전처럼 이름 첫 글자(FACE 그림은 남겨 둠)
+function face(p){return esc(p.name[0])}
 // 소품 + 숫자(숫자는 글자로 남겨 읽기 프로그램도 읽음). label을 주면 숫자 뒤에 읽기용 이름(예: '5칩')
 function ico(k,n,label){return`<span class="ico">${ITEM[k]?svgI(ITEM[k],'it'):''}${n!=null?`<b>${n}</b>`:''}${label?`<span class="sr">${label}</span>`:''}</span>`}
 document.head.insertAdjacentHTML('beforeend',`<style>
