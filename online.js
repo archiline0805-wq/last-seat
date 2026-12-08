@@ -25,6 +25,16 @@ function olOpenRooms(list,now,live=OL_LIVE){
 }
 // 빈 방 바로 입장: 그중 비밀번호 없는 첫 방
 function olPickRoom(list,now){const ok=olOpenRooms(list,now).filter(r=>!r.lk);return ok.length?ok[0].id:null}// 비밀번호 방은 목록에만
+// 로비 '지금 온라인'(12-08 살아 있는 로비): live 안에 하트비트 있는 방의 사람 수 합(대기·게임 중·비공개 모두). 방 목록을 부를 때 이미 받은 문서라 읽기·쓰기가 늘지 않는다
+// shortcut: 로비만 보는 사람·혼자 하는 사람은 못 셈, 정확히 세려면 접속 문서(규칙 게시·사람마다 쓰기 필요)
+function olOnline(list,now,live=OL_LIST){return list.filter(r=>r&&olOkCode(r.id)&&Number.isInteger(r.n)&&r.n>=1&&r.n<=OL_MAX&&Number.isFinite(r.hb)&&now-r.hb<live).reduce((a,r)=>a+r.n,0)}
+// 판 화면 사람 자리 상태(12-08 상대 상태 표시): 이미 받은 값만 씀(쓰기 없음). d=그 사람 참가자 문서(없으면 방을 나감),
+// away=지난 라운드에 시간 안에 안 고름·방장 하트비트가 늦음. 봇이 대신 맡은 자리(hu 0)도 자리 비움
+function olSt(V,p,d,away){
+  if(!p.alive||!(V.ph==='talk'||V.ph==='shut'))return'';
+  if(!p.hu||!d)return'자리 비움';
+  return d.r===V.rk&&d.d?'냄':away?'자리 비움':'고르는 중';
+}
 // 참가자 문서 p(다른 사람이 쓴 값) 검사: 이름·라운드 번호·선언(-1=안 함)·이 라운드에 골랐는지·시각(ms)
 const olI=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;
 function olP(d){
@@ -157,6 +167,13 @@ const ready=()=>{if(C&&!C.host&&!C.V)my({d:true})};
 
 document.head.insertAdjacentHTML('beforeend',`<style>
 .olp{margin:0;font-size:13px;color:var(--mu);line-height:1.5}
+.olwait{flex:none;padding:2px 8px;border-radius:9px;border:1px solid rgba(91,191,138,.5);background:rgba(91,191,138,.12);color:var(--grn);font-size:11px;font-weight:800;letter-spacing:0;text-transform:none}
+.ollive{display:flex;align-items:center;gap:7px;margin:6px 0 0;font-size:12.5px;color:var(--mu)}.ollive b{color:var(--tx);font-variant-numeric:tabular-nums}
+.ollive i{flex:none;width:7px;height:7px;border-radius:50%;background:var(--grn);box-shadow:0 0 8px var(--grn);animation:blink 1.6s infinite}
+/* 판 위 사람 자리 상태: 얼굴 동그라미 아래쪽에 겹친 꼬리표(자리 크기·위치는 그대로) */
+.ost{position:absolute;left:50%;bottom:-4px;transform:translateX(-50%);z-index:3;padding:0 5px;border-radius:8px;border:1px solid rgba(203,165,94,.55);background:#0e0e12;color:var(--gold2);font-size:11px;font-weight:800;line-height:14px;white-space:nowrap}
+.ost:empty{display:none}.ost[data-s=d]{background:var(--grn);border-color:var(--grn);color:#0b0b0e}.ost[data-s=a]{background:#26262c;border-color:rgba(255,255,255,.22);color:#cfc8ba}
+.seat.away .av{border-style:dashed;box-shadow:none;color:#8e8a80}
 .olbs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}.olbs .btn{padding:12px 6px;font-size:14.5px}
 .olf{display:flex;gap:8px;margin-top:8px}
 .olf input{flex:1;min-width:0}
@@ -202,8 +219,8 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .olpw{margin-top:12px}.olpw input{width:100%}.olpw-e{min-height:1.5em;margin:6px 0 10px;font-size:13px;color:var(--red)}
 @media (min-width:700px){.olseats{grid-template-columns:repeat(4,minmax(0,1fr))}}
 </style>`);
-$('#lobby .main-sv').insertAdjacentHTML('afterend',`<div class="sec olb"><h2>친구와 온라인</h2>
-<p class="olp">마지막 의자를 친구와 함께. 빈 자리는 봇이 앉아요.</p>
+$('#lobby .main-sv').insertAdjacentHTML('afterend',`<div class="sec olb"><h2>친구와 온라인<span class="olwait" id="olWait" hidden></span></h2>
+<p class="olp">마지막 의자를 친구와 함께. 빈 자리는 봇이 앉아요.</p><p class="ollive" id="olLive" hidden></p>
 <div class="olbs"><button class="btn" type="button" data-ol="make">방 만들기</button><button class="btn ghost" type="button" data-ol="auto">빈 방 바로 입장</button></div>
 <form class="olf" novalidate><input name="code" maxlength="4" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="방 코드 4자" aria-label="방 코드"><button class="btn ghost" type="submit">코드로 입장</button></form>
 <div class="olh"><b>열린 방</b><button class="btn ghost olrf" type="button" data-ol="list">↻ 새로고침</button></div><div class="oll" id="olList"><p class="olnone">방 목록을 불러오는 중…</p></div><div class="olpg" id="olPg" hidden><button class="btn ghost" type="button" data-ol="pg" data-d="-1" aria-label="이전 목록">‹</button><span id="olPgN"></span><button class="btn ghost" type="button" data-ol="pg" data-d="1" aria-label="다음 목록">›</button></div>
@@ -316,20 +333,27 @@ async function auto(){
   return id?join(id):make(true);
 }
 // 열린 방 목록(최대 20개, 한 쪽에 5개): 방 이름은 방장 닉네임(p/{방장}에서 읽고 검사)
-let LR=[],LP=0;const OL_PG=5;
+let LR=[],LP=0,ON=0;const OL_PG=5,NMC={};// NMC: 방장 이름(방 코드/방장별) — 1분마다 다시 불러도 이름은 한 번만 읽는다
 async function list(quiet){
   if(!quiet)msg('방 목록을 불러오는 중…');await conn();
   let rows;
-  if(FAKE)rows=(F.list||[]).slice(0,20);// 화면 시험이 넣은 가짜 방
+  if(FAKE){rows=(F.list||[]).slice(0,20);ON=olOnline(rows.map(r=>({hb:Date.now(),...r})),Date.now())}// 화면 시험이 넣은 가짜 방
   else{
     const q=await db.collection('rooms').where('hb','>',firebase.firestore.Timestamp.fromMillis(Date.now()-OL_LIST)).limit(30).get();
-    rows=olOpenRooms(q.docs.map(x=>{const d=x.data();return{id:x.id,st:d.st,pub:d.pub,lk:d.lk===true,n:d.n,hb:ms(d.hb),host:d.host}}),Date.now(),OL_LIST).slice(0,20);
-    await Promise.all(rows.map(async r=>{r.nm='';if(typeof r.host!=='string'||!OL_ID.test(r.host))return;
-      try{const p=await rref(r.id).collection('p').doc(r.host).get(),nm=p.exists?p.data().nm:'';if(typeof nm==='string'&&NICK_RE.test(nm))r.nm=nm}catch(e){warn(e)}}));
+    const all=q.docs.map(x=>{const d=x.data();return{id:x.id,st:d.st,pub:d.pub,lk:d.lk===true,n:d.n,hb:ms(d.hb),host:d.host}});
+    rows=olOpenRooms(all,Date.now(),OL_LIST).slice(0,20);ON=olOnline(all,Date.now());
+    await Promise.all(rows.map(async r=>{r.nm='';if(typeof r.host!=='string'||!OL_ID.test(r.host))return;const k=r.id+'/'+r.host;if(k in NMC)return r.nm=NMC[k];
+      try{const p=await rref(r.id).collection('p').doc(r.host).get(),nm=p.exists?p.data().nm:'';if(typeof nm==='string'&&NICK_RE.test(nm))r.nm=NMC[k]=nm}catch(e){warn(e)}}));
   }
-  msg('');LR=rows;LP=0;drawList();
+  msg('');LR=rows;if(!quiet)LP=0;drawList();
 }
+// 살아 있는 로비: 로비를 보고 있으면 1분마다 목록·인원을 다시 부른다. 아무것도 안 누르면 10번(10분)까지만(켜 두고 떠난 화면이 계속 읽지 않게)
+let olAR=0;for(const t of['pointerdown','keydown'])addEventListener(t,()=>{olAR=0},true);
+setInterval(()=>{if(!busy&&!C&&!$('#lobby').hidden&&!document.hidden&&olAR++<10)list(true).catch(warn)},OL_LIST);
 function drawList(){
+  // 나도 로비에 있으니 +1(방에 든 사람은 로비를 안 봄)
+  const k=LR.length,w=$('#olWait'),l=$('#olLive');w.hidden=!k;w.textContent=k+'방 대기 중';
+  l.hidden=false;l.innerHTML=`<i aria-hidden="true"></i><span>지금 온라인 <b>${ON+1}</b>명 · ${k?`대기 중인 방 <b>${k}</b>개`:'대기 중인 방 없음'}</span>`;
   const pages=Math.max(1,Math.ceil(LR.length/OL_PG));LP=Math.min(Math.max(LP,0),pages-1);
   const pg=$('#olPg'),[pv,nx]=pg.querySelectorAll('button');pg.hidden=pages<2;$('#olPgN').textContent=`${LP+1} / ${pages}`;pv.disabled=LP===0;nx.disabled=LP===pages-1;
   $('#olList').innerHTML=LR.length?LR.slice(LP*OL_PG,LP*OL_PG+OL_PG).map(r=>`<button class="olr" type="button" data-ol="join" data-code="${esc(r.id)}"><span class="mono" style="--c:#ecd29a">${esc((r.nm||'?')[0])}</span><span class="olr-t"><b>${esc(r.nm?r.nm+'의 방':'방장 이름 없음')}</b><small>코드 ${esc(r.id)} · ${r.n}/${OL_MAX}명${r.lk?' · 🔒 비밀번호':''}</small></span><span class="olr-go">들어가기</span></button>`).join('')
@@ -448,6 +472,9 @@ function apply(V){
     C.key=key;C.rk=0;closeDlg();hideCard();
     S={P:V.P,stageNo:V.sn,round:V.rd,chairs:V.ch,ann:{},lock:{},plan:{},outOrder:[]};
     makeSeats();$('#talk').innerHTML='';show('game');layout();
+    // 다른 사람 자리에 상태 꼬리표(시작할 때 사람이던 자리만 — 봇이 대신 맡아도 '자리 비움'으로 남김)
+    C.hus=new Set(V.P.filter(p=>p.hu&&!p.me).map(p=>p.id));C.miss=new Set();
+    for(const id of C.hus)$('#s-'+id+' .av').insertAdjacentHTML('beforeend','<span class="ost"></span>');
   }
   if(V.rk!==C.rk&&(V.ph==='talk'||V.ph==='shut'))vRound(V);
   if(V.ph==='reveal'&&C.rv!==V.rk)vReveal(V);
@@ -488,12 +515,15 @@ function vTick(){
     if(lock)S.lock[p.id]=1;else delete S.lock[p.id];
     const thk=!lock&&!p.hu&&(b!=null&&n>=b-800||V.ln.some((l,i)=>l.id===p.id&&!C.said.has(i)&&n>=l.at-900));
     const e=$('#s-'+p.id);e.classList.toggle('done',lock);e.classList.toggle('think',thk);
+    if(C.hus.has(p.id)){if(d&&d.r===V.rk&&d.d)C.miss.delete(p.id);vSt(e,olSt(V,p,d,C.miss.has(p.id)||p.id===C.hostId&&C.hb&&n-C.hb>OL_HB*2))}
   }
   if(V.ph==='talk')tleft=Math.max(0,Math.min(OL_T,Math.ceil((V.dl-1000-n)/1000)));
   renderTop();
   if(phase==='talk'&&(V.ph!=='talk'||n>=V.dl-1000)){const none=sel==null;if(none)sel=Math.floor(Math.random()*S.chairs.length);
     say(null,none?`시간이 다 되었습니다. ${sel+1}번 의자에 앉힙니다.`:'시간이 다 되었습니다.');vSit()}
 }
+// 자리 상태 꼬리표 글·색(냄=초록, 자리 비움=회색 + 점선 테두리 — 색만으로 알리지 않게 글도 같이)
+function vSt(e,t){const s=e&&e.querySelector('.ost');if(!s||s.textContent===t)return;s.textContent=t;s.dataset.s=t==='냄'?'d':t==='자리 비움'?'a':'';e.classList.toggle('away',t==='자리 비움')}
 function vSit(){
   if(phase!=='talk'||sel==null)return;
   hideCard();phase='wait';setBar('wait');myK(sel);
@@ -503,6 +533,7 @@ function vSit(){
 function vAnn(){if(phase!=='talk'||sel==null||myAnn)return;myAnn=true;setBar('pick');my({a:sel})}
 function vReveal(V){
   C.rv=V.rk;Object.assign(S,{P:V.P,chairs:V.ch,ann:V.an});last=V.last;
+  for(const id of V.ms)C.miss.add(id);for(const id of C.hus)vSt($('#s-'+id),'');// 안 고른 사람은 다음 라운드에 고를 때까지 '자리 비움'
   const k=last.findIndex(r=>r.ids.includes('me'));sel=k>=0?k:null;// 대신 앉혀졌어도 내가 앉은 의자로
   showReveal();bar(S.round<ROUNDS?'잠시 뒤 다음 라운드':'잠시 뒤 바퀴 결과');
   for(const id of V.ms)if(!V.cv.includes(id))say(null,`${who(id)}은 시간 안에 고르지 않아 봇이 대신 앉혔습니다.`);
