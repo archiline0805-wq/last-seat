@@ -424,7 +424,10 @@ body::before{z-index:-1;opacity:1;background:url("data:image/svg+xml,%3Csvg xmln
 .coach{box-shadow:0 0 0 3px rgba(224,193,128,.9),0 0 18px rgba(224,193,128,.5)!important;animation:coach 1.4s ease-in-out infinite}
 @keyframes coach{50%{box-shadow:0 0 0 5px rgba(224,193,128,.45),0 0 26px rgba(224,193,128,.3)}}
 .coachb{position:fixed;left:14px;right:14px;margin:0 auto;max-width:420px;z-index:30;pointer-events:none;background:#1b1710;border:1px solid rgba(224,193,128,.55);border-radius:8px;padding:8px 12px;font-size:13px;line-height:1.45;color:var(--tx);box-shadow:0 10px 30px -8px #000;animation:fin .25s}
-.coachb b{color:var(--gold2);margin-right:6px}
+.coachb b,.coachl b{color:var(--gold2);margin-right:6px}
+/* 처음 하는 게임 안내(대표 12-08 '밑에 낼 것·읽을 것을 가림'): 떠 있지 않고 아래 단추 줄 맨 위 한 줄로. 단추 앞 자식 순서는 그대로(order로 위에 보임) */
+.bar:has(>.coachl){flex-wrap:wrap}
+.coachl{order:-1;flex:0 0 100%;pointer-events:none;background:#1b1710;border:1px solid rgba(224,193,128,.55);border-radius:8px;padding:7px 10px;font-size:13px;line-height:1.45;color:var(--tx);animation:fin .25s}
 .note{display:flex;align-items:stretch;margin:12px 0 0;border:1px solid rgba(224,193,128,.3);border-radius:6px;background:rgba(224,193,128,.06)}
 .note button{background:none;border:0;color:var(--tx);font:inherit;cursor:pointer;min-height:40px}
 .note .nt{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:6px 4px 6px 10px;font-size:12.5px;text-align:left}
@@ -771,7 +774,7 @@ function show(id){for(const s of document.querySelectorAll('.screen'))s.hidden=s
 function loadRec(){try{const r=JSON.parse(localStorage.getItem('lastseat_rec')||'{}'),ok=v=>Number.isInteger(v)&&v>=0&&v<1e6;
   return{plays:ok(r.plays)?r.plays:0,wins:ok(r.wins)?r.wins:0,best:ok(r.best)&&r.best<=8?r.best:0}}catch(e){return{plays:0,wins:0,best:0}}}
 function saveRec(r){try{localStorage.setItem('lastseat_rec',JSON.stringify(r))}catch(e){}}
-const NOTE={id:'1208art',t:'그림 카드와 말 다듬기',items:['그림 카드: 게임 목록이 그림 카드로 바뀌었어요. 카드를 누르면 바로 시작하고, 오른쪽 위 「?」로 규칙을 봐요.','칩·보석·폭탄이 글자 대신 그림으로 보여요.','게임 시작 전 딜러 소개를 한두 장씩 줄였어요.','어색한 말을 다듬었어요. 벼랑 끝 「반 나누기」는 「나누고 고르기」로 이름이 바뀌었어요.','효과음·배경음악과 소리 설정: 서바이벌 방송처럼 긴장감 있는 효과음과 배경음악이 나와요. 로비 오른쪽 위 톱니 단추에서 둘을 따로 켜고 끄거나 크기를 바꿔요.','연습 한 판: 게임 카드 「?」 규칙 창에서 눈치 경매·숫자 결투·만칼라를 짧은 판으로 고리 표시를 따라 눌러 보며 배워요. 기록엔 안 남아요.','새 게임: 재도전 방 퍼즐 「빌딩 숲」·「숫자 그림」, 결승 보드 「흑백 뒤집기」. 연습장과 서바이벌 모두에서 해요.']};
+const NOTE={id:'1208art',t:'그림 카드와 말 다듬기',items:['처음 하는 게임 안내가 화면을 가리지 않게, 아래 단추 바로 위 한 줄로 옮겼어요. 단추를 누를 때까지 남아 있어요.','그림 카드: 게임 목록이 그림 카드로 바뀌었어요. 카드를 누르면 바로 시작하고, 오른쪽 위 「?」로 규칙을 봐요.','칩·보석·폭탄이 글자 대신 그림으로 보여요.','게임 시작 전 딜러 소개를 한두 장씩 줄였어요.','어색한 말을 다듬었어요. 벼랑 끝 「반 나누기」는 「나누고 고르기」로 이름이 바뀌었어요.','효과음·배경음악과 소리 설정: 서바이벌 방송처럼 긴장감 있는 효과음과 배경음악이 나와요. 로비 오른쪽 위 톱니 단추에서 둘을 따로 켜고 끄거나 크기를 바꿔요.','연습 한 판: 게임 카드 「?」 규칙 창에서 눈치 경매·숫자 결투·만칼라를 짧은 판으로 고리 표시를 따라 눌러 보며 배워요. 기록엔 안 남아요.','새 게임: 재도전 방 퍼즐 「빌딩 숲」·「숫자 그림」, 결승 보드 「흑백 뒤집기」. 연습장과 서바이벌 모두에서 해요.']};
 function noteSeen(set){try{if(set){localStorage.setItem('ls_note',NOTE.id);$('#note').hidden=true}return localStorage.getItem('ls_note')===NOTE.id}catch(e){return!!set}}
 function openNote(){openDlg(`<h3>${esc(NOTE.t)}</h3><ul class="nl">${NOTE.items.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><button class="btn" data-close>알겠어요</button>`)}
 // 참가자 카드의 짧은 별명(성격 type별, 12-08 디자인)
@@ -1062,7 +1065,7 @@ const SLOW=new URLSearchParams(location.search).has('slow'); // 화면 시험에
 // 게임 진행 빠르기: 봇 생각·결과 보여 주는 틈을 모두 이 배율만큼 늘린다(대표 12-06 '봇 플레이가 너무 빨라 순식간에 넘어감' → 1.5배)
 const PACE=1.5;
 const DEV=new URLSearchParams(location.search).get('dev'); // 만드는 중인 게임 파일을 시험으로 불러오기(?dev=<id>)
-const GVER='20261208k';
+const GVER='20261208l';
 // f:1 = 파일이 있음(없는 건 '곧 열려요'로만 보인다)
 // 12-06 대표 결정으로 목록에서 뺀 게임(파일은 games/에 남김): memory 짝 맞추기·blackjack 블랙잭·spot 틀린 그림 찾기·recall 순간 기억·omok 오목
 const PLAN=[
@@ -1221,9 +1224,9 @@ function coachMark(id){try{let a=JSON.parse(localStorage.getItem('ls_coach')||'[
 function unCoach(){clearTimeout(COACH.t);COACH.el=null;document.querySelectorAll('.coach').forEach(e=>e.classList.remove('coach'));const b=$('#coachb');if(b)b.remove()}
 function showCoach(text){unCoach();
   const bar=$('#pbar'),one=bar.querySelector('.btn:not(.ghost):not(:disabled)'),all=[...bar.querySelectorAll('button:not(:disabled)')];(one?[one]:all.length<=4?all:[]).forEach(b=>b.classList.add('coach'));
-  if(!text)return;const r=bar.getBoundingClientRect(),b=document.createElement('div');b.className='coachb';b.id='coachb';b.setAttribute('role','status');
-  b.innerHTML=`<b>처음 하는 게임</b>${esc(text)}`;b.style.bottom=(r.height?Math.max(12,innerHeight-r.top+8):16)+'px';document.body.appendChild(b);
-  COACH.t=setTimeout(()=>{const x=$('#coachb');if(x)x.remove()},8000)}
+  if(!text)return;const b=document.createElement('div');b.className='coachl';b.id='coachb';b.setAttribute('role','status');
+  // 맨 뒤에 붙임: 게임이 bar.children[0]·firstChild로 단추를 집으니까. 단추를 누를 때까지 그대로(unCoach가 지움)
+  b.innerHTML=`<b>처음 하는 게임</b>${esc(text)}`;const end=scrollY+innerHeight>=document.documentElement.scrollHeight-4;bar.appendChild(b);if(end)scrollTo(0,document.documentElement.scrollHeight)}
 // 연습 한 판: 내 입력을 기다릴 때 대본 한 줄(누를 곳에 금색 고리 + 말풍선). 누를 곳이 아직 안 그려졌으면 2초까지 다시 찾는다
 function prStep(run,n=0){const pr=run.pr;if(run.dead||!pr.wait||CUR!==run)return;unCoach();
   if(pr.i>=pr.steps.length)return prEnd(run);
