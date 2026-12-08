@@ -511,7 +511,7 @@ body::before{z-index:-1;opacity:1;background:url("data:image/svg+xml,%3Csvg xmln
   <div class="tip">화면을 누르면 넘어갑니다</div>
 </div>
 
-<script src="survival.js?v=20261208a"></script>
+<script src="survival.js?v=20261208c"></script>
 <script>
 // CORE START — 화면과 상관없는 게임 규칙(봇 시험 sim/balance.js가 이 구간을 읽어 돌린다)
 const ROUNDS=3;
@@ -737,7 +737,7 @@ function show(id){for(const s of document.querySelectorAll('.screen'))s.hidden=s
 function loadRec(){try{const r=JSON.parse(localStorage.getItem('lastseat_rec')||'{}'),ok=v=>Number.isInteger(v)&&v>=0&&v<1e6;
   return{plays:ok(r.plays)?r.plays:0,wins:ok(r.wins)?r.wins:0,best:ok(r.best)&&r.best<=8?r.best:0}}catch(e){return{plays:0,wins:0,best:0}}}
 function saveRec(r){try{localStorage.setItem('lastseat_rec',JSON.stringify(r))}catch(e){}}
-const NOTE={id:'1208b',t:'끝난 판을 다시 볼 수 있어요',items:['결과 화면 「판 기록 보기」: 판 도중엔 숨겨졌던 선택·정답과 판 전체 대사를 다시 봐요.','퍼즐에 실패하면 「같은 문제 다시」로 같은 문제를 다시 풀 수 있어요.','게임 카드의 「?」로 시작 전에 규칙을 봐요. 처음 하는 게임은 첫 차례에 누를 곳을 짚어 주고, 새로 나온 게임엔 「새 게임」 표시가 붙어요.','모두의 눈금: 1등 숫자가 겹칠 때만 무효예요. 1등 +3, 꼴찌 −2, 나머지 +1.','쌓이는 항아리: 칩이 같으면 마지막에 손 넣은 사람이 앞서요. 허세 카드·가면 무도회 봇은 말이 안 되는 주장과 도둑을 더 잘 잡아요.','친구와 온라인 방: 방 코드를 가리거나 코드만 복사할 수 있고, 인터넷이 끊기면 화면 위에 알려 줘요.']};
+const NOTE={id:'1208c',t:'새 게임 3개와 판 기록 보기',items:['새 게임: 재도전 방 퍼즐 「빌딩 숲」·「숫자 그림」, 결승 보드 「흑백 뒤집기」. 연습장과 서바이벌 모두에서 해요.','결과 화면 「판 기록 보기」: 판 도중엔 숨겨졌던 선택·정답과 판 전체 대사를 다시 봐요.','퍼즐에 실패하면 「같은 문제 다시」로 같은 문제를 다시 풀 수 있어요.','게임 카드의 「?」로 시작 전에 규칙을 봐요. 처음 하는 게임은 첫 차례에 누를 곳을 짚어 주고, 새로 나온 게임엔 「새 게임」 표시가 붙어요.','모두의 눈금: 1등 숫자가 겹칠 때만 무효예요. 1등 +3, 꼴찌 −2, 나머지 +1.','쌓이는 항아리: 칩이 같으면 마지막에 손 넣은 사람이 앞서요. 허세 카드·가면 무도회 봇은 말이 안 되는 주장과 도둑을 더 잘 잡아요.','친구와 온라인 방: 방 코드를 가리거나 코드만 복사할 수 있고, 인터넷이 끊기면 화면 위에 알려 줘요.']};
 function noteSeen(set){try{if(set){localStorage.setItem('ls_note',NOTE.id);$('#note').hidden=true}return localStorage.getItem('ls_note')===NOTE.id}catch(e){return!!set}}
 function openNote(){openDlg(`<h3>${esc(NOTE.t)}</h3><ul class="nl">${NOTE.items.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><button class="btn" data-close>알겠어요</button>`)}
 function lobby(){
@@ -1029,7 +1029,7 @@ const SLOW=new URLSearchParams(location.search).has('slow'); // 화면 시험에
 // 게임 진행 빠르기: 봇 생각·결과 보여 주는 틈을 모두 이 배율만큼 늘린다(대표 12-06 '봇 플레이가 너무 빨라 순식간에 넘어감' → 1.5배)
 const PACE=1.5;
 const DEV=new URLSearchParams(location.search).get('dev'); // 만드는 중인 게임 파일을 시험으로 불러오기(?dev=<id>)
-const GVER='20261208b';
+const GVER='20261208c';
 // f:1 = 파일이 있음(없는 건 '곧 열려요'로만 보인다)
 // 12-06 대표 결정으로 목록에서 뺀 게임(파일은 games/에 남김): memory 짝 맞추기·blackjack 블랙잭·spot 틀린 그림 찾기·recall 순간 기억·omok 오목
 const PLAN=[
@@ -1070,6 +1070,8 @@ const PLAN=[
   {id:'tangram',cat:'puzzle',t:'칠교 실루엣',d:'일곱 조각으로 그림자 모양 채우기.',f:1},
   {id:'liar',cat:'puzzle',t:'거짓말쟁이 찾기',d:'엇갈린 말 속에서 거짓말한 사람을 찾아요.',f:1},
   {id:'scale',cat:'puzzle',t:'가짜 칩 저울',d:'판마다 조건이 바뀌는 저울로 가짜 칩을 찾아요.',f:1},
+  {id:'skyline',cat:'puzzle',t:'빌딩 숲',d:'바깥 숫자는 보이는 빌딩 수. 줄마다 높이 1~4를 한 번씩.',f:1,nw:1},
+  {id:'pixel',cat:'puzzle',t:'숫자 그림',d:'줄 옆 숫자만큼 이어 칠해 숨은 그림을 완성해요.',f:1,nw:1},
   {id:'tiger',cat:'final',t:'호랑이와 염소',d:'호랑이 넷과 염소 스물의 전통 보드 놀이.',f:1},
   {id:'mill',cat:'final',t:'나인 멘스 모리스',d:'세 개를 한 줄로 놓아 상대 말을 잡는 전통 놀이.',f:1},
   {id:'umul',cat:'final',t:'우물고누',d:'우리 전통 고누. 상대 말을 가둬요.',f:1},
@@ -1077,6 +1079,7 @@ const PLAN=[
   {id:'bid4',cat:'final',t:'경매 사목',d:'칸마다 몰래 칩을 걸어 더 건 쪽이 돌을 놓아요. 넷을 한 줄로.',f:1},
   {id:'seize',cat:'final',t:'의자 쟁탈',d:'둘이 동시에 몰래 움직여 의자를 차지해요.',f:1},
   {id:'linkduel',cat:'final',t:'선 잇기 대결',d:'숫자 말을 번갈아 놓아 길을 조여요. 못 이을 판이면 막혔다!를 외쳐요.',f:1,nw:1},
+  {id:'reversi',cat:'final',t:'흑백 뒤집기',d:'상대 돌을 내 돌 사이에 끼워 뒤집어요. 돌이 많은 쪽 승.',f:1,nw:1},
 ];
 const CATS=[['main','메인 게임','GAME'],['cliff','벼랑 끝','CLIFF'],['puzzle','<span class="tw">재도전 </span>퍼즐','PUZZLE'],['final','결승 보드','FINAL']];
 PLAN.forEach(x=>{const c=CATS.find(c=>c[0]===x.cat),i=PLAN.filter(y=>y.cat===x.cat).indexOf(x)+1;x.no=`${c[2]} ${String(i).padStart(2,'0')}`});
