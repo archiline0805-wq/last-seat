@@ -493,7 +493,7 @@ async function night(order,ev){
     else{if(R.dead)return;say(null,'라운지에서 승부를 지켜봅니다.');await wait(1600);w=gid?simGame(gid,[nom,t])[0]:coin(nom,t)}
     if(bet){const hit=bet===w;me.chips+=hit?SV_BET:-SV_BET;render();say('me',hit?`맞혔다! 칩 ${SV_BET}개 더.`:`틀렸네… 칩 ${SV_BET}개 잃었다.`)}
   }
-  const lo=w===nom?t:nom;svOut(st,lo);hot=[];
+  const lo=w===nom?t:nom;svOut(st,lo);hot=[];window.SND?.play(lo==='me'?'out':svP(st,'me').alive?'survive':'');
   let g=null;if(lo!=='me'){g=svGhostBot(st,lo,w,ev.votes,Math.random);svGhostSet(st,lo,g)}
   render('cliff');
   const c2=info(lo);
@@ -520,7 +520,7 @@ async function retryRoom(){
     [{t:'도전하기',v:1},{t:'포기하기',v:0,ghost:1}],1);
   if(R.dead||!go)return false;st.retry=true;
   const r=await play(id,['me']);if(R.dead)return false;show('surv');render();
-  if(r.solved){st.back=true;await ask(`<div class="kick">CLEAR</div><h3>재도전 성공</h3><p class="mu">다음 날 아침, 당신의 의자가 다시 놓입니다. 남긴 빈 의자 표는 거둬들입니다.</p>`,ok1('다음 날로'),1);return!R.dead}
+  if(r.solved){st.back=true;window.SND?.play('survive');await ask(`<div class="kick">CLEAR</div><h3>재도전 성공</h3><p class="mu">다음 날 아침, 당신의 의자가 다시 놓입니다. 남긴 빈 의자 표는 거둬들입니다.</p>`,ok1('다음 날로'),1);return!R.dead}
   await ask(`<div class="kick">FAILED</div><h3>재도전 실패</h3><p class="mu">당신의 의자는 돌아오지 않습니다.</p>`,ok1('계속'),1);
   return false;
 }
@@ -576,7 +576,7 @@ function result(co){
   clear();run.dead=true;LASTID='survival';
   const rk=svRanking(st),pos=rk.indexOf('me')+1,me=svP(st,'me'),r=rec(),pot=svPot(st),top=co?3:1,won=pos<=top;
   r.p++;if(won)co?r.c++:r.w++;const best=won?1:pos;if(!r.b||best<r.b)r.b=best;try{localStorage.setItem(RKEY,JSON.stringify(r))}catch(e){}
-  if(window.RANK)RANK.add('s',won); // 전체 순위(공동 우승도 우승)
+  window.SND?.play(won?'win':'lose');if(window.RANK)RANK.add('s',won); // 전체 순위(공동 우승도 우승)
   $('#rk').innerHTML=won&&!co?`<div class="cone"></div><div class="bc">${CHAIR}</div><div class="kick">WINNER</div><div class="w serif" style="margin-top:6px">LAST SEAT</div><div class="mu" style="margin-top:8px">${st.day>7?'여덟':'일곱'} 밤을 버틴 단 한 사람, 당신입니다. 우승 상금 칩 ${pot}개.</div>`:
     won?`<div class="cone"></div><div class="bc">${CHAIR}</div><div class="kick">SHARED SEAT</div><div class="w serif" style="margin-top:6px">공동 우승</div><div class="mu" style="margin-top:8px">셋이 상금을 나눠 앉았습니다. 각 칩 ${Math.floor(pot/3)}개.</div>`:
     `<div class="kick">SURVIVAL OVER</div><div class="r serif">${pos}위</div><div class="mu">${co?esc(rk.slice(0,3).map(nm).join(', '))+' 셋이 상금을 나눠 앉았습니다.':esc(jo(nm(rk[0]),'이','가'))+' 마지막 의자에 앉았습니다.'}</div>`;

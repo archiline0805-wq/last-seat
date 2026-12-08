@@ -511,7 +511,7 @@ body::before{z-index:-1;opacity:1;background:url("data:image/svg+xml,%3Csvg xmln
   <div class="tip">화면을 누르면 넘어갑니다</div>
 </div>
 
-<script src="survival.js?v=20261208c"></script>
+<script src="survival.js?v=20261208g"></script>
 <script>
 // CORE START — 화면과 상관없는 게임 규칙(봇 시험 sim/balance.js가 이 구간을 읽어 돌린다)
 const ROUNDS=3;
@@ -737,7 +737,7 @@ function show(id){for(const s of document.querySelectorAll('.screen'))s.hidden=s
 function loadRec(){try{const r=JSON.parse(localStorage.getItem('lastseat_rec')||'{}'),ok=v=>Number.isInteger(v)&&v>=0&&v<1e6;
   return{plays:ok(r.plays)?r.plays:0,wins:ok(r.wins)?r.wins:0,best:ok(r.best)&&r.best<=8?r.best:0}}catch(e){return{plays:0,wins:0,best:0}}}
 function saveRec(r){try{localStorage.setItem('lastseat_rec',JSON.stringify(r))}catch(e){}}
-const NOTE={id:'1208p',t:'연습 한 판과 새 게임 3개',items:['연습 한 판: 게임 카드 「?」 규칙 창에서 눈치 경매·숫자 결투·만칼라를 짧은 판으로 고리 표시를 따라 눌러 보며 배워요. 기록엔 안 남아요.','새 게임: 재도전 방 퍼즐 「빌딩 숲」·「숫자 그림」, 결승 보드 「흑백 뒤집기」. 연습장과 서바이벌 모두에서 해요.','결과 화면 「판 기록 보기」: 판 도중엔 숨겨졌던 선택·정답과 판 전체 대사를 다시 봐요.','퍼즐에 실패하면 「같은 문제 다시」로 같은 문제를 다시 풀 수 있어요.','게임 카드의 「?」로 시작 전에 규칙을 봐요. 처음 하는 게임은 첫 차례에 누를 곳을 짚어 주고, 새로 나온 게임엔 「새 게임」 표시가 붙어요.','모두의 눈금: 1등 숫자가 겹칠 때만 무효예요. 1등 +3, 꼴찌 −2, 나머지 +1.','쌓이는 항아리: 칩이 같으면 마지막에 손 넣은 사람이 앞서요. 허세 카드·가면 무도회 봇은 말이 안 되는 주장과 도둑을 더 잘 잡아요.','친구와 온라인 방: 방 코드를 가리거나 코드만 복사할 수 있고, 인터넷이 끊기면 화면 위에 알려 줘요.']};
+const NOTE={id:'1208snd',t:'효과음·소리 설정과 연습 한 판',items:['효과음과 소리 설정: 로비 오른쪽 위 톱니 단추에서 효과음을 켜고 끄거나 크기를 바꿔요.','연습 한 판: 게임 카드 「?」 규칙 창에서 눈치 경매·숫자 결투·만칼라를 짧은 판으로 고리 표시를 따라 눌러 보며 배워요. 기록엔 안 남아요.','새 게임: 재도전 방 퍼즐 「빌딩 숲」·「숫자 그림」, 결승 보드 「흑백 뒤집기」. 연습장과 서바이벌 모두에서 해요.','결과 화면 「판 기록 보기」: 판 도중엔 숨겨졌던 선택·정답과 판 전체 대사를 다시 봐요.','퍼즐에 실패하면 「같은 문제 다시」로 같은 문제를 다시 풀 수 있어요.','게임 카드의 「?」로 시작 전에 규칙을 봐요. 처음 하는 게임은 첫 차례에 누를 곳을 짚어 주고, 새로 나온 게임엔 「새 게임」 표시가 붙어요.','모두의 눈금: 1등 숫자가 겹칠 때만 무효예요. 1등 +3, 꼴찌 −2, 나머지 +1.','쌓이는 항아리: 칩이 같으면 마지막에 손 넣은 사람이 앞서요. 허세 카드·가면 무도회 봇은 말이 안 되는 주장과 도둑을 더 잘 잡아요.','친구와 온라인 방: 방 코드를 가리거나 코드만 복사할 수 있고, 인터넷이 끊기면 화면 위에 알려 줘요.']};
 function noteSeen(set){try{if(set){localStorage.setItem('ls_note',NOTE.id);$('#note').hidden=true}return localStorage.getItem('ls_note')===NOTE.id}catch(e){return!!set}}
 function openNote(){openDlg(`<h3>${esc(NOTE.t)}</h3><ul class="nl">${NOTE.items.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><button class="btn" data-close>알겠어요</button>`)}
 function lobby(){
@@ -855,7 +855,7 @@ function round(){
   clearTimers();sel=null;myAnn=false;last=null;shown=new Set();phase='talk';tleft=TLIM;
   document.querySelectorAll('.seat.think').forEach(e=>e.classList.remove('think'));
   const lines=startRound(S);
-  renderTop();renderSeats();renderChairs();setBar('pick');
+  renderTop();renderSeats();renderChairs();setBar('pick');if(alive(S).some(p=>p.me))window.SND?.play('turn');
   say(null,`${alive(S).length===2?'결승':S.stageNo+'바퀴'} ${S.round}라운드. 의자는 ${S.chairs.length}개입니다.`);
   if(S.round===1)stageCard();
   if(S.round===1&&duoOn(S))later(()=>say(null,'도둑 의자는 상대가 큰 의자에 앉으면 그 칩을 빼앗습니다.'),1200);
@@ -921,7 +921,7 @@ function onNext(){
 }
 // 탈락 창(온라인도 씀): r={out,snap,tie}, btn=단추 글. 사람 탈락자는 작별 대사가 없다
 function elimDlg(r,btn){
-  const meOut=r.out.me;
+  const meOut=r.out.me;window.SND?.play(meOut?'out':alive(S).some(p=>p.me)?'survive':'');
   const rows=r.snap.slice().reverse().map(x=>{const p=byId(S,x.id);
     return`<div class="row${x.id===r.out.id?' out':''}">${mono(p)}<span class="n">${esc(p.name)}</span><b>${x.stage}칩</b></div>`}).join('');
   openDlg(`<div class="kick">ELIMINATED</div><div class="elav" style="--c:${r.out.c}">${esc(r.out.name[0])}</div>`+
@@ -936,7 +936,7 @@ function elimDlg(r,btn){
 function result(){
   clearTimers();phase='idle';LASTID='chair';
   const rk=ranking(S),me=byId(S,'me'),pos=rk.indexOf('me')+1,rec=loadRec();
-  rec.plays++;if(pos===1)rec.wins++;if(!rec.best||pos<rec.best)rec.best=pos;saveRec(rec);if(window.RANK)RANK.add('g',pos===1);
+  window.SND?.play(pos===1?'win':'lose');rec.plays++;if(pos===1)rec.wins++;if(!rec.best||pos<rec.best)rec.best=pos;saveRec(rec);if(window.RANK)RANK.add('g',pos===1);
   $('#rk').innerHTML=pos===1?`<div class="cone"></div><div class="bc">${CHAIR}</div><div class="kick">WINNER</div><div class="w serif" style="margin-top:6px">LAST SEAT</div><div class="mu" style="margin-top:8px">마지막 의자의 주인은, 당신입니다.</div>`:
     `<div class="kick">GAME OVER</div><div class="r serif">${pos}위</div><div class="mu">${esc(jo(byId(S,rk[0]).name,'이','가'))} 마지막 의자에 앉았습니다.</div>`;
   $('#final').innerHTML=rk.map((id,i)=>{const p=byId(S,id);return`<div class="row">${i+1}. ${mono(p)}<span class="n">${esc(p.name)}</span>${i===0?'<b style="color:var(--gold2)">우승</b>':''}</div>`}).join('');
@@ -1029,7 +1029,7 @@ const SLOW=new URLSearchParams(location.search).has('slow'); // 화면 시험에
 // 게임 진행 빠르기: 봇 생각·결과 보여 주는 틈을 모두 이 배율만큼 늘린다(대표 12-06 '봇 플레이가 너무 빨라 순식간에 넘어감' → 1.5배)
 const PACE=1.5;
 const DEV=new URLSearchParams(location.search).get('dev'); // 만드는 중인 게임 파일을 시험으로 불러오기(?dev=<id>)
-const GVER='20261208f';
+const GVER='20261208g';
 // f:1 = 파일이 있음(없는 건 '곧 열려요'로만 보인다)
 // 12-06 대표 결정으로 목록에서 뺀 게임(파일은 games/에 남김): memory 짝 맞추기·blackjack 블랙잭·spot 틀린 그림 찾기·recall 순간 기억·omok 오목
 const PLAN=[
@@ -1161,12 +1161,12 @@ function startGame(id,o={}){
     // picked(id)=몰래 고르기에서 그 사람 얼굴에 ✓ + 'n/N명 골랐어요', picked(null)=모두 지움
     picked(tid){if(run.dead)return;const ms=[...$('#pcast').querySelectorAll('.mono')];if(tid==null){ms.forEach(e=>e.classList.remove('ok'));return}
       const e=ms.find(x=>x.dataset.tid===tid);if(e)e.classList.add('ok');const live=ms.filter(x=>!x.classList.contains('out'));setTurn(null,`${live.filter(x=>x.classList.contains('ok')).length}/${live.length}명 골랐어요`)},
-    out(tid){const e=$('#pcast').querySelector(`[data-tid="${CSS.escape(tid)}"]`);if(e)e.classList.add('out')},
+    out(tid){if(tid==='me')window.SND?.play('out');const e=$('#pcast').querySelector(`[data-tid="${CSS.escape(tid)}"]`);if(e)e.classList.add('out')},
     wait(ms){return new Promise(r=>setTimeout(()=>{if(!run.dead)r()},AUTO?Math.min(ms,SLOW?250:30):ms*PACE))},
     card(o){if(!run.dead)titleCard(o)},
     dlg(h,c){if(!run.dead)openDlg(h,c)},closeDlg,
     input(fn){if(pr){if(pr.i>=pr.steps.length){prEnd(run);return new Promise(()=>{})}pr.wait=true;COACH.t=setTimeout(()=>prStep(run),80)}
-      myTurn=true;setTurn('me',myLab());if(coach>0){coach--;coachMark(id);COACH.t=setTimeout(()=>{if(!run.dead&&myTurn)showCoach(hintTx||(g.core&&g.core[0])||'')},80)}if(!AUTO&&navigator.vibrate&&navigator.userActivation?.hasBeenActive)try{navigator.vibrate(15)}catch(e){}
+      myTurn=true;setTurn('me',myLab());if(!o.spect)window.SND?.play('turn');if(coach>0){coach--;coachMark(id);COACH.t=setTimeout(()=>{if(!run.dead&&myTurn)showCoach(hintTx||(g.core&&g.core[0])||'')},80)}if(!AUTO&&navigator.vibrate&&navigator.userActivation?.hasBeenActive)try{navigator.vibrate(15)}catch(e){}
       return new Promise(r=>fn(v=>{if(!run.dead){unCoach();if(pr)pr.wait=false;myTurn=false;setTurn(null,'');r(v)}}))},
     get dead(){return run.dead},
     done(res){if(run.dead||run.over)return;run.over=true;unCoach();pr?prEnd(run):o.then?o.then(res||{}):gameResult(g,P,res||{},talk,seed)}};
@@ -1213,7 +1213,7 @@ function gameResult(g,P,res,talk,seed){
   const ids=P.map(p=>p.id),order=(Array.isArray(res.order)?res.order:[]).filter((id,i,a)=>ids.includes(id)&&a.indexOf(id)===i);
   for(const id of ids)if(!order.includes(id))order.push(id);
   const solo=P.length===1,pos=order.indexOf('me')+1,draw=!solo&&res.draw===true,win=solo?!!res.solved:!draw&&pos===1,sc=res.score||{},unit=esc(res.unit||'점');
-  saveG(g.id,solo?(win?1:2):pos);LASTID=g.id;LASTSEED=Number.isInteger(seed)?seed:null;
+  saveG(g.id,solo?(win?1:2):pos);window.SND?.play(win?'win':'lose');LASTID=g.id;LASTSEED=Number.isInteger(seed)?seed:null;
   REVIEW={lines:(Array.isArray(res.review)?res.review:[]).filter(x=>typeof x==='string').slice(0,40).map(x=>x.slice(0,80)),talk:talk?[...talk.querySelectorAll('.ln')].map(n=>n.cloneNode(true)):[]};
   $('#rview').hidden=!REVIEW.lines.length&&!REVIEW.talk.length;$('#retry').hidden=!(solo&&!win&&LASTSEED!=null);$('#rvrow').hidden=$('#rview').hidden&&$('#retry').hidden;if(window.RANK)RANK.add('g',win);
   const top=P.find(p=>p.id===order[0]);
@@ -1265,5 +1265,6 @@ lobby();opening();loadGames();
 <script src="account.js?v=20261207m"></script>
 <script src="online.js?v=20261208e"></script>
 <script src="rank.js?v=20261207f"></script>
+<script src="sound.js?v=20261208g"></script>
 </body>
 </html>
