@@ -185,7 +185,7 @@ LS.register({
       const ms=tgMoves(S),froms=new Set(ms.filter(m=>m.f>=0).map(m=>m.f));
       const show=()=>{can=new Set(ms.filter(m=>m.f===sel).map(m=>m.t));mv=sel<0?froms:new Set();pts.classList.toggle('tiger-place',S.hand>0&&mine===1);draw()};
       sel=-1;show();
-      ctx.hint(mine===1&&S.hand?'빈 점을 눌러 염소를 놓으세요.':mine===1?'움직일 염소를 누르고, 갈 곳을 누르세요.':'호랑이를 누르고 갈 곳을 누르세요. 염소를 뛰어넘으면 잡습니다.');
+      ctx.hint(mine===1&&S.hand?'빈 점을 눌러 염소를 놓으세요.':mine===1?'움직일 염소를 누르고, 갈 곳을 누르세요.':'호랑이를 누르고 갈 곳을 누르세요. 염소를 뛰어넘으면 잡아요.');
       pts.onclick=e=>{const t=e.target.closest('[data-p]');if(!t)return;const p=+t.dataset.p;if(!(p>=0&&p<25))return;
         const m=ms.find(m=>m.f===sel&&m.t===p);
         if(m){pts.onclick=null;sel=-1;can=new Set();mv=new Set();res(m);return}

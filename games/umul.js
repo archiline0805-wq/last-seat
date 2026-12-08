@@ -145,7 +145,7 @@ LS.register({
       const ms=umMoves(S),t0=S.b.indexOf(0);mv=new Set(ms.map(m=>m.f));can=t0;
       // 빈 점 옆 내 말인데 못 옮기는 것 = 반복 금지(첫 수 규칙 말고)
       const ban=UM_ADJ[t0].filter(f=>S.b[f]===1&&!mv.has(f)&&!(S.ply===0&&UM_WELL.includes(f)));stuck=new Set(ban);draw();
-      ctx.hint(S.ply===0?'옮길 말을 누르세요. 첫 수로는 우물 옆 말을 옮길 수 없습니다.':ban.length?'빛나는 내 말을 누르세요. 빨간 말은 반복 금지예요.':'옮길 말을 누르세요. 빈 점으로 갑니다.');
+      ctx.hint(S.ply===0?'옮길 말을 누르세요. 첫 수로는 우물 옆 말을 옮길 수 없어요.':ban.length?'빛나는 내 말을 누르세요. 빨간 말은 반복 금지예요.':'옮길 말을 누르세요. 빈 점으로 가요.');
       if(ban.length&&!repTip++)say(null,'빨간 말은 반복 금지에 걸려 옮길 수 없습니다.');
       pts.onclick=e=>{const t=e.target.closest('[data-p]');if(!t)return;const p=+t.dataset.p;if(!(p>=0&&p<5))return;
         const m=ms.find(m=>m.f===p||(m.t===p&&ms.length===1));

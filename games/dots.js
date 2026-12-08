@@ -78,7 +78,7 @@ LS.register({
 <li>칸을 닫아 한 번 더 그은 선이 또 칸을 닫으면 계속 그어요. 이어진 칸은 한 사람이 줄줄이 닫을 수 있어요.</li>
 <li>선이 다 그어지면 끝. 칸을 가장 많이 가진 사람이 1위예요.</li></ol>`,
   intro:{kick:'GAME 09',slides:[
-    {art:`<div class="tcard"><div class="kick">GAME 09</div><div class="tt serif">땅 넓히기</div><div class="ts">MAIN MATCH · 참가자 4인</div><div class="ln2"></div></div>`,line:'아홉 번째 게임을 소개하겠습니다.'},
+    {art:`<div class="tcard"><div class="kick">GAME 09</div><div class="tt serif">땅 넓히기</div><div class="ts">MAIN GAME · 참가자 4인</div><div class="ln2"></div></div>`,line:'아홉 번째 게임을 소개하겠습니다.'},
     {art:`<div class="dots-mini">${'<i></i>'.repeat(16)}</div>`,
      line:'판에는 점이 줄지어 찍혀 있습니다. 차례대로 이웃한 두 점 사이에 선을 하나씩 긋습니다.',memo:'전통 놀이 점과 선, 그대로입니다.'},
     {art:`<div class="dots-demo">${DBOX(['t','l','r','b dots-new'],`<b>${mono(BOTS.find(b=>b.id==='gold'))}</b>`)}</div>`,

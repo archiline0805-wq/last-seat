@@ -96,7 +96,7 @@ const MK_SAY={greedy:'비싸게 팔아야 장사지.',safe:'싸게, 확실하게
 LS.register({
   id:'market',title:'마감 장터',cat:'main',players:8,range:[3,8],
   sim(R,players){const S=mkSim(R,players),score={};for(const p of S.P)score[p.id]=p.chips;return{order:mkRank(S),score}},
-  desc:'싼 상자부터 손님 수만큼 팔리는 가격 눈치.',
+  desc:'상자 값을 몰래 정해요. 싼 상자부터 손님 수만큼 팔려요.',
   goal:"팔릴 값을 맞혀 칩 모으기",core:["물건마다 상자를 몇 칩에 팔지 몰래 정해요(상자마다 원가 1칩).","싼 상자부터 손님 수만큼 팔려요.","비싸면 안 팔리고, 너무 싸면 남는 게 적어요."],
   rules:`<ol><li>모두 칩 ${MK_START}개로 시작해요. ${MK_ROUNDS}라운드 동안 물건 3가지를 팔아요.</li>
 <li>라운드마다 물건별 <b>손님 수</b>가 공개돼요.</li>
@@ -114,9 +114,7 @@ LS.register({
      line:'물건마다 싼 상자부터 손님 수만큼 팔립니다. 팔린 상자는 값만큼 받습니다.',memo:'비싸게 내면 많이 벌지만, 안 팔릴 수 있습니다.'},
     {art:`<div class="market-line"><div class="market-lh">${MK_IC[1]} 찻잎 · 손님 2</div><div class="market-lr">${[2,3,3,3].map((v,i)=>`<span class="${i<1?'market-ok':'market-sh'}">${v}</span>`).join('')}</div><div class="tlb">3칩 상자 3개가 남은 손님 1명을 나눔 → 1칩씩</div></div>`,
      line:'같은 값 상자가 남은 손님보다 많으면, 그 값끼리 매출을 똑같이 나눕니다.',memo:'안 팔린 상자는 원가만 날립니다.'},
-    {art:`<div class="tlw"><div class="tl"><span>시작 ${MK_START}칩</span>›<span>${MK_ROUNDS}라운드</span></div><div class="tlb">칩이 가장 많은 사람 = 1위</div></div>`,
-     line:'다섯 라운드 뒤 칩이 가장 많은 사람이 1위입니다.',memo:'남들이 어디에, 얼마에 낼지 읽으십시오.'},
-    {art:`<div class="tlw"><div class="castrow">${CAST.map(p=>mono(p)).join('')}</div><div class="kick">PLAYERS 8</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
+    {art:`<div class="tlw"><div class="castrow">${CAST.map(p=>mono(p)).join('')}</div><div class="kick">PLAYERS 8</div></div>`,line:'그럼, 게임을 시작하겠습니다.',memo:'남들이 어디에, 얼마에 낼지 읽으십시오.'},
   ]},
   css:`/* 12-06 UI 최적화: 11px 미만 글씨를 11px로 */
 .market-ps{display:flex;gap:4px;justify-content:space-between;margin:2px 0 8px}
@@ -174,7 +172,7 @@ LS.register({
     while(S.round<MK_ROUNDS){
       const k=S.round+1;mkDeal(S);
       ctx.pill(`${k}/${MK_ROUNDS} 라운드`);drawPs();drawG({});ctx.picked(null);
-      inf.innerHTML=`<span>손님 수를 보고 값을 정하십시오</span>`;
+      inf.innerHTML=`<span>손님 수를 보고 값을 정하세요</span>`;
       await line(null,`${k}라운드 장이 섰습니다. 손님: ${MK_NAME.map((n,g)=>n+' '+S.cust[g]).join(', ')}.`);
       const t=S.P.filter(p=>!p.me),tk=t[Math.floor(S.R()*t.length)];
       if(k===1||S.R()<.5)await line(tk.id,MK_SAY[tk.type]);
@@ -182,7 +180,7 @@ LS.register({
       if(ctx.auto){await ctx.wait(100);mine=mkBot(S,me)}
       else mine=await ctx.input(res=>{
         const m={};const cnt=()=>Object.keys(m).length;
-        const redraw=()=>{drawG(m,null,true);inf.innerHTML=`<span>물건마다 값 하나를 누르세요</span><span>상자 <b>${cnt()}</b>/${max} · 원가 ${cnt()}칩</span>`};
+        const redraw=()=>{drawG(m,null,true);inf.innerHTML=`<span>물건마다 값 하나를 누르세요</span><span>상자 <b>${cnt()}</b>/${max} · 원가 ${ctx.ico('chip',null,'칩')} ${cnt()}</span>`};
         // 물건마다 상자 하나: 같은 물건의 다른 값을 누르면 옮기고, 같은 칸을 다시 누르면 뺀다
         gs.onclick=e=>{const b=e.target.closest('button[data-m]');if(!b)return;const key=+b.dataset.m,g=Math.floor(key/10);
           if(m[key])delete m[key];else{for(const x in m)if(Math.floor(x/10)===g)delete m[x];if(cnt()<max)m[key]=1}redraw()};
@@ -202,7 +200,7 @@ LS.register({
       {const n=r.box.me.length,ok=r.lines.flat().filter(x=>x.id==='me'&&x.got>=0).length;
         if(n&&ok===n)ctx.flash('완판','good',`상자 ${n}개 모두 팔림`);else if(n&&!ok)ctx.flash('하나도 안 팔림','bad',`원가 ${n}칩 손해`)}
       const myGain=r.gain.me,myBox=r.box.me.length;
-      inf.innerHTML=`<span>내 상자 ${myBox}개 · ${myBox?`팔림 ${r.lines.flat().filter(x=>x.id==='me'&&x.got>=0).length}개`:'쉼'}</span><span>이번 <b>${myGain>0?'+'+myGain:myGain}</b>칩</span>`;
+      inf.innerHTML=`<span>내 상자 ${myBox}개 · ${myBox?`팔림 ${r.lines.flat().filter(x=>x.id==='me'&&x.got>=0).length}개`:'쉼'}</span><span>이번 ${ctx.ico('chip',null,'칩')} <b>${myGain>0?'+'+myGain:myGain}</b></span>`;
       await line(null,'마감가: '+MK_NAME.map((n,g)=>`${n} ${r.cut[g]?r.cut[g]+'칩':'안 팔림'}`).join(' · '));
       const top=S.P.reduce((a,p)=>r.gain[p.id]>r.gain[a.id]?p:a);
       if(r.gain[top.id]>0)await line(null,`이번에 가장 많이 번 사람은 ${call(top.id)}, ${fmt(r.gain[top.id])}칩입니다.`);

@@ -196,7 +196,7 @@ LS.register({
     const wrap=ctx.body.firstChild,info=wrap.querySelector('.bid4-info'),bd=wrap.querySelector('.bid4-bd'),tipEl=wrap.querySelector('.bid4-tip');
     wrap.appendChild(ctx.talk);
     const side=(p,on)=>{const q=p===1?me:op,b=bet&&bet[p]!=null?`<span class="bid4-bet${bet.w!==p?' bid4-lose':''}" aria-label="건 칩 ${bet[p]}개">${bet[p]}</span>`:'';
-      return`<div class="bid4-side${on?' bid4-on':''}">${b||b4St(p===1,op.c)}<div><b>${esc(q.name)}</b><small>칩 <em>${S.c[p]}</em>${S.star===p?' · ★':''}</small></div></div>`}; // 건 칩은 돌 자리에(320 폭에서 글자가 밀리지 않게)
+      return`<div class="bid4-side${on?' bid4-on':''}">${b||b4St(p===1,op.c)}<div><b>${esc(q.name)}</b><small>${ctx.ico('chip',null,'칩')} <em>${S.c[p]}</em>${S.star===p?' · ★':''}</small></div></div>`}; // 건 칩은 돌 자리에(320 폭에서 글자가 밀리지 않게)
     const draw=(on=0)=>{
       info.innerHTML=side(1,on===1)+`<div class="bid4-mid"><b>${M.wins[1]} : ${M.wins[2]}</b><div class="bid4-dots">${Array.from({length:B4_GAMES},(x,i)=>`<i class="${res[i]===1?'bid4-me':res[i]===2?'bid4-op':''}"></i>`).join('')}</div></div>`+side(2,on===2);
       bd.innerHTML=S.b.map((v,i)=>{let c='bid4-c';if(i===last)c+=' bid4-last';if(can&&!v)c+=' bid4-can';if(S.line&&S.line.includes(i))c+=' bid4-line'+(S.win===2?' bid4-lop':'');
@@ -211,7 +211,7 @@ LS.register({
       const show=()=>{num.textContent=pick;go.textContent=`칩 ${pick}개 걸기`;dn.disabled=pick<=0;up.disabled=pick>=S.c[1]};show();
       dn.onclick=()=>{if(pick>0){pick--;show()}};up.onclick=()=>{if(pick<S.c[1]){pick++;show()}};
       go.onclick=()=>{if(b4Ok(S,1,pick)){ctx.bar.innerHTML='';resolve(pick)}};
-      ctx.hint(`걸 칩 수를 정하고 걸기를 누르세요. 많이 건 쪽이 돌을 놓습니다.`);
+      ctx.hint(`걸 칩 수를 정하고 걸기를 누르세요. 많이 건 쪽이 돌을 놓아요.`);
     });
     const myPlace=()=>ctx.input(resolve=>{
       can=true;draw(1);ctx.hint('돌을 놓을 빈칸을 누르세요.');

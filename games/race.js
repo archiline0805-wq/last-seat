@@ -89,10 +89,8 @@ LS.register({
     {art:`<div class="race-demo">${[[0,'+2'],[3,'−1']].map(([h,t],i)=>`<div class="race-cd race-${t==='+2'?'up':'dn'}" style="--h:${RC_C[h]};animation-delay:${i*100}ms"><b>${h+1}</b><span>${RC_NM[h]}</span><i>${t}</i></div>`).join('')}</div>`,
      line:'차례마다 아무 말 하나를 두 칸 앞으로, 다른 말 하나를 한 칸 뒤로 보냅니다.',memo:'누가 어떤 말을 밀고 끌었는지는 모두가 봅니다.'},
     {art:`<div class="tlw"><div class="tl"><span>1등 +5</span><span>2등 +2</span><span>꼴찌 −3</span></div><div class="tlb">응원한 두 마리 점수 합 = 내 점수</div></div>`,
-     line:'한 마리가 결승선에 닿으면 끝납니다. 응원한 말이 1등이면 다섯 점, 2등이면 두 점, 꼴찌면 세 점을 잃습니다.'},
-    {art:`<div class="annv"><div class="bub">${mono(BOTS.find(b=>b.id==='puff'),1)}<b style="color:${BOTS.find(b=>b.id==='puff').c}">조커</b><span>내 말? 글쎄, 이건 아닐걸?</span></div></div>`,
-     line:'내 말은 들키지 않게 밀고, 남이 미는 말은 끌어내리십시오.',memo:'일부러 엉뚱한 말을 미는 참가자도 있습니다.'},
-    {art:`<div class="tlw"><div class="castrow">${CAST.map(p=>mono(p)).join('')}</div><div class="kick">PLAYERS 8</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
+     line:'한 마리가 결승선에 닿으면 끝납니다. 응원한 말이 1등이면 다섯 점, 2등이면 두 점을 얻고, 꼴찌면 세 점을 잃습니다.'},
+    {art:`<div class="tlw"><div class="castrow">${CAST.map(p=>mono(p)).join('')}</div><div class="kick">PLAYERS 8</div></div>`,line:'내 말은 들키지 않게 밀고, 남이 미는 말은 끌어내리십시오. 그럼, 게임을 시작하겠습니다.',memo:'일부러 엉뚱한 말을 미는 참가자도 있습니다.'},
   ]},
   css:`/* 12-06 UI 최적화: 11px 미만 글씨를 11px로 */
 .race-track{border:1px solid var(--line);border-radius:12px;padding:6px 8px 6px 6px;margin:2px 0 8px;background:rgba(0,0,0,.2)}

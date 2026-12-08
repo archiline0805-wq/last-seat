@@ -115,7 +115,7 @@ const EXPORT={jrLastTry,jrFirstTry,jrCmp,JR_K,JR_T,JR_START,JR_BASE,JR_ADD,JR_PE
 const SAY={
   g:{greedy:'이번 항아리는 내 거야.',safe:'이 정도면 넣을래요.',calc:'이번엔 넣는 게 맞아요.',bluff:'지금 넣는다! 비켜!',loyal:'저 이번에 넣어요. 피하세요.',fox:'난 넣을 거야.',coward:'저, 넣어도 될까요…'},
   w:{greedy:'아직 작아.',safe:'아직 기다릴게요.',calc:'아직 기다리는 게 낫습니다.',bluff:'난 이번엔 쉰다.',loyal:'이번엔 기다릴게요.',fox:'난 쉴게.',coward:'저, 저는 기다릴래요…'},
-  pact:{fox:'다 같이 기다려요. 더 커져요.'},
+  pact:{fox:'다 같이 기다리자. 더 커져.'},
   x:{greedy:'항아리 꽤 커졌네.',safe:'다들 조심해요.',calc:'확률을 보는 중입니다.',bluff:'다들 떨고 있네?',loyal:'정직하게 갑시다.',fox:'누가 먼저 넣을까?',coward:'부딪히는 건 싫어요…'}};
 const TAKE={greedy:'전부 내 거다!',safe:'챙겨서 나갈게요.',calc:'지금이 최적이었습니다.',bluff:'봤지? 진짜 넣었잖아.',loyal:'말한 대로 넣었어요.',fox:'먼저 실례할게.',coward:'어, 혼자였네요…'};
 const HIT={greedy:'비켜라 좀!',safe:'아, 겹쳤네요.',calc:'계산 밖이군요.',bluff:'누가 따라 했어?',loyal:'약속이 깨졌네요.',fox:'다들 욕심이네.',coward:'히익, 칩이…'};
@@ -136,13 +136,12 @@ LS.register({
 <li>봇은 가끔 한마디를 해요. 말대로 하는지는 성격마다 달라요.</li>
 <li>끝나면 칩이 가장 많은 사람이 1위예요. 같으면 <b>마지막으로 손을 넣은 라운드가 늦은 사람</b>, 그것도 같으면 처음 손을 넣은 라운드가 이른 사람이 앞서요(그래도 같으면 제비뽑기).</li></ol>`,
   intro:{kick:'GAME 16',slides:[
-    {art:`<div class="tcard"><div class="kick">GAME 16</div><div class="tt serif">쌓이는 항아리</div><div class="ts">STACKING JAR · 3~8인</div><div class="ln2"></div></div>`,line:'열여섯 번째 게임을 소개하겠습니다.'},
+    {art:`<div class="tcard"><div class="kick">GAME 16</div><div class="tt serif">쌓이는 항아리</div><div class="ts">MAIN GAME · 참가자 3~8인</div><div class="ln2"></div></div>`,line:'열여섯 번째 게임을 소개하겠습니다.'},
     {art:`<div class="jar-demo">${POT(4)}<b class="jar-arrow">+3</b>${POT(7)}</div>`,line:'가운데 항아리에 칩 4개가 있습니다. 라운드마다 3개씩 늘어납니다.'},
     {art:`<div class="jar-demo"><span class="jar-pick">손 넣기</span><span class="jar-pick jar-w">기다리기</span></div>`,line:'매 라운드 모두 몰래 손을 넣을지, 기다릴지 고릅니다.',memo:'손을 넣으려면 칩이 2개 이상 있어야 합니다.'},
     {art:`<div class="jar-demo">${POT(10)}<b class="jar-arrow">›</b><div class="jar-solo">${CAST.slice(1,2).map(p=>mono(p)).join('')}<small>+10 · 나감</small></div></div>`,line:'혼자 손을 넣으면 항아리를 모두 가지고 이 게임에서 빠집니다.',memo:'항아리는 다시 4개부터 시작합니다.'},
     {art:`<div class="jar-demo"><div class="jar-solo">${CAST.slice(1,3).map(p=>mono(p)).join('')}<small>둘 다 −2</small></div><b class="jar-arrow">›</b>${POT(14)}</div>`,line:'둘 이상이 손을 넣으면 넣은 사람 모두 2칩을 항아리에 넣습니다.'},
-    {art:`<div class="tlw"><div class="tl"><span>칩 5</span>›<span>6~8라운드</span></div><div class="tlb">라운드 수는 비밀 · 끝까지 남으면 나눔</div></div>`,line:'라운드 수는 6에서 8 사이, 비밀입니다. 끝까지 남은 사람은 항아리를 똑같이 나눕니다.',memo:'모두 칩 5개로 시작하고, 칩이 가장 많은 사람이 1위입니다.'},
-    {art:`<div class="tlw"><div class="castrow">${CAST.slice(0,4).map(p=>mono(p)).join('')}</div><div class="kick">GAME</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
+    {art:`<div class="tlw"><div class="castrow">${CAST.slice(0,4).map(p=>mono(p)).join('')}</div><div class="kick">GAME</div></div>`,line:'라운드 수는 6에서 8 사이, 비밀입니다. 그럼, 게임을 시작하겠습니다.',memo:'끝까지 남은 사람은 항아리를 똑같이 나눕니다. 모두 칩 5개로 시작하고, 칩이 가장 많은 사람이 1위입니다.'},
   ]},
   css:`.jar-ps{display:grid;gap:5px;margin-bottom:8px}
 .jar-p{border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:4px 5px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:1px 4px;align-items:center;background:rgba(255,255,255,.02);min-width:0}
@@ -185,7 +184,7 @@ LS.register({
     const line=async(id,t)=>{if(fast)return;ctx.say(id,t);await ctx.wait(900+40*t.length)}; // 읽을 시간(0.9초 + 글자당 0.04초)
     const drawPs=()=>{ps.style.gridTemplateColumns=`repeat(${Math.min(4,S.P.length)},minmax(0,1fr))`;
       ps.innerHTML=S.P.map(p=>{const t=tags[p.id]||(p.in?['','남음']:['jar-gold',`+${p.took} 나감`]);
-        return`<div class="jar-p${p.me?' jar-me':''}${p.in?'':' jar-off'}">${mono(info(p.id),1)}<b>${esc(p.me?'나':nm(p))}</b><span>칩 <em>${p.chips}</em><i class="${t[0]}">${esc(t[1])}</i></span></div>`}).join('')};
+        return`<div class="jar-p${p.me?' jar-me':''}${p.in?'':' jar-off'}">${mono(info(p.id),1)}<b>${esc(p.me?'나':nm(p))}</b><span>${ctx.ico('chip',null,'칩')} <em>${p.chips}</em><i class="${t[0]}">${esc(t[1])}</i></span></div>`}).join('')};
     // 항아리 그림: 칩 v개(그림은 48개까지), add가 있으면 숫자 위에 '+3' 같은 글이 떠오름
     const setJar=(v,add,bad)=>{num.textContent=v;const n=Math.min(48,v);let k=pot.children.length;
       if(n<k)pot.innerHTML='',k=0;
@@ -211,7 +210,7 @@ LS.register({
         if(fast||!jrCan(me))picks.me='w';
         else if(ctx.auto){await ctx.wait(150);picks.me=jrBot(S,me,said)}
         else{picks.me=await ctx.input(done=>{
-            ctx.hint(`혼자 넣으면 ${J}개를 갖고 빠집니다. 여럿이면 2칩을 냅니다.`);
+            ctx.hint(`혼자 넣으면 ${J}개를 갖고 빠져요. 여럿이면 2칩을 내요.`);
             ctx.bar.innerHTML=`<button class="btn ghost">기다리기</button><button class="btn">손 넣기 · ${J}개</button>`;
             const[a,b]=ctx.bar.children;a.onclick=()=>done('w');b.onclick=()=>done('g')});
           ctx.bar.innerHTML='';ctx.hint('')}

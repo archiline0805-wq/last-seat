@@ -161,9 +161,7 @@ LS.register({
      line:'공용 카드 두 장이 더 열리면 이번엔 후부터 한 칸씩 고릅니다.',memo:'한 판에 각자 두 칸씩 가져갑니다.'},
     {art:`<div class="flippoker-rk">${RANKS.map(([a,b],i)=>`<div style="animation-delay:${i*50}ms"><b>${a}</b><span>${b}</span></div>`).join('')}</div>`,
      line:'공용 세 장과 내 두 장, 다섯 장으로 족보를 겨룹니다.',memo:'무늬도 따집니다. 족보가 같으면 높은 숫자가 이깁니다.'},
-    {art:`<div class="tlw"><div class="tl"><span>${FP_ROUNDS}판</span>›<span>${FP_NEED}판 먼저</span></div><div class="tlb">판마다 선이 바뀝니다</div></div>`,
-     line:`${FP_ROUNDS}판 중 세 판을 먼저 이기면 승리입니다.`,memo:'끝까지 같으면 마지막으로 판을 이긴 사람이 이깁니다.'},
-    {art:`<div class="tlw"><div class="castrow">${mono(CAST[0])}<span class="flippoker-vs">VS</span>${mono(CAST[6])}</div><div class="kick">1 : 1</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
+    {art:`<div class="tlw"><div class="castrow">${mono(CAST[0])}<span class="flippoker-vs">VS</span>${mono(CAST[6])}</div><div class="kick">1 : 1</div></div>`,line:`${FP_ROUNDS}판 중 세 판을 먼저 이기면 승리입니다. 그럼, 게임을 시작하겠습니다.`,memo:'끝까지 같으면 마지막으로 판을 이긴 사람이 이깁니다.'},
   ]},
   css:`
 .flippoker-sc{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:6px;align-items:center;margin-bottom:6px}
@@ -233,11 +231,11 @@ LS.register({
       const k=S.round+1;fpDeal(S);last=null;sel=null;fresh=-1;
       const A=S.cur.seq[0];ctx.pill(`${k}/${FP_ROUNDS}판`);
       // 1) 8초 보여 주기
-      phase='show';draw();msg.textContent='외우십시오';
+      phase='show';draw();msg.textContent='외우세요';
       let t=`${k}판, 선은 ${nm(A)}입니다. 카드 열두 장을 8초 동안 보여 드립니다.`;ctx.say(null,t);ctx.turn(null,'모두 외우는 중');
       tm.className='';void tm.offsetWidth;tm.style.animationDuration=FP_SHOW+'ms';tm.className='flippoker-run';
-      for(let s=FP_SHOW/1000;s>0;s--){msg.textContent=`외우십시오 · ${s}초`;await ctx.wait(1000)}
-      tm.className='';phase='hide';draw();msg.textContent='카드를 덮었습니다';ctx.turn(null,'공용 카드 공개');
+      for(let s=FP_SHOW/1000;s>0;s--){msg.textContent=`외우세요 · ${s}초`;await ctx.wait(1000)}
+      tm.className='';phase='hide';draw();msg.textContent='카드를 덮었어요';ctx.turn(null,'공용 카드 공개');
       // 2) 공용 1장 → 선·후 한 칸씩, 3) 공용 2장 더 → 후·선 한 칸씩
       ctx.say(null,'카드를 덮었습니다. 공용 카드 한 장을 엽니다.');await ctx.wait(1300);
       while(S.cur.k<4){
@@ -245,9 +243,9 @@ LS.register({
         if(kk===2){draw();msg.textContent='공용 카드 두 장 더';t=`공용 카드 두 장을 더 엽니다. 이번엔 ${nm(pi)}부터 고릅니다.`;ctx.say(null,t);await pace(t)}
         phase='pick';let cell;
         if(pi===mi&&!ctx.auto){
-          sel=null;draw(true);msg.textContent=kk<2?'덮인 칸 하나를 고르십시오':'마지막 한 칸을 고르십시오';
+          sel=null;draw(true);msg.textContent=kk<2?'덮인 칸 하나를 고르세요':'마지막 한 칸을 고르세요';
           cell=await ctx.input(res=>{
-            ctx.hint('가져갈 칸을 누르고 아래 단추로 정하십시오.');
+            ctx.hint('가져갈 칸을 누르고 아래 단추로 정하세요.');
             ctx.bar.innerHTML='<button class="btn" disabled>칸을 고르세요</button>';const go=ctx.bar.firstChild;
             g.onclick=e=>{const b=e.target.closest('button[data-i]');if(!b||b.disabled)return;const i=+b.dataset.i;if(!(i>=0&&i<FP_N)||S.cur.own[i]!=null)return;
               sel=i;drawG(true);go.disabled=false;go.textContent='이 칸 가져가기'};

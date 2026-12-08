@@ -163,7 +163,7 @@ const EXPORT={tbReview,TB_HANDS,TB_START,TB_ANTE,TB_UP,TB_CAP,TB_MORE,TB_TG,TB_K
 const LINES={
   r:{greedy:'더 올린다. 따라와 봐.',safe:'이번엔 자신 있어요.',calc:'숫자가 맞습니다. 올립니다.',bluff:'올린다! 겁나지?',loyal:'정직하게 올릴게요.',fox:'조금만 얹어 볼까.',coward:'저, 올려도 되죠…?'},
   c:{greedy:'받아 주지.',safe:'따라갈게요.',calc:'따라갑니다.',bluff:'그 정도야 뭐.',loyal:'끝까지 함께 가요.',fox:'구경 좀 할게.',coward:'따, 따라갈게요…'},
-  f:{greedy:'이번 판은 넘긴다.',safe:'여기서 접을게요.',calc:'기대값이 모자랍니다.',bluff:'재미없어서 빠진다.',loyal:'이번엔 물러날게요.',fox:'다음 판에 보자.',coward:'무서워서 빠질게요…'},
+  f:{greedy:'이번 판은 넘긴다.',safe:'여기서 접을게요.',calc:'기댓값이 모자랍니다.',bluff:'재미없어서 빠진다.',loyal:'이번엔 물러날게요.',fox:'다음 판에 보자.',coward:'무서워서 빠질게요…'},
   h:{greedy:'한 장 더!',safe:'조심히 한 장만.',calc:'한 장 더 받습니다.',bluff:'더 줘, 더!',loyal:'한 장만 더요.',fox:'하나 더 볼까.',coward:'으, 한 장만…'},
   s:{greedy:'이걸로 충분해.',safe:'여기서 그만할게요.',calc:'그만. 여기가 맞습니다.',bluff:'그만. 다 보이지?',loyal:'여기까지예요.',fox:'난 여기서 멈출래.',coward:'더는 무서워요…'},
   w:{greedy:'역시 다 내 거야!',safe:'딱 좋게 멈췄네요.',calc:'계산대로입니다.',bluff:'하하, 숨긴 게 뭐였게?',loyal:'정직하게 이겼어요.',fox:'고마워, 잘 먹을게.',coward:'이, 이겼어요?'},
@@ -196,9 +196,7 @@ LS.register({
      line:'각자 두 장을 받아 한 장은 공개하고, 한 장은 숨깁니다.',memo:'더 받는 카드는 모두에게 보입니다. 한 사람 세 장까지입니다.'},
     {art:`<div class="tlw"><div class="tl targetbet-flow"><span>베팅</span>›<span>한 장 더</span>›<span>목표 공개</span>›<span>베팅</span></div><div class="tlb">포기 · 따라가기 · 올리기(1~3칩)</div></div>`,
      line:'베팅하고, 한 장 더 받을지 정한 뒤, 두 번째 목표 카드가 열립니다.',memo:'두 번째 목표가 열리면 한 번 더 베팅합니다.'},
-    {art:`<div class="targetbet-ix"><div class="targetbet-eq">${TG(6)}<b>+</b>${TG(7)}<b>=</b><span class="targetbet-eqv">13</span></div><div class="targetbet-res"><div class="targetbet-ok">${NUM(5)}${NUM(7)}<em>12 · 가져감</em></div><div class="targetbet-ng">${NUM(8)}${NUM(4)}${NUM(3)}<em>15 · 넘음</em></div></div></div>`,
-     line:'목표를 넘지 않고 가장 가까운 사람이 판돈을 가져갑니다.',memo:'같으면 카드가 적은 쪽이 이깁니다. 모두 넘으면 판돈은 다음 판으로 넘어갑니다.'},
-    {art:`<div class="targetbet-eq targetbet-big">${TG(4)}<b>+</b>${TG(9)}</div>`,line:'그럼, 게임을 시작하겠습니다.'},
+    {art:`<div class="targetbet-eq targetbet-big">${TG(4)}<b>+</b>${TG(9)}</div>`,line:'그럼, 게임을 시작하겠습니다.',memo:'같으면 카드가 적은 쪽이 이깁니다. 모두 넘으면 판돈은 다음 판으로 넘어갑니다.'},
   ]},
   css:`.targetbet-n{display:inline-grid;place-items:center;flex:none;width:38px;height:52px;border-radius:7px;background:linear-gradient(180deg,#1d2230,#11141c);border:1.5px solid rgba(236,210,154,.55);color:var(--gold2);font-weight:900;font-size:22px;line-height:1;box-shadow:0 2px 6px rgba(0,0,0,.5);position:relative}
 .targetbet-nw{animation:fin .35s backwards}
@@ -282,7 +280,7 @@ LS.register({
       ops.innerHTML=others.map(p=>{const qn=info(p.id),open=show&&show.show&&!p.fold;
         const cs=!p.inh?`<span class="targetbet-st">${p.out?'칩 없음':''}</span>`:p.cards.map((c,i)=>i===0&&!open?BACK(1):NUM(c,{sm:1,nw:nw(p.id+i)&&i>0})).join('');
         const sm=!p.inh?'':open?`합 <b>${tbSum(p.cards)}</b>`:`보임 <b>${vis(p)}</b>+?`;
-        return`<div class="${cls(p)}">${act(p)}<div class="targetbet-hd">${mono(qn,1)}<span>${esc(qn.name)}</span></div><div class="targetbet-cs${p.cards.length>=4?' targetbet-many':''}">${cs}</div><div class="targetbet-st">${sm}${sm?' · ':''}칩 <b>${p.chips}</b></div></div>`}).join('');
+        return`<div class="${cls(p)}">${act(p)}<div class="targetbet-hd">${mono(qn,1)}<span>${esc(qn.name)}</span></div><div class="targetbet-cs${p.cards.length>=4?' targetbet-many':''}">${cs}</div><div class="targetbet-st">${sm}${sm?' · ':''}${ctx.ico('chip',null,'칩')} <b>${p.chips}</b></div></div>`}).join('');
       const t1=S.tg[0],t2=S.tShow>1?S.tg[1]:null;
       eq.innerHTML=S.tg.length?`${TG(t1,nw('T1'))}<b>+</b>${TG(t2,t2!=null&&nw('T2'))}<b>=</b><span class="targetbet-eqv">${t2!=null?t1+t2:'?'}</span>`:`${TG(null)}<b>+</b>${TG(null)}`;
       pot.innerHTML=`판돈<b>${tbPot(S)}</b>${S.carry?`이월 ${S.carry} 포함`:''}`;
@@ -291,7 +289,7 @@ LS.register({
       else rng.innerHTML='';
       const ms=tbSum(me.cards);
       mb.className=cls(me);
-      mb.innerHTML=`${act(me)}<div class="targetbet-cs${me.cards.length>=4?' targetbet-many':''}">${me.cards.length?me.cards.map((c,i)=>NUM(c,{hid:i===0,nw:nw('m'+i)})).join(''):BACK()+BACK()}</div><div class="targetbet-mi"><div class="targetbet-hd">${mono(info('me'),1)}<span>${esc(info('me').name)}</span></div><div class="targetbet-sum">${me.inh?`<small>내 합</small>${ms}`:'<small>칩 없음</small>'}</div><div class="targetbet-st">칩 <b>${me.chips}</b>${me.put?` · 낸 칩 ${me.put}`:''}</div></div>`;
+      mb.innerHTML=`${act(me)}<div class="targetbet-cs${me.cards.length>=4?' targetbet-many':''}">${me.cards.length?me.cards.map((c,i)=>NUM(c,{hid:i===0,nw:nw('m'+i)})).join(''):BACK()+BACK()}</div><div class="targetbet-mi"><div class="targetbet-hd">${mono(info('me'),1)}<span>${esc(info('me').name)}</span></div><div class="targetbet-sum">${me.inh?`<small>내 합</small>${ms}`:'<small>칩 없음</small>'}</div><div class="targetbet-st">${ctx.ico('chip',null,'칩')} <b>${me.chips}</b>${me.put?` · 낸 칩 ${me.put}`:''}</div></div>`;
     };
     const clearIn=()=>{ctx.bar.innerHTML='';ctx.bar.onclick=null;upBox.innerHTML='';upBox.onclick=null;ctx.hint('');tip.textContent=''};
     // 내 베팅: 올릴 칩(1~3)을 고르고 단추로
@@ -326,7 +324,7 @@ LS.register({
     await ctx.wait(1900);
     while(!tbOver(S)){
       show=null;wins=[];turn=null;seen.clear();const cr=S.carry;tbStart(S);const k=S.hand+1;
-      ctx.pill(`${k}/${TB_HANDS} 판`);draw();
+      ctx.pill(`${k}/${TB_HANDS}판`);draw();
       await line(null,`${k}번째 판입니다. 모두 판돈 1개를 냅니다.`+(cr?` 이월 칩 ${cr}개가 더해집니다.`:''));
       await line(null,`첫 목표 카드는 ${S.tg[0]}입니다. 첫 베팅을 시작합니다.`);
       await betting();

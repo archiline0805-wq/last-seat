@@ -103,7 +103,7 @@ const EXPORT={GA_ROUNDS,GA_MULS,GA_MAX,GA_HOUSE,GA_STY,GA_K,gaNew,gaMul,gaKnob,g
 // CORE END
 
 const LINES={coward:['저는 무난하게 갈게요…','가운데쯤이면 덜 무섭죠.'],greedy:['한 단계 더 낮게 간다.','다들 생각보다 낮게 낼걸.'],calc:['두 단계 앞을 읽었습니다.','딜러 50까지 넣어 계산했죠.'],
-  bluff:['이번엔 크게 질러 볼까?','높게 내야 재밌지!'],loyal:['지난 1등 따라갑니다!','이긴 숫자가 답이죠.'],fox:['1등보다 살짝 아래로…','다들 따라 할 테니 한 칸 비켜야지.'],safe:['지난 가운데값이면 충분해.','욕심 안 부려요.']};
+  bluff:['이번엔 크게 질러 볼까?','높게 내야 재밌지!'],loyal:['지난 1등 따라갑니다!','이긴 숫자가 답이죠.'],fox:['1등보다 살짝 아래로…','다들 따라 할 테니 한 칸 비켜야지.'],safe:['지난 가운데값이면 충분해요.','욕심 안 부려요.']};
 const r1=v=>Math.round(v*10)/10,MUL=m=>'×'+m;
 // 눈금 막대(0~100): 점 = 각자 낸 숫자(겹치면 위로 쌓음), 딜러 50, 평균, 목표
 function gaugeBar(r,info){
@@ -113,7 +113,7 @@ function gaugeBar(r,info){
   return`<div class="gauge-dots" style="height:${r?(lv+1)*8+4:13}px">${dots}</div>
 <div class="gauge-trk">${r?`<span class="gauge-fill" style="width:${r.target}%"></span>`:''}<span class="gauge-mk gauge-house" style="left:${GA_HOUSE}%"></span>${r?`<span class="gauge-mk gauge-avg" style="left:${r.mean}%"></span><span class="gauge-mk gauge-tg" style="left:${r.target}%"></span>`:''}</div>
 <div class="gauge-sc"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
-<div class="gauge-lg">${r?`<b>목표 ${r1(r.target)}</b> · 평균 ${r1(r.mean)} · ${MUL(r.mul)}`:'<span>딜러 50</span> · 모두 내면 평균과 목표가 나옵니다'}</div>`;
+<div class="gauge-lg">${r?`<b>목표 ${r1(r.target)}</b> · 평균 ${r1(r.mean)} · ${MUL(r.mul)}`:'<span>딜러 50</span> · 모두 내면 평균과 목표가 나와요'}</div>`;
 }
 
 LS.register({
@@ -122,26 +122,24 @@ LS.register({
   desc:'평균×배수 목표에 가장 가까운 숫자를 몰래. 1등 숫자가 겹치면 무효.',
   goal:'목표에 가장 가깝게, 6라운드 점수 1위',
   core:['모두 몰래 0~100을 내요. 딜러도 늘 50을 내요.','목표 = 모두의 평균 × 배수. 1등 +3, 꼴찌 −2, 나머지 +1.','가장 가까운 숫자가 남과 겹치면 무효(0점)예요.'],
-  rules:`<ol><li>6라운드. 라운드마다 배수(×0.5·0.6·0.7·0.8)가 공개됩니다. 네 가지가 한 번씩, 나머지 두 번은 무작위예요.</li>
-<li>모두 <b>몰래</b> 0~100 숫자 하나를 내요. 딜러도 늘 <b>50</b>을 냅니다.</li>
+  rules:`<ol><li>6라운드. 라운드마다 배수(×0.5·0.6·0.7·0.8)가 공개돼요. 네 가지가 한 번씩, 나머지 두 번은 무작위예요.</li>
+<li>모두 <b>몰래</b> 0~100 숫자 하나를 내요. 딜러도 늘 <b>50</b>을 내요.</li>
 <li><b>목표 = (모두의 숫자 + 딜러 50)의 평균 × 배수</b>.</li>
 <li>목표에 가장 가까운 사람 <b>+3</b>, 가장 먼 사람 <b>−2</b>, 나머지는 모두 <b>+1</b>이에요(둘만 남으면 +3·+1).</li>
 <li><b>가장 가까운 숫자</b>를 둘 이상이 냈다면 그 사람들은 무효(0점)예요. 그다음 가까운 사람이 1등이 되고, 그 숫자도 겹쳤으면 또 무효예요.</li>
 <li>거리가 같으면(1등이 아닌 자리에서 같은 숫자를 낸 사람 포함) 그 자리 점수를 더해 똑같이 나눠요(소수는 버림. 1등이 둘이면 +2씩).</li>
 <li>지난 라운드 숫자는 모두 공개. 끝나면 점수 1위가 이기고, 같으면 가장 가까웠던 횟수가 많은 쪽(그래도 같으면 추첨).</li></ol>`,
   intro:{kick:'GAME 17',slides:[
-    {art:`<div class="tcard"><div class="kick">GAME 17</div><div class="tt serif">모두의 눈금</div><div class="ts">MAIN MATCH · 참가자 8인</div><div class="ln2"></div></div>`,line:'열일곱 번째 게임을 소개하겠습니다.'},
+    {art:`<div class="tcard"><div class="kick">GAME 17</div><div class="tt serif">모두의 눈금</div><div class="ts">MAIN GAME · 참가자 8인</div><div class="ln2"></div></div>`,line:'열일곱 번째 게임을 소개하겠습니다.'},
     {art:`<div class="gauge-demo"><div class="gauge-mul big">×0.6</div><div class="gauge-envs">${['gold','fox','salt'].map(id=>`<div>${mono(BOTS.find(b=>b.id===id))}<span class="gauge-env">?</span></div>`).join('')}</div></div>`,
      line:'라운드마다 배수가 공개되고, 모두 0부터 100 사이 숫자 하나를 몰래 냅니다.',memo:'배수는 ×0.5·0.6·0.7·0.8 중 하나입니다.'},
     {art:`<div class="gauge-eq"><span>(모두의 숫자 + 딜러 <b>50</b>) 평균</span><span>× 배수</span><b class="gauge-eqt">= 목표</b></div>`,
      line:'딜러도 늘 50을 냅니다. 모두의 평균에 배수를 곱한 값이 목표입니다.',memo:'예) 셋이 10·20·30, 딜러 50 → 평균 27.5 × 0.6 = 목표 16.5'},
     {art:`<div class="gauge-pts"><div><b>+3</b><span>가장 가까움</span></div><div><b>+1</b><span>나머지</span></div><div class="gauge-neg"><b>−2</b><span>가장 멂</span></div></div>`,
-     line:'목표에 가장 가까우면 3점, 가장 멀면 2점을 잃고, 나머지는 모두 1점입니다.',memo:'거리가 같으면 그 자리 점수를 똑같이 나눕니다.'},
+     line:'목표에 가장 가까우면 3점을 얻고, 가장 멀면 2점을 잃습니다. 나머지는 모두 1점입니다.',memo:'거리가 같으면 그 자리 점수를 똑같이 나눕니다.'},
     {art:`<div class="gauge-pts"><div class="gauge-void"><b>14</b><span>무효</span></div><div class="gauge-void"><b>14</b><span>무효</span></div><div><b>15</b><span>+3</span></div></div>`,
      line:'가장 가까운 숫자를 둘 이상이 내면 그 사람들은 무효, 0점입니다.',memo:'그다음 가까운 사람이 1등이 됩니다.'},
-    {art:`<div class="tlw"><div class="tl"><span>6라운드</span></div><div class="tlb">점수 1위가 승리</div></div>`,
-     line:'여섯 라운드 동안 점수가 가장 많은 사람이 1위입니다. 지난 라운드 숫자는 모두 공개됩니다.'},
-    {art:`<div class="tlw"><div class="castrow">${CAST.map(p=>mono(p)).join('')}</div><div class="kick">PLAYERS 8</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
+    {art:`<div class="tlw"><div class="castrow">${CAST.map(p=>mono(p)).join('')}</div><div class="kick">PLAYERS 8</div></div>`,line:'그럼, 게임을 시작하겠습니다.',memo:'지난 라운드 숫자는 모두 공개됩니다.'},
   ]},
   css:`.gauge-muls{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin:2px 0 8px}
 .gauge-m{border:1px solid var(--line);border-radius:9px;text-align:center;padding:4px 0 3px;background:#121217}

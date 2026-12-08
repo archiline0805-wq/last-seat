@@ -167,7 +167,7 @@ const TG_ROPE=(p,l,r)=>`<div class="tug-rope"><div class="tug-zone tug-zl"></div
 
 LS.register({
   id:'tug',title:'칩 줄다리기',cat:'cliff',players:2,range:[2,2],sim:tgSim,
-  desc:'몰래 건 칩이 많은 쪽이 줄을 한 칸. 같으면 줄이 가운데로 돌아가요.',
+  desc:'몰래 건 칩이 많은 쪽이 줄을 한 칸 당겨요. 같으면 가운데 쪽으로 한 칸 돌아가요.',
   goal:"줄을 상대 쪽으로 세 칸 먼저(3판 2선승)",core:["둘 다 칩 20개. 매 차례 1~10개를 몰래 걸어요.","많이 건 쪽이 줄을 한 칸 당겨요. 건 칩은 이기든 지든 사라져요.","같은 수면 줄이 가운데 쪽으로 돌아가요."],
   rules:`<ol><li>둘 다 칩 20개로 시작해요. 줄은 가운데에서 시작하고, 상대 쪽으로 <b>세 칸</b> 먼저 당기면 그 판을 이겨요.</li>
 <li>매 차례 칩을 <b>1~10개</b> 몰래 걸어요. 많이 건 쪽이 줄을 한 칸 당겨요.</li>
@@ -185,9 +185,7 @@ LS.register({
      line:'같은 수를 걸면 줄이 가운데 쪽으로 한 칸 돌아갑니다.',memo:'앞서 있어도 따라 걸기만으로는 버틸 수 없습니다.'},
     {art:`<div class="tlw"><div class="tl"><span>칩 0</span>›<span>0개를 낸 셈</span></div><div class="tlb">둘 다 떨어지면 줄이 넘어간 쪽 승리</div></div>`,
      line:'칩이 떨어지면 0개를 낸 것으로 칩니다. 둘 다 떨어지면 줄이 넘어가 있는 쪽이 이깁니다.',memo:'줄이 가운데면 마지막으로 당긴 사람이 이깁니다. 칩을 아끼는 쪽이 막판에 유리합니다.'},
-    {art:`<div class="tlw"><div class="tl"><span>1판</span>›<span>2판</span>›<span>3판</span></div><div class="tlb">두 판 먼저 이기면 최종 승리</div></div>`,
-     line:'세 판 중 두 판을 먼저 이기면 최종 승리입니다.',memo:'판마다 칩은 다시 20개씩 드립니다.'},
-    {art:`<div class="tlw"><div class="castrow">${mono(CAST[0])}<span class="tug-vs">VS</span>${mono(CAST[5])}</div><div class="kick">1 : 1</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
+    {art:`<div class="tlw"><div class="castrow">${mono(CAST[0])}<span class="tug-vs">VS</span>${mono(CAST[5])}</div><div class="kick">1 : 1</div></div>`,line:'그럼, 게임을 시작하겠습니다.',memo:'판마다 칩은 다시 20개씩 드립니다.'},
   ]},
   css:`/* 12-06 UI 최적화: 11px 미만 글씨를 11px로 */
 .tug-sc{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;margin-bottom:8px}
@@ -232,7 +230,7 @@ LS.register({
     const line=async(id,t)=>{ctx.say(id,t);await ctx.wait(900+40*t.length)}; // 다음 줄까지 읽을 시간
     const ch=i=>S.G?S.G.ch[i]:TG_CH,myPos=()=>S.G?(mi?-S.G.pos:S.G.pos):0;
     const dots=w=>`<span class="tug-dots">${Array.from({length:TG_WIN},(_,k)=>`<i class="${k<w?'tug-f':''}"></i>`).join('')}</span>`;
-    const pl=(p,inf,i,r)=>`<div class="tug-pl${p.me?' tug-me':''}${r?' tug-r':''}">${mono(inf,1)}<div><b>${esc(inf.name)}</b>${dots(p.wins)}</div><em>${ch(i)}<small>칩</small></em></div>`;
+    const pl=(p,inf,i,r)=>`<div class="tug-pl${p.me?' tug-me':''}${r?' tug-r':''}">${mono(inf,1)}<div><b>${esc(inf.name)}</b>${dots(p.wins)}</div><em>${ch(i)}<small>${ctx.ico('chip',null,'칩')}</small></em></div>`;
     const drawSc=()=>{q('.tug-sc').innerHTML=pl(me,mI,mi,0)+'<span class="tug-vs">VS</span>'+pl(op,oI,oi,1)};
     const drawRope=()=>{rib.style.left=TG_X(myPos())+'%'};
     // 공개 칸: show=null 숨김(?), 아니면 [내 것, 상대 것]과 결과
@@ -246,8 +244,8 @@ LS.register({
         return`<div class="tug-lc ${c}">${a}:${b}<small>${r.pull===mi?'당김':r.pull===oi?'끌림':r.back?'돌아감':'그대로'}</small></div>`}).join('');
     };
     const guide=()=>{const a=ch(mi),b=ch(oi),p=myPos();
-      return!a?'칩이 없습니다. 이번엔 0개를 냅니다.':!b?'상대 칩이 없습니다. 1개만 걸어도 당깁니다.':p===TG_END-1?(tgCap(b)+1<=tgCap(a)?`한 칸 남았습니다. 칩 ${tgCap(b)+1}개면 확실히 이깁니다.`:'한 칸 남았습니다. 상대보다 많이 걸면 이깁니다.'):
-        p===1-TG_END?(tgCap(b)+1<=tgCap(a)?`상대가 한 칸 남았습니다. 칩 ${tgCap(b)+1}개면 확실히 막습니다.`:'상대가 한 칸 남았습니다. 상대보다 많이 걸어 막으십시오.'):`걸 칩을 고르십시오(1~${tgCap(a)}개). 많이 건 쪽이 당깁니다.`};
+      return!a?'칩이 없어요. 이번엔 0개를 내요.':!b?'상대 칩이 없어요. 1개만 걸어도 당겨요.':p===TG_END-1?(tgCap(b)+1<=tgCap(a)?`한 칸 남았어요. 칩 ${tgCap(b)+1}개면 확실히 이겨요.`:'한 칸 남았어요. 상대보다 많이 걸면 이겨요.'):
+        p===1-TG_END?(tgCap(b)+1<=tgCap(a)?`상대가 한 칸 남았어요. 칩 ${tgCap(b)+1}개면 확실히 막아요.`:'상대가 한 칸 남았어요. 상대보다 많이 걸어 막으세요.'):`걸 칩을 고르세요(1~${tgCap(a)}개). 많이 건 쪽이 당겨요.`};
     let sel=null;
     const drawPad=on=>{const a=tgCap(ch(mi));pad.innerHTML=Array.from({length:TG_MAX},(_,k)=>k+1).map(v=>`<button class="tug-b" data-v="${v}" aria-pressed="${sel===v}"${!on||v>a?' disabled':''} aria-label="칩 ${v}개">${v}</button>`).join('')};
     const all=()=>{drawSc();drawRope();drawPad(false)};
@@ -268,8 +266,8 @@ LS.register({
         else{
           sel=null;const a=ch(mi);q('.tug-gd').textContent=guide();
           x=await ctx.input(res=>{
-            if(!a){ctx.hint('칩이 없습니다. 0개를 냅니다.');ctx.bar.innerHTML='<button class="btn">칩 없음 · 0개 내기</button>';ctx.bar.firstChild.onclick=()=>res(0);return}
-            drawPad(true);ctx.hint('걸 칩 수를 고르십시오. 많이 건 쪽이 당깁니다.');
+            if(!a){ctx.hint('칩이 없어요. 0개를 내요.');ctx.bar.innerHTML='<button class="btn">칩 없음 · 0개 내기</button>';ctx.bar.firstChild.onclick=()=>res(0);return}
+            drawPad(true);ctx.hint('걸 칩 수를 고르세요. 많이 건 쪽이 당겨요.');
             ctx.bar.innerHTML='<button class="btn" disabled>칩 수를 고르세요</button>';const go=ctx.bar.firstChild;
             pad.onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const v=+b.dataset.v;if(!(v>=1&&v<=tgCap(ch(mi))))return;
               sel=v;drawPad(true);go.disabled=false;go.textContent=`칩 ${v}개 걸기`};

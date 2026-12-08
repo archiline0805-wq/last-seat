@@ -66,7 +66,7 @@ const TALK={
   bluff:{hi:'씨앗 세는 거? 감으로 해.',cap:'봐, 감이 맞지?',extra:'또 내 차례야!',win:'감이 이렇게 무섭다니까.',lose:'오늘은 감이 좀 쉬네.'},
   loyal:{hi:'정직하게 한 알씩 뿌리겠습니다.',cap:'죄송합니다, 가져가겠습니다.',extra:'한 번 더 두겠습니다.',win:'좋은 승부였습니다.',lose:'졌습니다. 깔끔했어요.'},
   fox:{hi:'빈 구멍 하나면 충분해.',cap:'그 구멍, 노리던 거야.',extra:'한 번 더. 몰랐지?',win:'처음부터 다 세어 뒀어.',lose:'이번엔 내가 세다 말았네.'},
-  coward:{hi:'저, 저는 조심조심 할게요…',cap:'어, 잡았어요!',extra:'또 제 차례예요?',win:'제, 제가 이겼어요?',lose:'역시 무서웠어요…'},
+  coward:{hi:'저, 저는 조심조심할게요…',cap:'어, 잡았어요!',extra:'또 제 차례예요?',win:'제, 제가 이겼어요?',lose:'역시 무서웠어요…'},
 };
 const BC=['#e9c46a','#e76f51','#4fb3a5','#8ab17d','#b9a0f5','#7fbcd0','#ee8c5a'];
 const beads=(n,i,max)=>{let s='';for(let j=0;j<Math.min(n,max);j++)s+=`<i style="background:${BC[(i*5+j*3)%7]}"></i>`;return s};
@@ -87,7 +87,7 @@ LS.register({
   goal:"두 판 합쳐 내 창고에 씨앗을 더 많이",core:["선후를 바꿔 두 판. 내 구멍을 누르면 씨앗을 한 알씩 뿌려요.","마지막 씨앗이 내 창고에 들어가면 한 번 더 둬요.","마지막 씨앗이 내 빈 구멍에 떨어지면 맞은편 씨앗까지 잡아요."],
   // 연습 한 판(공용 틀: index.html prStep — 「?」 규칙 창에서 시작, 기록 안 남음). 시드 3 = 내가 먼저(상대 노아). 한 번 더 → 잡기
   practice:{seed:3,steps:[
-    ['.kalah-pit[data-c="3"]','고리 구멍의 씨앗 3개를 아래로 한 알씩 뿌려요. 마지막 알은 내 창고로 가요.'],
+    ['.kalah-pit[data-c="3"]','이 구멍을 누르면 씨앗 3개를 아래로 한 알씩 뿌려요. 마지막 알은 내 창고로 가요.'],
     ['.kalah-pit[data-c="0"]','창고에서 끝나 한 번 더! 맨 위 구멍을 누르면 마지막 알이 빈 구멍에 떨어져요.']],
     end:'빈 구멍에서 끝나 맞은편 씨앗까지 잡았어요. 두 판 합쳐 내 창고에 더 많이 모으면 이겨요.'},
   rules:`<ol><li>구멍 6개씩, 구멍마다 씨앗 ${KA_SEEDS}개로 시작해요. <b>왼쪽 줄과 아래 창고</b>가 내 것이에요. <b>두 판</b>을 두고, 첫 판에 먼저 둘 쪽은 무작위예요.</li>
@@ -107,9 +107,7 @@ LS.register({
      line:'마지막 씨앗이 내 쪽 빈 구멍에 떨어지면, 맞은편 씨앗까지 모두 잡아 창고에 넣습니다.',memo:'맞은편이 비어 있으면 잡지 않습니다.'},
     {art:`<div class="tlw"><div class="tl"><span>내 창고</span>vs<span>상대 창고</span></div><div class="tlb">한쪽 구멍이 모두 비면 끝</div></div>`,
      line:'한쪽 구멍 여섯 개가 모두 비면 그 판이 끝납니다. 남은 씨앗은 각자의 창고로 갑니다.'},
-    {art:`<div class="tlw"><div class="tl"><span>1판</span>›<span>2판 · 선후 바꿈</span></div><div class="tlb">창고는 이어서, 두 판 합계로 승부</div></div>`,
-     line:'두 번째 판은 먼저 두는 쪽을 바꿉니다. 창고는 그대로 이어 갑니다.',memo:'두 판 합친 창고가 더 많은 쪽이 이깁니다. 같으면 무승부입니다.'},
-    {art:`<div class="tlw"><div class="kalah-pile">${beads(18,1,18)}</div><div class="kick">SEEDS 36 × 2</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
+    {art:`<div class="tlw"><div class="kalah-pile">${beads(18,1,18)}</div><div class="kick">SEEDS 36 × 2</div></div>`,line:'두 번째 판은 먼저 두는 쪽을 바꾸고, 창고는 이어 갑니다. 그럼, 게임을 시작하겠습니다.',memo:'두 판 합친 창고가 더 많은 쪽이 이깁니다. 같으면 무승부입니다.'},
   ]},
   css:`/* 12-06 UI 최적화: 11px 미만 글씨를 11px로 */
 .kalah-bd{border-radius:18px;padding:7px;background:linear-gradient(160deg,#5b3e22,#3a2613);border:1px solid rgba(224,193,128,.35);box-shadow:0 12px 30px -12px #000,inset 0 1px 0 rgba(255,255,255,.08);margin-top:6px}

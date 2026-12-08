@@ -153,9 +153,7 @@ LS.register({
      line:'셋째 턴에도 둘 다 버티면 충돌입니다. 수리비 8칩은 가벼운 차가 모두 냅니다.',memo:'무게가 같으면 4칩씩 나눠 냅니다.'},
     {art:`<div class="tlw"><div class="chicken-lf chicken-big"><span>${LF([6,2],3)}</span></div><div class="tlb">쓴 카드 6·2 공개 · 이번엔 3을 냄</div></div>`,
      line:'모두 무게 카드 1부터 6까지 한 벌을 가집니다. 승부마다 한 장을 몰래 골라 냅니다.',memo:'쓴 카드는 승부가 끝나면 모두에게 공개되고, 다시 쓸 수 없습니다.'},
-    {art:`<div class="tlw"><div class="tl"><span>칩 20</span>›<span>승부 6번</span></div><div class="tlb">여럿이면 짝을 바꿔 가며</div></div>`,
-     line:'모두 칩 스무 개로 승부 여섯 번. 칩이 가장 많은 사람이 1위입니다.'},
-    {art:`<div class="tlw"><div class="castrow">${CAST.slice(0,4).map(p=>mono(p)).join('')}</div><div class="kick">CLIFF</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
+    {art:`<div class="tlw"><div class="castrow">${CAST.slice(0,4).map(p=>mono(p)).join('')}</div><div class="kick">CLIFF</div></div>`,line:'그럼, 게임을 시작하겠습니다.',memo:'모두 칩 스무 개로 승부 여섯 번을 합니다.'},
   ]},
   css:`/* 12-06 UI 최적화: 11px 미만 글씨를 11px로 */
 .chicken-ps{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin-bottom:8px}
@@ -208,7 +206,7 @@ LS.register({
     const line=async(id,t)=>{ctx.say(id,t);await ctx.wait(900+40*t.length)}; // 다음 줄까지 읽을 시간(0.9초 + 글자당 0.04초)
     const think=id=>ctx.think(id,700+ctx.R()*900); // 봇 생각 0.7~1.6초(차례 띠에 '생각 중…')
     const pick=(id,n)=>{ctx.picked(id);if(S.P.length>2)ctx.turn(null,`${n}/2명 골랐어요`)}; // 3~4명이면 이 승부의 두 명만 센다
-    const drawPs=()=>{ps.innerHTML=S.P.map(p=>`<div class="chicken-p${p.me?' chicken-me':''}${hot.includes(p.id)?' chicken-on':''}">${mono(info(p.id),1)}<b>${esc(nm(p))}</b><span>칩 <em>${p.chips}</em> · ${p.win}승</span></div>`).join('')};
+    const drawPs=()=>{ps.innerHTML=S.P.map(p=>`<div class="chicken-p${p.me?' chicken-me':''}${hot.includes(p.id)?' chicken-on':''}">${mono(info(p.id),1)}<b>${esc(nm(p))}</b><span>${ctx.ico('chip',null,'칩')} <em>${p.chips}</em> · ${p.win}승</span></div>`).join('')};
     // 무게 카드 줄: 왼쪽·오른쪽 차 주인의 카드 1~6(쓴 카드는 지움, 내가 이번에 낸 카드는 칠함)
     const drawLf=(a,b,M)=>{lf.innerHTML=[a,b].map(p=>`<div><small>${esc(p.me?'내':nm(p))} 무게 카드</small><span>${LF(p.shown,p.me&&M?M.w[p.id]:0)}</span></div>`).join('')};
     const car=(el,p,M,open)=>{const w=M?M.w[p.id]:0;el.innerHTML=`<span class="chicken-tag"></span>${CAR(info(p.id).c)}<small><b>${esc(nm(p))}</b></small><small>무게 ${(p.me||open)&&w?`<b>${w}</b>`:'?'}</small>`};
@@ -230,7 +228,7 @@ LS.register({
       let wa;
       if(a.me&&!ctx.auto){
         wa=await ctx.input(done=>{
-          ctx.hint('이번 승부에 낼 무게 카드를 고르십시오. 쓴 카드는 승부 뒤 공개됩니다.');
+          ctx.hint('이번 승부에 낼 무게 카드를 고르세요. 쓴 카드는 승부 뒤 공개돼요.');
           ctx.bar.innerHTML=a.hand.map(w=>`<button class="btn" aria-label="무게 ${w} 카드 내기">${w}</button>`).join('');
           [...ctx.bar.children].forEach((x,i)=>{const w=a.hand[i];x.onclick=()=>done(w)});
         });
@@ -248,7 +246,7 @@ LS.register({
         let ha;
         if(a.me&&!ctx.auto){
           ha=await ctx.input(done=>{
-            ctx.hint(`피할지 버틸지 고르십시오. 내 차 무게 ${M.w[me.id]}, 지금 피하면 상대에게 ${CK_STAKE[k]}칩.`);
+            ctx.hint(`피할지 버틸지 고르세요. 내 차 무게 ${M.w[me.id]}, 지금 피하면 상대에게 ${CK_STAKE[k]}칩.`);
             ctx.bar.innerHTML='<button class="btn ghost">피하기</button><button class="btn">버티기</button>';
             const[x,y]=ctx.bar.children;x.onclick=()=>done(false);y.onclick=()=>done(true);
           });

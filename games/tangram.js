@@ -123,10 +123,10 @@ LS.register({
   sim(R,players){const id=players&&players[0]?players[0].id:'me',solved=R()<TG_ODDS;return{order:[id],solved,score:{[id]:solved?Math.floor(TG_T*(.2+.6*R())):0}}},
   desc:'일곱 조각으로 그림자 모양 채우기.',
   goal:"그림자 모양을 빈틈없이 채우기",core:["칠교 조각 일곱 개를 모두 써요.","끌어서 옮기고, 눌러서 돌리기·뒤집기를 해요.","조각끼리 겹치면 안 돼요."],
-  rules:`<ol><li>칠교 조각 일곱 개로 위쪽 <b>그림자 모양</b>을 빈틈없이 채우십시오.</li>
-<li>조각을 끌어 옮기면 칸에 맞춰 붙습니다.</li>
-<li>조각을 누르면 골라지고, <b>돌리기</b>(90°)·<b>뒤집기</b> 단추로 방향을 바꿉니다.</li>
-<li>조각끼리 겹치면 안 되고, 일곱 조각을 모두 써야 합니다.</li>
+  rules:`<ol><li>칠교 조각 일곱 개로 위쪽 <b>그림자 모양</b>을 빈틈없이 채워요.</li>
+<li>조각을 끌어 옮기면 칸에 맞춰 붙어요.</li>
+<li>조각을 누르면 골라지고, <b>돌리기</b>(90°)·<b>뒤집기</b> 단추로 방향을 바꿔요.</li>
+<li>조각끼리 겹치면 안 되고, 일곱 조각을 모두 써야 해요.</li>
 <li>제한 시간 <b>4분</b>, 힌트 <b>1번</b>(조각 하나를 제자리에 놓아 줌).</li></ol>`,
   intro:{kick:'PUZZLE 05',slides:[
     {art:`<div class="tcard"><div class="kick">PUZZLE 05</div><div class="tt serif">칠교 실루엣</div><div class="ts">RETRY ROOM · 혼자 도전</div><div class="ln2"></div></div>`,

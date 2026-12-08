@@ -90,7 +90,7 @@ LS.register({
 <li>틀리면 <b>−${BZ_PEN}점</b>이고 그 문제는 더 못 눌러요. 20초 안에 아무도 못 맞히면 넘어가요.</li>
 <li>${BZ_ROUNDS}문제 뒤 점수가 가장 높은 사람이 1위. 같으면 틀린 횟수가 적은 쪽이에요.</li></ol>`,
   intro:{kick:'CLIFF 04',slides:[
-    {art:`<div class="tcard"><div class="kick">CLIFF 04</div><div class="tt serif">숫자 조합 버저</div><div class="ts">CLIFF MATCH · 2~4인</div><div class="ln2"></div></div>`,line:'벼랑 끝 다섯 번째 게임을 소개하겠습니다.'},
+    {art:`<div class="tcard"><div class="kick">CLIFF 04</div><div class="tt serif">숫자 조합 버저</div><div class="ts">CLIFF MATCH · 2~4인</div><div class="ln2"></div></div>`,line:'벼랑 끝 네 번째 게임을 소개하겠습니다.'},
     {art:`<div class="buzzer-demo"><div class="buzzer-tg"><small>목표</small><b>14</b></div><div class="buzzer-g buzzer-sm">${DEMO.map((v,i)=>`<span class="buzzer-c" style="animation-delay:${i*30}ms">${v}</span>`).join('')}</div></div>`,
      line:'숫자판과 목표 수가 나옵니다.',memo:'숫자는 1부터 9까지입니다. 문제마다 판이 바뀝니다.'},
     {art:`<div class="buzzer-g buzzer-sm">${DEMO.map((v,i)=>`<span class="buzzer-c${[1,5,6].includes(i)?' buzzer-on':''}">${v}</span>`).join('')}</div>`,
@@ -99,9 +99,7 @@ LS.register({
      line:'찾았다면 버저를 누르십시오. 가장 먼저 맞힌 사람이 1점을 얻습니다.'},
     {art:`<div class="tlw"><div class="tl"><span>맞힘 +1</span><span>틀림 −${BZ_PEN}</span></div><div class="tlb">틀리면 그 문제는 더 못 누릅니다</div></div>`,
      line:'틀리면 2점을 잃고, 그 문제는 더 누를 수 없습니다.',memo:'서두르기보다 확실할 때 누르십시오.'},
-    {art:`<div class="tlw"><div class="tl"><span>${BZ_ROUNDS}문제</span>›<span>점수</span></div><div class="tlb">점수가 높은 사람이 1위</div></div>`,
-     line:'일곱 문제가 끝나면 점수가 가장 높은 사람이 1위입니다.',memo:'동점이면 틀린 횟수가 적은 쪽이 이깁니다.'},
-    {art:`<div class="tlw"><div class="castrow">${CAST.slice(0,4).map(p=>mono(p)).join('')}</div><div class="kick">CLIFF</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
+    {art:`<div class="tlw"><div class="castrow">${CAST.slice(0,4).map(p=>mono(p)).join('')}</div><div class="kick">CLIFF</div></div>`,line:'그럼, 게임을 시작하겠습니다.',memo:`${BZ_ROUNDS}문제를 풉니다. 동점이면 틀린 횟수가 적은 쪽이 이깁니다.`},
   ]},
   css:`/* 12-06 UI 최적화: 11px 미만 글씨를 11px로 */
 .buzzer-ps{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin-bottom:8px}
@@ -152,7 +150,7 @@ LS.register({
       ctx.say(null,`${k}번째 문제. 목표는 ${cur.t}입니다.`);
       let t=0,myBuzz=null,fl=false;left=BZ_LIMIT;bar.style.width='100%';tmDraw();race();
       if(!ctx.auto){
-        ctx.hint('붙은 칸을 골라 버저를 누르십시오. 2~3칸을 이어 고릅니다.');
+        ctx.hint('붙은 칸을 골라 버저를 누르세요. 2~3칸을 이어 골라요.');
         ctx.bar.innerHTML='<button class="btn ghost">지우기</button><button class="btn">버저!</button>';
         const[clr,bz]=ctx.bar.children;
         const sync=()=>{bz.disabled=me.out||!!ok||sel.length<2;clr.disabled=!sel.length||me.out||!!ok};
@@ -183,7 +181,7 @@ LS.register({
           if(good){ok=p.id;sel=[];drawG();mark(cells,'buzzer-win');ctx.say(null,`${jo(nm,'이','가')} 맞혔습니다! ${cells.map(i=>cur.b[i]).join(' + ')} = ${cur.t}`);if(!p.me&&ctx.R()<.5)ctx.say(p.id,HIT[p.type]||'맞혔다.')}
           else{if(p.me)sel=[];drawG();mark(cells,'buzzer-bad');ctx.say(null,`${jo(nm,'이','가')} 틀렸습니다. ${cells.map(i=>cur.b[i]).join(' + ')} = ${bzSum(cur.b,cells)}, ${BZ_PEN}점 감점.`);if(!p.me&&ctx.R()<.4)ctx.say(p.id,BAD[p.type]||'…');race()}
           drawPs();
-          if(!ctx.auto){const[clr,bz]=ctx.bar.children;if(bz){bz.disabled=me.out||!!ok||sel.length<2;clr.disabled=true}if(p.me&&!good)ctx.hint('틀려서 이번 문제는 더 못 누릅니다.')}
+          if(!ctx.auto){const[clr,bz]=ctx.bar.children;if(bz){bz.disabled=me.out||!!ok||sel.length<2;clr.disabled=true}if(p.me&&!good)ctx.hint('틀려서 이번 문제는 더 못 눌러요.')}
         }
       }
       g.onclick=null;ctx.bar.innerHTML='';ctx.hint('');tm.textContent=`${k}번 문제 끝`;tmBox.classList.remove('buzzer-hot');

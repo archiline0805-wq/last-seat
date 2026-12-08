@@ -158,9 +158,9 @@ function tfCard(t,k,o={}){
     seat.push(id?`<span class="tablefit-st${i>=t.c?' tablefit-x':''}" style="animation-delay:${i*70}ms">${mono(o.pp(id),1)}</span>`:`<span class="tablefit-st tablefit-e">${CHAIR}</span>`)}
   else for(let i=0;i<t.c;i++)seat.push(`<span class="tablefit-st">${CHAIR}</span>`);
   const foot=o.foot||(r?(r.st==='fit'?`<b class="tablefit-ok">딱 맞음 · ${r.g!=null?r.g:t.v}칩씩</b>`:r.st==='over'?`<b class="tablefit-no">넘침 · 1칩씩 잃음</b>`:`<span>${r.ids.length?'빈자리 · 0칩':'아무도 없음'}</span>`)
-    :o.ann&&o.ann.length?`📢 ${o.ann.map(a=>`<span class="tablefit-dc">${mono(a.p,1)}<small>${a.made?a.kept+'/'+a.made:'처음'}</small></span>`).join('')}`:'<span>말한 사람 없음</span>');
+    :o.ann&&o.ann.length?`${ico('speak')} ${o.ann.map(a=>`<span class="tablefit-dc">${mono(a.p,1)}<small>${a.made?a.kept+'/'+a.made:'처음'}</small></span>`).join('')}`:'<span>말한 사람 없음</span>');
   const cls=`tablefit-t${o.sel?' tablefit-sel':''}${r?' tablefit-'+r.st:''}${o.anim?' tablefit-in':''}`,dl=o.anim?` style="animation-delay:${k*80}ms"`:'';
-  const inner=`<span class="tablefit-h"><b>${k+1}번</b><span>${t.c}인석</span><span class="tablefit-v"><b>${t.v}</b>칩씩</span></span><span class="tablefit-ss">${seat.join('')}</span><span class="tablefit-top"></span><span class="tablefit-f">${foot}</span>`;
+  const inner=`<span class="tablefit-h"><b>${k+1}번</b><span>${t.c}인석</span><span class="tablefit-v">${ico('chip',null,'칩')} <b>${t.v}</b>씩</span></span><span class="tablefit-ss">${seat.join('')}</span><span class="tablefit-top"></span><span class="tablefit-f">${foot}</span>`;
   return o.btn?`<button class="${cls}" data-t="${k}" aria-pressed="${!!o.sel}" aria-label="${k+1}번 테이블, ${t.c}인석, 딱 맞으면 1인당 ${t.v}칩"${dl}>${inner}</button>`:`<div class="${cls}"${dl}>${inner}</div>`;
 }
 const tfCast=id=>CAST.find(p=>p.id===id);
@@ -182,13 +182,11 @@ LS.register({
      line:'라운드마다 테이블 네 개가 놓입니다. 의자 수가 곧 정원입니다.',memo:'정원이 작을수록 1인당 칩이 큽니다. 1인석 4칩, 4인석 1칩. 1인석에서 칩을 받으면 바로 다음 라운드 1인석에선 못 받습니다.'},
     {art:`<div class="annv"><div class="bub">${mono(CAST[1],1)}<b style="color:${CAST[1].c}">${esc(CAST[1].name)}</b>저는 2번에 앉을게요.</div><div class="tablefit-g tablefit-demo tablefit-d1">${tfCard({c:2,v:3},1,{anim:1,ann:[{p:CAST[1],kept:2,made:3}]})}</div><div class="tlb">얼굴 옆 2/3 = 말한 3번 중 2번 그대로 앉음</div></div>`,
      line:'고르기 전에, 원하면 갈 테이블을 말할 수 있습니다.',memo:'말은 안 지켜도 됩니다. 다만 말한 대로 앉았는지는 모두에게 남습니다.'},
-    {art:`<div class="tlw"><div class="tl"><span>📢 말하기(원하면)</span>›<span>몰래 앉기</span>›<span>공개</span></div><div class="tlb">모두 동시에 테이블 하나를 고릅니다</div></div>`,
+    {art:`<div class="tlw"><div class="tl"><span>${ico('speak')} 말하기(원하면)</span>›<span>몰래 앉기</span>›<span>공개</span></div><div class="tlb">모두 동시에 테이블 하나를 고릅니다</div></div>`,
      line:'그리고 모두 동시에, 몰래 테이블 하나에 앉습니다.',memo:`칩 ${TF_START}개로 시작해 ${TF_ROUNDS}라운드를 겨룹니다.`},
     {art:`<div class="tablefit-g tablefit-demo tablefit-d3">${tfCard({c:2,v:3},0,{anim:1,pp:tfCast,res:{ids:['me',CAST[2].id],st:'fit'}})}${tfCard({c:1,v:4},1,{anim:1,pp:tfCast,res:{ids:[CAST[5].id,CAST[6].id],st:'over'}})}${tfCard({c:3,v:2},2,{anim:1,pp:tfCast,res:{ids:[CAST[3].id,CAST[4].id],st:'under'}})}</div>`,
      line:'앉은 사람 수가 정원과 딱 맞으면, 그 테이블 모두 칩을 받습니다.',memo:'모자라면 0칩, 넘치면 모두 1칩씩 잃습니다.'},
-    {art:`<div class="tlw"><div class="tl"><span>시작 ${TF_START}칩</span>›<span>${TF_ROUNDS}라운드</span></div><div class="tlb">칩이 가장 많은 사람 = 1위</div></div>`,
-     line:'다섯 라운드 뒤 칩이 가장 많은 사람이 1위입니다.',memo:'혼자 욕심내면 넘치고, 다들 피하면 빕니다. 남의 말을 읽으십시오.'},
-    {art:`<div class="tlw"><div class="castrow">${CAST.map(p=>mono(p)).join('')}</div><div class="kick">PLAYERS 8</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
+    {art:`<div class="tlw"><div class="castrow">${CAST.map(p=>mono(p)).join('')}</div><div class="kick">PLAYERS 8</div></div>`,line:'그럼, 게임을 시작하겠습니다.',memo:'혼자 욕심내면 넘치고, 다들 피하면 자리가 남습니다. 남의 말을 읽으십시오.'},
   ]},
   css:`.tablefit-ps{display:flex;gap:3px;justify-content:space-between;margin:2px 0 6px}
 .tablefit-pp{flex:1 1 0;min-width:0;text-align:center;font-size:11px;color:var(--mu);line-height:1.2}
@@ -216,6 +214,7 @@ button.tablefit-t{cursor:pointer}button.tablefit-t:active{transform:scale(.96)}
 .tablefit-f{min-height:22px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:3px 5px;font-size:11px;color:var(--mu);line-height:1.2}
 .tablefit-dc{display:inline-flex;align-items:center;gap:2px}
 .tablefit-dc small{font-size:11px;color:var(--gold2);font-weight:700}
+.tablefit-say .it{color:inherit}
 .tablefit-f .tablefit-ok{color:var(--grn);font-size:12px}.tablefit-f .tablefit-no{color:var(--red);font-size:12px}
 .tablefit-fit{border-color:var(--grn);box-shadow:0 0 0 1px rgba(91,191,138,.35),0 0 20px -8px rgba(91,191,138,.85)}
 .tablefit-over{border-color:rgba(224,87,77,.75);animation:tablefit-hit .9s} /* 옆으로 흔들면 판이 잠깐 가로로 넘쳐서 빛만 번쩍 */
@@ -237,7 +236,7 @@ button.tablefit-t{cursor:pointer}button.tablefit-t:active{transform:scale(.96)}
       return`<div class="tablefit-pp${p.me?' tablefit-me':''}">${mono(info(p.id))}<b>${p.chips}</b><i class="${g<0?'tablefit-m':g===0?'tablefit-z':''}">${g==null?'':g>0?'+'+g:g<0?'−'+(-g):'0'}</i></div>`}).join('')};
     const annOf=k=>Object.keys(shown).filter(id=>shown[id]===k).map(id=>{const p=tfById(S,id);return{p:info(id),kept:p.kept,made:p.made}});
     const drawG=(btn,r)=>{gs.innerHTML=S.T.map((t,k)=>tfCard(t,k,{btn,sel:sel===k,res:r&&r.res[k],pp:info,anim:first,ann:annOf(k)})).join('');first=false};
-    const setInf=(l,rt)=>{inf.innerHTML=`<span>${l}</span><span>${rt!=null?rt:`내 칩 <b>${me.chips}</b>`}</span>`};
+    const setInf=(l,rt)=>{inf.innerHTML=`<span>${l}</span><span>${rt!=null?rt:`내 ${ctx.ico('chip',null,'칩')} <b>${me.chips}</b>`}</span>`};
     const line=async(id,t)=>{ctx.say(id,t);await ctx.wait(900+t.length*40)}; // 읽을 틈: 0.9초 + 글자당 0.04초
     const botLine=l=>{const b=tfById(S,l.id);
       if(l.how==='quip'){const sum=S.T.reduce((a,t)=>a+t.c,0),x=TF_QUIP[sum<S.n?'lo':sum>S.n?'hi':'eq'];return x[Math.floor(R()*x.length)]}
@@ -259,8 +258,8 @@ button.tablefit-t{cursor:pointer}button.tablefit-t:active{transform:scale(.96)}
       let a=null;
       if(ctx.auto){await ctx.wait(100);if(R()<.3)a=pickW(tfDist(S,me),R)}
       else a=await ctx.input(res=>{
-        ctx.bar.innerHTML='<button class="btn ghost" style="flex:.7">말 안 함</button><button class="btn"></button>';
-        const go=ctx.bar.children[1],redraw=()=>{drawG(true);go.disabled=sel==null;go.textContent=sel==null?'📢 말하기':`📢 ${sel+1}번 말하기`};
+        ctx.bar.innerHTML='<button class="btn ghost" style="flex:.7">말 안 함</button><button class="btn tablefit-say"></button>';
+        const go=ctx.bar.children[1],redraw=()=>{drawG(true);go.disabled=sel==null;go.innerHTML=sel==null?`${ctx.ico('speak')} 말하기`:`${ctx.ico('speak')} ${sel+1}번 말하기`};
         choose(redraw);
         ctx.hint('갈 곳을 말할까요? 테이블을 누르고 말하거나, 말 없이 넘어가요. 거짓말도 돼요.');
         setInf('말할 테이블을 누르거나, 말 안 함');
@@ -293,7 +292,7 @@ button.tablefit-t{cursor:pointer}button.tablefit-t:active{transform:scale(.96)}
       drawPs(r.gain);drawG(false,r);ctx.turn(null,'공개');
       const stT={fit:'딱 맞음',over:'넘침',under:'빈자리'}[mine.st];
       ctx.flash(stT,mine.st==='fit'?'good':mine.st==='over'?'bad':'',`${pick+1}번 테이블 · ${g>0?`칩 ${g}개 얻음`:g<0?'칩 1개 잃음':'0칩'}`);
-      setInf(`${pick+1}번 · ${stT}`,`이번 <b>${g>0?'+'+g:g<0?'−'+(-g):'0'}</b>칩`);
+      setInf(`${pick+1}번 · ${stT}`,`이번 ${ctx.ico('chip',null,'칩')} <b>${g>0?'+'+g:g<0?'−'+(-g):'0'}</b>`);
       const L=s=>r.res.map((x,i)=>x.st===s?i+1+'번':null).filter(Boolean).join('·'),fs=L('fit'),os=L('over');
       await line(null,fs&&os?`딱 맞은 테이블은 ${fs}, 넘친 테이블은 ${os}입니다.`:fs?`딱 맞은 테이블은 ${fs}입니다.`:os?`딱 맞은 테이블은 없고, 넘친 테이블은 ${os}입니다.`:'딱 맞은 테이블이 없습니다.');
       if(ann!=null&&ann!==pick)await line(null,'말한 테이블과 다른 곳에 앉으셨군요. 모두 기억할 겁니다.');

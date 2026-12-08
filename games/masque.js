@@ -122,7 +122,7 @@ const EXPORT={mqReview,mqOver,mqBotSteal,MQ_ROUNDS,MQ_START,MQ_FALSE,MQ_DET,MQ_V
 // CORE END
 
 const MQ_ROLE={thief:'도둑',det:'탐정',guest:'손님'};
-const MQ_TIP={thief:'찾아간 사람의 칩 1개를 훔칩니다. 훔치지 않고 손님인 척해도 됩니다.',det:'찾아간 사람의 정체를 봅니다. 도둑을 찾아내십시오.',guest:'서로 찾아가면 둘 다 칩 1개. 도둑을 찾아 고발하십시오.'};
+const MQ_TIP={thief:'찾아간 사람의 칩 1개를 훔쳐요. 훔치지 않고 손님인 척해도 돼요.',det:'찾아간 사람의 정체를 봐요. 도둑을 찾아내세요.',guest:'서로 찾아가면 둘 다 칩 1개. 도둑을 찾아 고발하세요.'};
 const MQ_SAY={greedy:n=>`${n}, 딱 봐도 수상해.`,safe:n=>`${n} 쪽이 좀 걸려요.`,calc:n=>`확률상 ${n}입니다.`,bluff:n=>`범인은 ${n}! 감이 와.`,loyal:n=>`${n}, 솔직히 말해 봐요.`,fox:n=>`글쎄, ${n} 아닐까?`,coward:n=>`저, ${jo(n,'이','가')} 무서워요…`};
 const MQ_IDK={greedy:'아직 모르겠군.',safe:'섣불리 말 안 할래요.',calc:'정보가 부족합니다.',bluff:'난 다 알지만 비밀이야.',loyal:'아무도 의심하고 싶지 않아요.',fox:'다들 수상한데?',coward:'저, 저는 모르겠어요…'};
 const MQ_MASK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-2 6-2 9 0 3-2 6-2 9 0-.5 5-3 8-6 8-1.6 0-2.4-1.5-3-3-.6 1.5-1.4 3-3 3-3 0-5.5-3-6-8z" fill="none" stroke="#e0c180" stroke-width="1.4" stroke-linejoin="round"/><circle cx="8" cy="10.5" r="1.4" fill="#e0c180"/><circle cx="16" cy="10.5" r="1.4" fill="#e0c180"/></svg>';
@@ -148,9 +148,7 @@ LS.register({
      line:'도둑이 찾아간 사람은 칩 한 개를 도둑맞습니다. 도둑은 훔치지 않고 손님인 척할 수도 있습니다.',memo:'털린 사람은 그 라운드에 누가 찾아왔는지 압니다.'},
     {art:`<div class="masque-demo"><div class="masque-dm masque-det">${MQ_MASK}<b>탐정</b><i>찾아간 사람의 정체를 봄</i></div></div>`,
      line:'탐정은 찾아간 사람이 도둑인지 아닌지 봅니다.',memo:'라운드 중엔 말이 없습니다. 누가 누구를 찾아갔는지와 칩의 흐름으로 추리하십시오.'},
-    {art:`<div class="tlw"><div class="tl"><span>3라운드</span>›<span>고발 투표</span></div><div class="tlb">절반 넘게 찍으면 고발</div><div class="tl"><span>도둑</span>→<span>칩을 모두 나눔 · 끝</span></div><div class="tl"><span>억울한 손님</span>→<span>+${MQ_FALSE}칩</span></div></div>`,
-     line:'세 라운드마다 고발 투표를 합니다. 도둑이 잡히면 도둑의 칩을 모두 나누고 게임이 끝납니다.',memo:'끝까지 안 잡힌 도둑은 훔친 칩을 두 배로 셉니다.'},
-    {art:`<div class="tlw"><div class="castrow">${CAST.map(p=>mono(p)).join('')}</div><div class="kick">PLAYERS 8</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
+    {art:`<div class="tlw"><div class="castrow">${CAST.map(p=>mono(p)).join('')}</div><div class="kick">PLAYERS 8</div></div>`,line:'세 라운드마다 고발 투표를 합니다. 도둑이 잡히면 게임이 끝납니다. 그럼, 게임을 시작하겠습니다.',memo:'잡힌 도둑의 칩은 모두가 나눕니다. 끝까지 안 잡힌 도둑은 훔친 칩을 두 배로 셉니다.'},
   ]},
   css:`/* 12-06 UI 최적화: 11px 미만 글씨를 11px로 */
 .masque-role{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:6px 10px;margin:2px 0 8px;font-size:12px;line-height:1.35;color:var(--mu)}
@@ -197,7 +195,7 @@ button.masque-p[aria-pressed="true"]{border-color:var(--gold2);box-shadow:0 0 0 
       else if(p.out)tg.push(['잡힌 도둑','masque-bad']);
       else if(!p.me){if(k)tg.push([k==='thief'?'도둑!':'손님 확인',k==='thief'?'masque-bad':'masque-ok']);else if(p.clear)tg.push(['손님 확인','masque-ok']);
         if(S.book.me[p.id])tg.push(['왔음 '+S.book.me[p.id],'']);if(hot[p.id])tg.push(['의심 '+hot[p.id],'masque-bad'])}
-      const m=marks[p.id],inner=`${m?`<span class="masque-bd ${m[1]||''}">${m[0]}</span>`:''}${mono(q,1)}<div class="masque-nm">${esc(nm(p.id))}</div><div class="masque-c">칩 <b>${p.chips}</b></div><div class="masque-tg">${tg.map(([t,c])=>`<i class="${c}">${t}</i>`).join('')}</div>`;
+      const m=marks[p.id],inner=`${m?`<span class="masque-bd ${m[1]||''}">${m[0]}</span>`:''}${mono(q,1)}<div class="masque-nm">${esc(nm(p.id))}</div><div class="masque-c">${ctx.ico('chip',null,'칩')} <b>${p.chips}</b></div><div class="masque-tg">${tg.map(([t,c])=>`<i class="${c}">${t}</i>`).join('')}</div>`;
       const cls='masque-p'+(p.me?' masque-me':'')+(p.out?' masque-out':'');
       return pick!==null&&!p.me&&!p.out?`<button class="${cls}" data-id="${p.id}" aria-pressed="${pick===p.id}">${inner}</button>`:`<div class="${cls}">${inner}</div>`}).join('')};
     // 카드 하나 고르기 → 단추(들) 중 하나 누르기. btns: [[글, 값, ghost]]

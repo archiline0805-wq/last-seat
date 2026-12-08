@@ -84,7 +84,7 @@ LS.register({
 <li>의심하면 모두 공개해요. 선언이 맞으면 의심한 사람이, 틀리면 선언한 사람이 <b>주사위 1개를 잃어요</b>. 진 사람부터 다음 라운드.</li>
 <li>주사위를 다 잃으면 탈락. 마지막까지 남은 사람이 1위, 나머지는 늦게 탈락한 순서예요.</li></ol>`,
   intro:{kick:'GAME 08',slides:[
-    {art:`<div class="tcard"><div class="kick">GAME 08</div><div class="tt serif">주사위 거짓말</div><div class="ts">MAIN MATCH · 참가자 8인</div><div class="ln2"></div></div>`,line:'여덟 번째 게임은 전통 놀이, 라이어스 다이스입니다.'},
+    {art:`<div class="tcard"><div class="kick">GAME 08</div><div class="tt serif">주사위 거짓말</div><div class="ts">MAIN GAME · 참가자 8인</div><div class="ln2"></div></div>`,line:'여덟 번째 게임은 전통 놀이, 라이어스 다이스입니다.'},
     {art:`<div class="dice-ill"><div class="dice-row big">${[3,1,5].map(v=>DIE(v)).join('')}</div><div class="tlb">내 컵 안 · 나만 봅니다</div><div class="dice-row">${['gold','fox','salt'].map(id=>`<div>${mono(BOTS.find(b=>b.id===id))}<div class="dice-row sm">${DIE(0)+DIE(0)+DIE(0)}</div></div>`).join('')}</div></div>`,
      line:`모두 주사위 ${DI_DICE}개를 컵 안에서 굴립니다. 자기 주사위만 볼 수 있습니다.`},
     {art:`<div class="bub">${mono(BOTS.find(b=>b.id==='puff'),1)}<b style="color:${BOTS.find(b=>b.id==='puff').c}">조커</b><span>${DIE(4,' dice-in')} 4가 5개 이상!</span></div>`,
@@ -184,12 +184,12 @@ LS.register({
             const draw=()=>{const ok=diLegal(S,q,f),pt=diProb(T-me.n,q-diHas(me.d,f));
               pick.innerHTML=`<div class="dice-q"><button data-d="-1" aria-label="1개 줄이기" ${q<=1?'disabled':''}>−</button><div><b>${q}개</b><small>이상</small></div><button data-d="1" aria-label="1개 늘리기" ${q>=T?'disabled':''}>+</button></div>
                 <div class="dice-f">${[2,3,4,5,6].map(x=>`<button data-f="${x}" aria-pressed="${x===f}" aria-label="눈 ${x}">${DIE(x)}</button>`).join('')}</div>
-                <div class="dice-pr">${ok?`${b?'':'모두의 주사위를 합쳐 셉니다 · '}내 주사위로 보면 맞을 확률 약 ${Math.round(pt*100)}%`:'지금 선언보다 높게 올려야 합니다'}</div>`;
+                <div class="dice-pr">${ok?`${b?'':'모두의 주사위를 합쳐 세요 · '}내 주사위로 보면 맞을 확률 약 ${Math.round(pt*100)}%`:'지금 선언보다 높게 올려야 해요'}</div>`;
               ctx.bar.innerHTML=`<button class="btn ghost" ${b?'':'disabled'}>의심!</button><button class="btn" ${ok?'':'disabled'}>${FN[f]} ${q}개</button>`;
               const [cb,bb]=ctx.bar.children;cb.onclick=()=>res({call:true});bb.onclick=()=>res({q,f})};
             pick.onclick=e=>{const t=e.target.closest('button');if(!t||t.disabled)return;
               if(t.dataset.d)q=Math.max(1,Math.min(T,q+(+t.dataset.d)));else if(t.dataset.f)f=+t.dataset.f;draw()};
-            draw();ctx.hint(b?`올릴지 의심할지 고르세요. 지금 선언은 ${BIDTXT(b)}.`:'첫 선언을 고르세요. 모두의 주사위를 두고 말합니다.');
+            draw();ctx.hint(b?`올릴지 의심할지 고르세요. 지금 선언은 ${BIDTXT(b)}.`:'첫 선언을 고르세요. 모두의 주사위를 두고 말해요.');
           });
           pick.innerHTML='';ctx.bar.innerHTML='';ctx.hint('');
         }else{if(p.me)await ctx.wait(150);else await think(p.id);act=p.me?diBot(S,{...p,type:p.type||'calc'}):diBot(S,p)}
@@ -202,7 +202,7 @@ LS.register({
       const caller=info(r.id),bidder=info(r.by),loser=info(r.loser);
       if(r.id==='me'){st.calls++;if(!r.ok)st.good++}
       drawPs({turn:S.P.findIndex(p=>p.id===r.id)});
-      await line(r.id,r.id==='me'?'의심합니다!':S.R()<.5?'거짓말이지?':'의심!');
+      await line(r.id,r.id==='me'?'의심합니다!':S.R()<.5?(['safe','loyal','calc','coward'].includes(caller.type)?'거짓말이죠?':'거짓말이지?'):'의심!');
       drawPs({reveal:r.dice,f:r.bid.f,lose:r.loser});drawMine(r.bid.f);
       if(r.out)ctx.out(r.loser);ctx.turn(null,`${NM(r.loser)} 주사위 −1`);
       // 공개 순간: 큰 알림 하나 + 딜러 한 줄(센 개수 · 누가 잃는지)

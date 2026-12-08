@@ -149,7 +149,7 @@ const C=(r,s)=>(r-2)*4+s; // 소개 그림용
 const LINES={
   r:{greedy:'올린다. 따라올 테면 와.',safe:'좋은 패예요. 올립니다.',calc:'확률상 올립니다.',bluff:'레이즈! 내 패가 궁금하지?',loyal:'정직하게 올릴게요.',fox:'살짝만 올려 볼까.',coward:'저, 정말 좋은 패예요…'},
   c:{greedy:'받아 주지.',safe:'보기만 할게요.',calc:'콜. 비율이 맞습니다.',bluff:'콜! 다음 장에 뒤집는다.',loyal:'끝까지 같이 가요.',fox:'음, 따라가 볼게.',coward:'따, 따라갈게요…'},
-  f:{greedy:'이번만 봐준다.',safe:'아깝지만 접습니다.',calc:'기대값이 모자랍니다.',bluff:'재미없어서 접는다.',loyal:'이번엔 물러날게요.',fox:'다음에 보자.',coward:'무서워서 접을게요…'},
+  f:{greedy:'이번만 봐준다.',safe:'아깝지만 접습니다.',calc:'기댓값이 모자랍니다.',bluff:'재미없어서 접는다.',loyal:'이번엔 물러날게요.',fox:'다음에 보자.',coward:'무서워서 접을게요…'},
   w:{greedy:'역시 다 내 거야!',safe:'조금씩 모으면 됩니다.',calc:'계산대로입니다.',bluff:'하하, 뭐였을 것 같아?',loyal:'정직하게 이겼어요.',fox:'고마워, 잘 먹을게.',coward:'이, 이겼어요?'},
 };
 const RANKS=[['스트레이트 플러시','같은 무늬 연속 5장'],['포카드','같은 숫자 4장'],['풀하우스','3장 + 2장'],['플러시','같은 무늬 5장'],['스트레이트','연속 숫자 5장'],['트리플','같은 숫자 3장'],['투페어','2장 + 2장'],['원페어','같은 숫자 2장'],['하이카드','가장 높은 카드']];
@@ -157,8 +157,8 @@ const RANKS=[['스트레이트 플러시','같은 무늬 연속 5장'],['포카�
 LS.register({
   id:'holdem',title:'홀덤 한 판',cat:'cliff',players:4,range:[2,4],
   sim(R,players){const S=hdSim(R,players),score={};for(const p of S.P)score[p.id]=p.chips;return{order:hdOrder(S),score}},
-  desc:'간단한 텍사스 홀덤. 정해진 만큼만 올리는 판으로 여덟 판, 칩이 많은 순.',
-  goal:"좋은 패와 배짱으로 칩 모으기",core:["내 카드 2장 + 가운데 공용 카드 5장 중 좋은 5장으로 겨뤄요.","차례마다 포기·따라 내기·올리기 중 하나를 골라요.","끝까지 남은 사람 중 족보가 가장 높은 사람이 가운데 칩을 가져가요."],
+  desc:'간단한 텍사스 홀덤. 레이즈는 정해진 만큼만, 여덟 판 뒤 칩이 많은 순.',
+  goal:"좋은 패와 배짱으로 칩 모으기",core:["내 카드 2장 + 가운데 공용 카드 5장 중 좋은 5장으로 겨뤄요.","차례마다 폴드(포기)·콜(따라 내기)·레이즈(올리기) 중 하나를 골라요.","끝까지 남은 사람 중 족보가 가장 높은 사람이 가운데 칩을 가져가요."],
   rules:`<ol><li>모두 칩 ${HD_START}개. 각자 카드 2장을 받고, 가운데 공용 카드 5장이 차례로 열려요(3장 → 1장 → 1장).</li>
 <li>판마다 두 사람이 <b>블라인드</b> 1칩·2칩을 먼저 내요. 시작 자리(D)는 판마다 옆으로 옮겨요.</li>
 <li>내 차례: <b>폴드</b>(포기) · <b>콜/체크</b>(같은 만큼 내기) · <b>레이즈</b>(올리기). 레이즈는 앞 두 바퀴 2칩, 뒤 두 바퀴 4칩씩, 한 바퀴에 3번까지.</li>
@@ -175,9 +175,7 @@ LS.register({
      line:'차례가 오면 폴드, 콜, 레이즈 가운데 하나를 고르십시오.',memo:'판마다 두 사람이 블라인드 1칩·2칩을 먼저 냅니다. 레이즈는 2칩씩, 마지막 두 바퀴는 4칩씩입니다.'},
     {art:`<div class="tlw"><div class="tl"><span>플롭 3</span>›<span>턴 1</span>›<span>리버 1</span></div><div class="tlb">열릴 때마다 한 바퀴씩</div></div>`,
      line:'공용 카드는 세 장, 한 장, 한 장 차례로 열립니다.',memo:'카드를 받자마자 한 바퀴, 열릴 때마다 또 한 바퀴씩 고릅니다.'},
-    {art:`<div class="holdem-ix"><div class="holdem-pot">팟 <b>24</b></div><div class="holdem-cs">${CARD(C(9,2))}${CARD(C(9,3))}</div><div class="holdem-lb">트리플 → 팟을 가져갑니다</div></div>`,
-     line:'끝까지 남은 사람끼리 카드를 열어, 족보가 가장 높은 사람이 팟을 가져갑니다.',memo:`모두 폴드하면 남은 한 사람이 가져갑니다. ${HD_HANDS}판 뒤 칩이 가장 많은 사람이 1위입니다.`},
-    {art:`<div class="holdem-fan">${CARD(C(14,0))}${CARD(C(14,1))}</div>`,line:'그럼, 게임을 시작하겠습니다.'},
+    {art:`<div class="holdem-fan">${CARD(C(14,0))}${CARD(C(14,1))}</div>`,line:'그럼, 게임을 시작하겠습니다.',memo:`모두 폴드하면 남은 한 사람이 가져갑니다. ${HD_HANDS}판 뒤 칩이 가장 많은 사람이 1위입니다.`},
   ]},
   css:`/* 12-06 UI 최적화: 11px 미만 글씨를 11px로 */
 .holdem-c{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;flex:none;width:44px;height:62px;border-radius:6px;background:linear-gradient(180deg,#fbf6ea,#e4d9c2);color:#16161b;font-weight:900;line-height:1;box-shadow:0 2px 6px rgba(0,0,0,.55)}
@@ -247,12 +245,12 @@ LS.register({
     const draw=()=>{
       ops.innerHTML=others.map(p=>{const q=info(p.id),ps=pos(p);
         const cs=!p.inh?`<span class="holdem-x">${p.out?'칩 없음':''}</span>`:show&&show[p.id]!=null?p.hole.map((c,i)=>CARD(c,1,nw(p.id+i))).join(''):BACK(1)+BACK(1);
-        return`<div class="${cls(p)}">${ps?`<span class="holdem-pos">${ps}</span>`:''}${act(p)}<div class="holdem-hd">${mono(q,1)}<span>${esc(q.name)}</span></div><div class="holdem-cs">${cs}</div><div class="holdem-st">칩 <b>${p.chips}</b></div></div>`}).join('');
+        return`<div class="${cls(p)}">${ps?`<span class="holdem-pos">${ps}</span>`:''}${act(p)}<div class="holdem-hd">${mono(q,1)}<span>${esc(q.name)}</span></div><div class="holdem-cs">${cs}</div><div class="holdem-st">${ctx.ico('chip',null,'칩')} <b>${p.chips}</b></div></div>`}).join('');
       pot.innerHTML=`팟 <b>${hdPot(S)}</b>`;
       bd.innerHTML=[0,1,2,3,4].map(i=>S.board[i]!=null?CARD(S.board[i],0,nw('B'+i)):SLOT).join('');
       const ps=pos(me),hn=me.hole.length?hdName(hv(me.hole.concat(S.board))):'–';
       mb.className=cls(me);
-      mb.innerHTML=`${ps?`<span class="holdem-pos">${ps}</span>`:''}${act(me)}<div class="holdem-cs">${me.hole.length?me.hole.map((c,i)=>CARD(c,0,nw('m'+i))).join(''):BACK()+BACK()}</div><div class="holdem-mi"><div class="holdem-hd">${mono(info('me'),1)}<span>${esc(info('me').name)}</span></div><div class="holdem-hn">${me.inh?hn:'칩 없음'}</div><div class="holdem-st">칩 <b>${me.chips}</b>${me.put?` · 이번 판 낸 칩 ${me.put}`:''}</div></div>`;
+      mb.innerHTML=`${ps?`<span class="holdem-pos">${ps}</span>`:''}${act(me)}<div class="holdem-cs">${me.hole.length?me.hole.map((c,i)=>CARD(c,0,nw('m'+i))).join(''):BACK()+BACK()}</div><div class="holdem-mi"><div class="holdem-hd">${mono(info('me'),1)}<span>${esc(info('me').name)}</span></div><div class="holdem-hn">${me.inh?hn:'칩 없음'}</div><div class="holdem-st">${ctx.ico('chip',null,'칩')} <b>${me.chips}</b>${me.put?` · 이번 판 낸 칩 ${me.put}`:''}</div></div>`;
     };
     draw();
     ctx.card({kick:'CLIFF 03',big:'홀덤 한 판',sm:`${HD_HANDS}판 · 칩 ${HD_START}개로 시작`});
@@ -272,7 +270,7 @@ LS.register({
                 `<button class="btn" data-a="r"${o.canRaise?'':' disabled'}>레이즈 ${o.toCall+o.unit}</button>`;
               ctx.bar.onclick=e=>{const t=e.target.closest('button');if(t&&!t.disabled&&t.dataset.a)res(t.dataset.a)};
               tip.textContent=o.toCall>0?`폴드는 포기 · 콜은 ${o.toCall}칩 따라가기 · 레이즈는 ${o.unit}칩 더`:`체크는 칩 없이 넘기기 · 레이즈는 ${o.unit}칩 올리기`;
-              ctx.hint(o.toCall>0?`셋 중 하나를 고르세요. 콜은 ${o.toCall}칩, 레이즈는 ${o.toCall+o.unit}칩.`:'둘 중 하나를 고르세요. 체크는 칩 없이 넘깁니다.');
+              ctx.hint(o.toCall>0?`셋 중 하나를 고르세요. 콜은 ${o.toCall}칩, 레이즈는 ${o.toCall+o.unit}칩.`:'둘 중 하나를 고르세요. 체크는 칩 없이 넘겨요.');
             });
             ctx.bar.innerHTML='';ctx.bar.onclick=null;ctx.hint('');tip.textContent='';
           }else{await(p.me?W(150):think(me.fold||!me.inh?300:1300,p.id));a=hdBot(S,p)}

@@ -76,7 +76,7 @@ LS.register({
 <li>합이 한계를 <b>넘으면</b> 무너져요. 아무도 점수가 없고, 가장 무거운 추를 올린 사람(동점이면 모두)은 <b>−${BR_PEN}점</b>.</li>
 <li>남이 쓴 추는 모두 보여요. 끝나면 점수가 가장 많은 사람이 1위(같으면 벌점을 덜 받은 사람).</li></ol>`,
   intro:{kick:'GAME 05',slides:[
-    {art:`<div class="tcard"><div class="kick">GAME 05</div><div class="tt serif">출렁다리</div><div class="ts">MAIN MATCH · 참가자 8인</div><div class="ln2"></div></div>`,line:'다섯 번째 게임을 소개하겠습니다.'},
+    {art:`<div class="tcard"><div class="kick">GAME 05</div><div class="tt serif">출렁다리</div><div class="ts">MAIN GAME · 참가자 8인</div><div class="ln2"></div></div>`,line:'다섯 번째 게임을 소개하겠습니다.'},
     {art:`<div class="bridge-row big">${BR_W.map((v,i)=>WT(v).replace('<span','<span style="animation-delay:'+i*90+'ms"')).join('')}</div>`,
      line:'모두 무게 추 1부터 5까지, 다섯 개를 받습니다. 네 라운드 동안 하나씩 다리에 올립니다.',memo:'한 번 쓴 추는 다시 쓸 수 없습니다. 하나는 끝까지 남습니다.'},
     {art:`<div class="bridge-ill">${DECK(20,17,false,'버팀')}<div class="bridge-row">${[['gold',4],['salt',1],['loyal',3]].map(([id,v])=>`<div>${mono(BOTS.find(b=>b.id===id))}<span class="bridge-get">+${v}</span></div>`).join('')}</div></div>`,
@@ -156,7 +156,7 @@ LS.register({
         let sel=me.left.includes(3)?3:me.left[Math.floor(me.left.length/2)];
         const draw=()=>{pick.innerHTML=BR_W.map(v=>`<button data-w="${v}" aria-pressed="${v===sel}" ${me.left.includes(v)?'':'disabled'} aria-label="추 ${v}">${WT(v)}</button>`).join('')};
         pick.onclick=e=>{const t=e.target.closest('button');if(!t||t.disabled)return;const v=+t.dataset.w;if(me.left.includes(v)){sel=v;draw()}};
-        draw();tip.textContent=`합이 ${L}보다 크면 무너져요 · 가장 무거운 추는 −${BR_PEN}점`;ctx.hint(`추 하나를 골라 올리세요. 합이 ${L}보다 크면 무너집니다.`);
+        draw();tip.textContent=`합이 ${L}보다 크면 무너져요 · 가장 무거운 추는 −${BR_PEN}점`;ctx.hint(`추 하나를 골라 올리세요. 합이 ${L}보다 크면 무너져요.`);
         ctx.bar.innerHTML='<button class="btn">올리기</button>';ctx.bar.firstChild.onclick=()=>res(sel);
       });
       pick.innerHTML='';tip.textContent='';ctx.hint('');ctx.bar.innerHTML='';

@@ -92,7 +92,7 @@ LS.register({
   // 연습 한 판(공용 틀: index.html prStep — 「?」 규칙 창에서 시작, 기록 안 남음). 늘 같은 시드로 두 판
   practice:{seed:5,steps:[
     ['.duel9-c[data-v="9"]','카드 1~9는 한 번씩만 써요. 가장 큰 「9」를 골라 보세요.'],
-    ['#pbar .btn','「9 내기」를 누르세요. 상대도 몰래 한 장을 냅니다.'],
+    ['#pbar .btn','「9 내기」를 누르세요. 상대도 몰래 한 장을 내요.'],
     ['#pbar .btn','두 카드가 공개됐어요. 큰 수가 상금을 가져가요. 「다음 판」을 누르세요.'],
     ['.duel9-c[data-v="1"]','이번엔 「1」을 골라 보세요. 이미 쓴 9는 꺼졌어요.'],
     ['#pbar .btn','「1 내기」를 누르세요.']],
@@ -112,8 +112,6 @@ LS.register({
      line:'두 사람이 카드를 내면, 판이 끝날 때 두 카드를 모두 공개합니다.',memo:'상대가 어느 상금에 어떤 카드를 냈는지 볼 수 있습니다.'},
     {art:`<div class="duel9-fan">${[1,2,3,4,5,6,7,8,9].map(v=>CARD(v,v===7||v===2?'duel9-x':'')).join('')}</div>`,
      line:'상대가 쓴 카드는 지워져 보입니다. 다시 쓸 수 없습니다.',memo:'상대에게 남은 카드를 셀 수 있습니다.'},
-    {art:`<div class="tlw"><div class="tl"><span>9판</span>›<span>상금 합</span></div><div class="tlb">많이 모은 사람이 1위</div></div>`,
-     line:'아홉 판이 끝나면 상금 합이 큰 사람이 이깁니다.'},
     {art:`<div class="tlw"><div class="castrow">${mono(CAST[0])}<span class="duel9-vs">VS</span>${mono(CAST[6])}</div><div class="kick">1 : 1</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
   ]},
   css:`/* 12-06 UI 최적화: 11px 미만 글씨를 11px로 */
@@ -177,7 +175,7 @@ LS.register({
       else{
         sel=null;
         mine=await ctx.input(res=>{
-          drawHand(true);ctx.hint('낼 카드를 고르십시오. 판이 끝나면 두 카드가 공개됩니다.');
+          drawHand(true);ctx.hint('낼 카드를 고르세요. 판이 끝나면 두 카드가 공개돼요.');
           ctx.bar.innerHTML='<button class="btn" disabled>카드를 고르세요</button>';const go=ctx.bar.firstChild;
           hand.onclick=e=>{const t=e.target.closest('button');if(!t||t.disabled)return;const v=+t.dataset.v;if(!me.hand.includes(v))return;
             sel=v;drawHand(true);go.disabled=false;go.textContent=`${v} 내기`};

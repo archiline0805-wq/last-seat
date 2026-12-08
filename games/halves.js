@@ -1,5 +1,5 @@
 (()=>{
-// CORE START — 반 나누기 규칙(화면과 상관없음, sim/halves.test.js가 이 구간을 읽는다)
+// CORE START — 나누고 고르기 규칙(화면과 상관없음, sim/halves.test.js가 이 구간을 읽는다)
 const HV_G=6,HV_RN=6,HV_LO=-3,HV_HI=5,HV_SEE=2,HV_MU=(HV_LO+HV_HI)/2,HV_F=(1<<HV_G)-1; // 보석 6개(-3~+5), 6판, 각자 2개씩 몰래 봄
 const hvIn=(m,i)=>(m>>i&1)===1; // m: 왼쪽 무더기에 든 보석(비트), i번 보석이 왼쪽인가
 const hvCnt=m=>{let c=0;for(let i=0;i<HV_G;i++)c+=m>>i&1;return c};
@@ -99,7 +99,7 @@ const EXPORT={hvReview,HV_F,HV_G,HV_RN,HV_LO,HV_HI,HV_SEE,HV_MU,HV_BOT,HV_MIX,HV
 const HV_TALK={
   greedy:['보석은 전부 내 거야.','골라 봐. 큰 게 좋지?','많은 쪽이 내 거야!','하하, 많이 챙겼다!','이건 계산 밖인데…'],
   safe:['반반이면 충분해요.','공평하게 나눴어요.','이쪽이 확실해요.','휴, 다행이에요.','아이고, 손해네요.'],
-  calc:['기대값대로 갑니다.','어느 쪽이든 같습니다.','이쪽 기대값이 큽니다.','예상대로입니다.','흥미로운 결과군요.'],
+  calc:['기댓값대로 갑니다.','어느 쪽이든 같습니다.','이쪽 기댓값이 큽니다.','예상대로입니다.','흥미로운 결과군요.'],
   bluff:['이번엔 크게 간다!','자, 마음대로 골라.','이건 안 봐도 알아.','봤지? 내가 이겼어!','…일부러 준 거야.'],
   loyal:['정직하게 나누겠습니다.','셋씩 나눴습니다.','이쪽으로 하겠습니다.','감사히 받겠습니다.','좋은 수였습니다.'],
   fox:['네가 본 게 뭘까?','어디 한번 골라 봐.','그쪽은 함정이지?','걸려들었네.','흠, 이번만 봐준다.'],
@@ -111,21 +111,21 @@ const hvGem=(i,v,o={})=>`<button class="halves-gem${o.mine?' halves-mine':''}${v
 const hvDemoPile=(t,gems,sm)=>`<div class="halves-pile"><div class="halves-ph"><b>${t}</b><small>${sm}</small></div><div class="halves-gs">${gems}</div></div>`;
 
 LS.register({
-  id:'halves',title:'반 나누기',cat:'cliff',players:2,range:[2,2],
+  id:'halves',title:'나누고 고르기',cat:'cliff',players:2,range:[2,2],
   desc:'한 사람이 보석을 둘로 나누고, 다른 사람이 한 무더기를 골라요. 서로 아는 보석이 달라요.',
   sim(R,players){const ag=players.map(p=>p.type?hvAgent(p.type):HV_THINK),r=hvMatch(R,ag),w=players[r.w],l=players[1-r.w];
     return{order:[w.id,l.id],score:{[players[0].id]:r.tot[0],[players[1].id]:r.tot[1]}}},
   goal:"6판 동안 보석 합을 더 많이 모으기",
-  core:["나누는 사람이 보석 6개를 두 무더기로 나눠요.","고르는 사람이 한 무더기를 가져가고, 남은 건 나눈 사람 것.","나는 2개, 상대는 다른 2개의 값만 몰래 알아요."],
-  rules:`<ol><li>판마다 보석 ${HV_G}개를 엎어 둡니다. 값은 ${HV_LO}~${fmt(HV_HI)} 사이입니다.</li>
-<li>나는 그중 <b>${HV_SEE}개</b>, 상대는 <b>다른 ${HV_SEE}개</b>의 값을 몰래 봅니다. 남은 ${HV_G-2*HV_SEE}개는 아무도 모릅니다. 상대가 어느 보석을 봤는지는 알 수 없습니다.</li>
-<li><b>나누는 사람</b>이 보석을 두 무더기로 나눕니다. 크기는 자유(6:0도 됩니다).</li>
-<li><b>고르는 사람</b>이 한 무더기를 가져가고, 남은 무더기는 나눈 사람 몫입니다.</li>
-<li>역할을 번갈아 <b>${HV_RN}판</b>. 보석 값의 합이 큰 사람이 이깁니다.</li>
-<li>합이 같으면 <b>마지막 판에 고른 사람</b>이 이깁니다. 첫 판에 나누는 사람은 무작위입니다.</li></ol>`,
+  core:["나누는 사람이 보석 6개를 두 무더기로 나눠요.","고르는 사람이 한 무더기를 가져가고, 남은 건 나눈 사람 몫.","나는 2개, 상대는 다른 2개의 값만 몰래 알아요."],
+  rules:`<ol><li>판마다 보석 ${HV_G}개를 엎어 둬요. 값은 ${HV_LO}~${fmt(HV_HI)} 사이예요.</li>
+<li>나는 그중 <b>${HV_SEE}개</b>, 상대는 <b>다른 ${HV_SEE}개</b>의 값을 몰래 봐요. 남은 ${HV_G-2*HV_SEE}개는 아무도 몰라요. 상대가 어느 보석을 봤는지는 알 수 없어요.</li>
+<li><b>나누는 사람</b>이 보석을 두 무더기로 나눠요. 크기는 자유(6:0도 돼요).</li>
+<li><b>고르는 사람</b>이 한 무더기를 가져가고, 남은 무더기는 나눈 사람 몫이에요.</li>
+<li>역할을 번갈아 <b>${HV_RN}판</b>. 보석 값의 합이 큰 사람이 이겨요.</li>
+<li>합이 같으면 <b>마지막 판에 고른 사람</b>이 이겨요. 첫 판에 나누는 사람은 무작위예요.</li></ol>`,
   intro:{kick:'CLIFF 13',slides:[
-    {art:`<div class="tcard"><div class="kick">CLIFF 13</div><div class="tt serif">반 나누기</div><div class="ts">CLIFF · 1:1</div><div class="ln2"></div></div>`,
-     line:'벼랑 끝 탈락전, 반 나누기를 소개하겠습니다.'},
+    {art:`<div class="tcard"><div class="kick">CLIFF 13</div><div class="tt serif">나누고 고르기</div><div class="ts">CLIFF · 1:1</div><div class="ln2"></div></div>`,
+     line:'벼랑 끝 탈락전, 나누고 고르기를 소개하겠습니다.'},
     {art:`<div class="halves-row">${[null,4,null,null,-2,null].map((v,i)=>hvGem(i,v,{mine:v!=null,dis:1})).join('')}</div>`,
      line:`판마다 보석 ${HV_G}개를 엎어 둡니다. 값은 ${HV_LO}부터 ${fmt(HV_HI)}까지입니다.`,memo:`당신은 ${HV_SEE}개, 상대는 다른 ${HV_SEE}개의 값만 몰래 봅니다. 상대가 어느 것을 봤는지는 모릅니다.`},
     {art:`<div class="halves-piles halves-demo">${hvDemoPile('왼쪽',[0,2,3,4].map(i=>hvGem(i,i===4?-2:null,{mine:i===4,dis:1})).join(''),'아는 합 -2 · 모름 3')}${hvDemoPile('오른쪽',hvGem(1,4,{mine:1,dis:1})+hvGem(5,null,{dis:1}),'아는 합 +4 · 모름 1')}</div>`,
@@ -206,7 +206,7 @@ LS.register({
       const[bL,bR]=ctx.bar.querySelectorAll('button');bL.onclick=()=>fin(true);bR.onclick=()=>fin(false);
       piles.onclick=e=>{const p=e.target.closest('.halves-pile');if(p)fin(p.dataset.s==='1')}});
     draw();
-    ctx.card({kick:'CLIFF 13',big:'반 나누기',sm:`${ga(d)} 먼저 나눕니다 · ${HV_RN}판`});
+    ctx.card({kick:'CLIFF 13',big:'나누고 고르기',sm:`${ga(d)} 먼저 나눕니다 · ${HV_RN}판`});
     await ctx.wait(1900);
     await say(op.id,line(0));
     for(r=0;r<HV_RN;r++){

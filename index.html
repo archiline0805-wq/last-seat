@@ -264,6 +264,24 @@ footer{text-align:center;font-size:11px;color:#55534d;margin-top:22px}
 .hero>.cone{position:absolute}
 .gm .no{display:block;font-size:10.5px;letter-spacing:.3em;color:var(--gold);font-weight:800;margin-bottom:2px}
 .who .num{flex:none;width:17px;font-size:11px;font-weight:800;color:var(--gold)}
+/* 12-08 디자인: 게임 그림 타일 · 참가자 얼굴 카드 · 소개 제목·정리 카드 그림 */
+#cat{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#cat .gm{position:relative;display:block;padding:0;border:1px solid rgba(203,165,94,.16);border-radius:6px;background:rgba(0,0,0,.22)}
+#cat .gp{display:block;width:100%;height:100%;padding:10px 10px 11px;border:0;border-radius:inherit;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#cat .gp:active{background:rgba(214,170,92,.08)}#cat .gp:focus-visible{outline:2px solid var(--gold2);outline-offset:-2px}#cat .gp:disabled{cursor:default}
+#cat .gp>.gi{display:block;width:30px;height:30px;color:var(--gold)}
+#cat .gp>b{display:block;margin-top:6px;font-size:14.5px;line-height:1.3;color:var(--tx)}
+#cat .gp .d{display:block;margin-top:3px;font-size:12px;line-height:1.45}#cat .gp .gr{margin-top:4px;color:var(--gold)}
+#cat .nw{display:table;margin:7px 0 0}
+#cat .gq{position:absolute;top:5px;right:5px;width:38px;height:38px;min-height:0;padding:0;margin:0;border-radius:50%}
+#lineup{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#lineup .who{flex-direction:column;gap:3px;padding:9px 2px 8px;text-align:center}
+#lineup .who .mono{width:38px;height:38px}#lineup .who b{font-size:13px;line-height:1.2}#lineup .who small{font-size:11px;color:var(--gold);line-height:1.2}
+@media (min-width:540px){#cat{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:359px){#cat{grid-template-columns:minmax(0,1fr)}#cat .gp{display:grid;grid-template-columns:30px minmax(0,1fr);column-gap:10px;align-items:start;padding-right:48px}#cat .gp>.gi{grid-row:1/span 4}#cat .gp>b{margin-top:4px}#cat .gp>:not(.gi){grid-column:2}}
+.ikt{margin-left:10px;letter-spacing:0;font-size:13px;color:var(--gold2)}
+.seat .tr .it,.bdg .it{color:inherit}.seat .tr .ico{gap:1px}
+.isum{position:relative}.isum>.gi{position:absolute;top:10px;right:12px;width:38px;height:38px;color:var(--gold)}.isum .isg{padding-right:44px}
 .rank{position:relative;overflow:hidden}
 .rank>*{position:relative}
 .rank>.cone{position:absolute;top:0}
@@ -473,7 +491,7 @@ body::before{z-index:-1;opacity:1;background:url("data:image/svg+xml,%3Csvg xmln
   <div class="chairs" id="chairs"></div>
   <div class="hint" id="hint"></div>
   <div class="bar" id="bar">
-    <button class="btn ghost" id="ann">📢 선언하기</button>
+    <button class="btn ghost" id="ann">선언하기</button>
     <button class="btn" id="sit">앉기</button>
     <button class="btn" id="nxt" hidden>다음</button>
   </div>
@@ -526,7 +544,8 @@ body::before{z-index:-1;opacity:1;background:url("data:image/svg+xml,%3Csvg xmln
   <div class="tip">화면을 누르면 넘어갑니다</div>
 </div>
 
-<script src="survival.js?v=20261208g"></script>
+<script src="icons.js?v=20261208j"></script>
+<script src="survival.js?v=20261208j"></script>
 <script>
 // CORE START — 화면과 상관없는 게임 규칙(봇 시험 sim/balance.js가 이 구간을 읽어 돌린다)
 const ROUNDS=3;
@@ -746,18 +765,20 @@ const CHAIR='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h10v8H7z
 let S=null,sel=null,myAnn=false,phase='idle',shown=new Set(),last=null,timers=[],revealCb=null;
 const later=(f,ms)=>timers.push(setTimeout(f,ms));
 const clearTimers=()=>{timers.forEach(clearTimeout);timers=[]};
-const mono=(p,s)=>`<span class="mono${s?' s':''}" style="--c:${p.c}">${esc(p.name[0])}</span>`;
+const mono=(p,s)=>`<span class="mono${s?' s':''}" style="--c:${p.c}">${face(p)}</span>`;
 
 function show(id){for(const s of document.querySelectorAll('.screen'))s.hidden=s.id!==id;window.scrollTo(0,0);if(id!=='play')unCoach()}
 function loadRec(){try{const r=JSON.parse(localStorage.getItem('lastseat_rec')||'{}'),ok=v=>Number.isInteger(v)&&v>=0&&v<1e6;
   return{plays:ok(r.plays)?r.plays:0,wins:ok(r.wins)?r.wins:0,best:ok(r.best)&&r.best<=8?r.best:0}}catch(e){return{plays:0,wins:0,best:0}}}
 function saveRec(r){try{localStorage.setItem('lastseat_rec',JSON.stringify(r))}catch(e){}}
-const NOTE={id:'1208bgm',t:'효과음·배경음악과 소리 설정',items:['효과음·배경음악과 소리 설정: 서바이벌 방송처럼 긴장감 있는 효과음과 배경음악이 나와요. 로비 오른쪽 위 톱니 단추에서 둘을 따로 켜고 끄거나 크기를 바꿔요.','연습 한 판: 게임 카드 「?」 규칙 창에서 눈치 경매·숫자 결투·만칼라를 짧은 판으로 고리 표시를 따라 눌러 보며 배워요. 기록엔 안 남아요.','새 게임: 재도전 방 퍼즐 「빌딩 숲」·「숫자 그림」, 결승 보드 「흑백 뒤집기」. 연습장과 서바이벌 모두에서 해요.','결과 화면 「판 기록 보기」: 판 도중엔 숨겨졌던 선택·정답과 판 전체 대사를 다시 봐요.','퍼즐에 실패하면 「같은 문제 다시」로 같은 문제를 다시 풀 수 있어요.','게임 카드의 「?」로 시작 전에 규칙을 봐요. 처음 하는 게임은 첫 차례에 누를 곳을 짚어 주고, 새로 나온 게임엔 「새 게임」 표시가 붙어요.','모두의 눈금: 1등 숫자가 겹칠 때만 무효예요. 1등 +3, 꼴찌 −2, 나머지 +1.','쌓이는 항아리: 칩이 같으면 마지막에 손 넣은 사람이 앞서요. 허세 카드·가면 무도회 봇은 말이 안 되는 주장과 도둑을 더 잘 잡아요.','친구와 온라인 방: 방 코드를 가리거나 코드만 복사할 수 있고, 인터넷이 끊기면 화면 위에 알려 줘요.']};
+const NOTE={id:'1208art',t:'그림 카드와 말 다듬기',items:['그림 카드: 게임 목록이 그림 카드로 바뀌었어요. 카드를 누르면 바로 시작하고, 오른쪽 위 「?」로 규칙을 봐요.','참가자 8명에게 얼굴 그림이 생겼고, 칩·보석·폭탄도 그림으로 보여요.','게임 시작 전 딜러 소개를 한두 장씩 줄였어요.','어색한 말을 다듬었어요. 벼랑 끝 「반 나누기」는 「나누고 고르기」로 이름이 바뀌었어요.','효과음·배경음악과 소리 설정: 서바이벌 방송처럼 긴장감 있는 효과음과 배경음악이 나와요. 로비 오른쪽 위 톱니 단추에서 둘을 따로 켜고 끄거나 크기를 바꿔요.','연습 한 판: 게임 카드 「?」 규칙 창에서 눈치 경매·숫자 결투·만칼라를 짧은 판으로 고리 표시를 따라 눌러 보며 배워요. 기록엔 안 남아요.','새 게임: 재도전 방 퍼즐 「빌딩 숲」·「숫자 그림」, 결승 보드 「흑백 뒤집기」. 연습장과 서바이벌 모두에서 해요.']};
 function noteSeen(set){try{if(set){localStorage.setItem('ls_note',NOTE.id);$('#note').hidden=true}return localStorage.getItem('ls_note')===NOTE.id}catch(e){return!!set}}
 function openNote(){openDlg(`<h3>${esc(NOTE.t)}</h3><ul class="nl">${NOTE.items.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><button class="btn" data-close>알겠어요</button>`)}
+// 참가자 카드의 짧은 별명(성격 type별, 12-08 디자인)
+const WHO_TAG={me:'당신',greedy:'큰손',safe:'신중파',calc:'계산형',bluff:'허세꾼',loyal:'의리파',fox:'훼방꾼',coward:'겁쟁이'};
 function lobby(){
   $('#noteTx').textContent=NOTE.t;$('#note').hidden=noteSeen();
-  $('#lineup').innerHTML=CAST.map((b,i)=>`<div class="who"><span class="num">${String(i+1).padStart(2,'0')}</span>${mono(b)}<div>${esc(b.name)}<small>${esc(b.hint)}</small></div></div>`).join('');
+  $('#lineup').innerHTML=CAST.map(b=>`<div class="who" title="${esc(b.hint)}">${mono(b)}<b>${esc(b.name)}</b><small>${WHO_TAG[b.type||'me']||''}</small></div>`).join('');
   $('#gcount').textContent=PLAN.filter(x=>x.f||x.id==='chair').length;
   // 내 기록: 서바이벌(주 게임) + 연습장 전체(마지막 의자 포함). 저장값은 늘 검사해서 읽는다
   const r=loadRec(),g=Object.values(recG()),ok=v=>Number.isInteger(v)&&v>=0&&v<1e6;let s={};try{s=JSON.parse(localStorage.getItem('lastseat_surv_rec')||'{}')||{}}catch(e){}
@@ -773,7 +794,7 @@ function rules(){
 <li>모두 <b>몰래</b> 의자 하나를 골라요. 라운드마다 <b>20초</b> 안에 고르고(고른 사람 얼굴에 ✓), 모두 고르면 한꺼번에 공개돼요. 시간이 다 되면 고른 의자(안 골랐으면 아무 의자)에 앉아요.</li>
 <li><b>혼자 고른 사람만</b> 앉아서 칩을 받아요. 겹치면 모두 0칩.</li>
 <li>3라운드가 한 바퀴예요. 바퀴가 끝나면 그 바퀴 칩이 <b>가장 적은 사람이 탈락</b>하고 의자가 하나 치워져요. 동점이면 전체 누적 칩이 적은 사람이 떠나요.</li>
-<li>앉기 전에 <b>📢 선언</b>으로 "나는 ○번"이라고 말할 수 있어요. 거짓말도 돼요. 봇도 말해요. 얼굴 옆 <b>📢2/3</b>은 '선언 3번 중 2번 말한 대로 앉음'이에요(초록=믿을 만함, 빨강=거짓말쟁이).</li>
+<li>앉기 전에 <b>${ico('speak')} 선언</b>으로 "나는 ○번"이라고 말할 수 있어요. 거짓말도 돼요. 봇도 말해요. 얼굴 옆 <b>${ico('speak')}2/3</b>은 '선언 3번 중 2번 말한 대로 앉음'이에요(초록=믿을 만함, 빨강=거짓말쟁이).</li>
 <li><b>결승(2명)</b>엔 큰 의자·작은 의자·<b>도둑 의자</b>가 놓여요. 도둑 의자에 앉았는데 상대가 큰 의자에 앉으면 그 칩을 빼앗아 와요(아니면 0칩). 큰 의자는 작은 의자를, 작은 의자는 도둑 의자를, 도둑 의자는 큰 의자를 이겨요. 끝까지 남은 한 사람이 우승.</li></ol>`)}
 <button class="btn" data-close>알겠어요</button><button class="btn ghost" data-intro style="margin-top:8px">딜러 설명 다시 보기</button>`);
 }
@@ -791,7 +812,7 @@ function start(o={}){
 function makeSeats(){
   $('#table').querySelectorAll('.seat').forEach(e=>e.remove());
   for(const p of S.P){const d=document.createElement('div');d.className='seat'+(p.me?' me':'');d.id='s-'+p.id;
-    d.innerHTML=`<div class="av" style="--c:${p.c}">${esc(p.name[0])}</div><span class="tr"></span><div class="nm">${esc(p.name)}</div><div class="cp"></div>`;
+    d.innerHTML=`<div class="av" style="--c:${p.c}">${face(p)}</div><span class="tr"></span><div class="nm">${esc(p.name)}</div><div class="cp"></div>`;
     $('#table').appendChild(d)}
 }
 function layout(){
@@ -802,8 +823,8 @@ function layout(){
 function renderSeats(){
   const al=alive(S),lo=Math.min(...al.map(p=>p.stage)),hi=Math.max(...al.map(p=>p.stage));
   for(const p of al){const e=$('#s-'+p.id);
-    e.querySelector('.cp').textContent=p.stage+'칩';
-    const tr=e.querySelector('.tr');tr.textContent=p.made?`📢${p.kept}/${p.made}`:'';tr.title='말한 대로 앉은 횟수/선언 횟수';
+    e.querySelector('.cp').innerHTML=ico('chip',p.stage,'칩');
+    const tr=e.querySelector('.tr');tr.innerHTML=p.made?`${ico('speak')}${p.kept}/${p.made}`:'';tr.title='말한 대로 앉은 횟수/선언 횟수';
     tr.classList.toggle('hi',p.made>0&&p.kept/p.made>=.7);tr.classList.toggle('lo',p.made>0&&p.kept/p.made<.4);
     e.classList.toggle('danger',hi>lo&&p.stage===lo)}
 }
@@ -854,7 +875,7 @@ function setBar(mode){
   const pk=mode==='pick'||mode==='wait';
   ann.hidden=sit.hidden=!pk;nx.hidden=pk;
   ann.disabled=sel==null||myAnn||mode==='wait';sit.disabled=sel==null||mode==='wait';sit.textContent=mode==='wait'?'모두 고르는 중…':'앉기';
-  ann.textContent=myAnn?'📢 선언함':'📢 선언하기';
+  ann.innerHTML=ico('speak')+(myAnn?' 선언함':' 선언하기');
   if(mode==='next')nx.textContent=S.round<ROUNDS?'다음 라운드':SVCB?'결과 보기':'이번 바퀴 결과';
   $('#hint').textContent=mode==='wait'?'모두 고르면 한꺼번에 공개돼요':mode!=='pick'?'':sel==null?'앉을 의자를 눌러 고르세요':myAnn?`선언한 의자와 다른 곳에 앉아도 돼요`:`${sel+1}번을 골랐어요. 선언은 안 해도 돼요`;
 }
@@ -938,8 +959,8 @@ function onNext(){
 function elimDlg(r,btn){
   const meOut=r.out.me;window.SND?.play(meOut?'out':alive(S).some(p=>p.me)?'survive':'');
   const rows=r.snap.slice().reverse().map(x=>{const p=byId(S,x.id);
-    return`<div class="row${x.id===r.out.id?' out':''}">${mono(p)}<span class="n">${esc(p.name)}</span><b>${x.stage}칩</b></div>`}).join('');
-  openDlg(`<div class="kick">ELIMINATED</div><div class="elav" style="--c:${r.out.c}">${esc(r.out.name[0])}</div>`+
+    return`<div class="row${x.id===r.out.id?' out':''}">${mono(p)}<span class="n">${esc(p.name)}</span><b>${ico('chip',x.stage,'칩')}</b></div>`}).join('');
+  openDlg(`<div class="kick">ELIMINATED</div><div class="elav" style="--c:${r.out.c}">${face(r.out)}</div>`+
     `<h3 class="serif">${meOut?'당신의 의자가 치워졌습니다':esc(r.out.name)+' 탈락'}</h3><div class="sub">${S.stageNo-1}바퀴 칩이 가장 적었습니다 · 의자 하나가 치워집니다</div>`+
     (meOut||!BYE[r.out.id]?'':`<p class="say">“${esc(BYE[r.out.id])}”</p>`)+
     `<div class="rows">${rows}</div>`+
@@ -965,7 +986,7 @@ const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let cardT=0;
 function stageCard(){
   const n=alive(S).length;
-  titleCard(SVCB?{kick:'MAIN MATCH',big:'마지막 의자',sm:`참가자 ${n}명 · 세 라운드 칩으로 순위`}:n===2?{fin:1,kick:'FINAL',big:'결승',sm:'큰 의자·작은 의자·도둑 의자 · 한 명만 남습니다'}:{kick:'STAGE '+S.stageNo,big:S.stageNo+'바퀴',sm:`참가자 ${n}명 · 의자 ${n}개 · 세 라운드 뒤 한 명 탈락`});
+  titleCard(SVCB?{kick:'MAIN GAME',big:'마지막 의자',sm:`참가자 ${n}명 · 세 라운드 칩으로 순위`}:n===2?{fin:1,kick:'FINAL',big:'결승',sm:'큰 의자·작은 의자·도둑 의자 · 한 명만 남습니다'}:{kick:'STAGE '+S.stageNo,big:S.stageNo+'바퀴',sm:`참가자 ${n}명 · 의자 ${n}개 · 세 라운드 뒤 한 명 탈락`});
 }
 function titleCard(o){const c=$('#stc');c.className='stc'+(o.fin?' fin':'');
   c.innerHTML=`<div class="cone"></div><div><div class="kick">${esc(o.kick||'')}</div><div class="bigt serif">${esc(o.big||'')}</div><div class="sm">${esc(o.sm||'')}</div></div>`;
@@ -984,20 +1005,15 @@ function opening(){
 const B=id=>BOTS.find(b=>b.id===id);
 const MC=(v,o={})=>`<div class="mc${o.q?' q':''}${o.cls?' '+o.cls:''}" style="animation-delay:${o.d||0}ms">${CHAIR}<b>${v}</b>${o.tk!=null?`<span class="tk">${o.tk}</span>`:''}${o.res?`<i>${o.res}</i>`:''}</div>`;
 const INTRO={chair:{kick:'GAME 01',slides:[
-  {art:`<div class="tcard"><div class="kick">GAME 01</div><div class="tt serif">마지막 의자</div><div class="ts">MAIN MATCH · 참가자 8인</div><div class="ln2"></div></div>`,
-   line:'참가자 여러분, 첫 번째 게임을 소개하겠습니다.'},
-  {art:`<div class="mcs">${['+6','+4','+3','?','+2','+2','+1','+1'].map((v,i)=>MC(v,{q:v==='?',d:i*70})).join('')}</div>`,
-   line:'테이블에는 의자가 여덟 개. 의자마다 칩이 걸려 있습니다.',memo:'? 의자는 앉아 봐야 압니다. −3에서 +9까지.'},
+  // 12-08 디자인: 7장 → 4장. 제목은 위 작은 제목(iKick)에, 의자 줄·우승 장은 규칙 장에 합침, 마지막 장은 정리 카드
   {art:`<div class="big2">${MC('+4',{cls:'win',tk:mono(B('salt'),1),res:'혼자 → +4'})}${MC('+6',{cls:'clash',tk:mono(B('gold'),1)+mono(B('fox'),1),res:'겹침 → 0',d:250})}</div>`,
-   line:'모두 몰래 의자 하나를 고릅니다. 혼자 고른 사람만 칩을 가져갑니다.',memo:'두 명 이상 겹치면 아무도 받지 못합니다. 고를 시간은 라운드마다 20초입니다.'},
+   line:'모두 몰래 의자 하나를 고릅니다. 혼자 고른 사람만 그 칩을 가져갑니다.',memo:'의자마다 칩이 걸려 있고, 겹치면 아무도 못 받습니다. ? 의자는 −3 ~ +9.'},
   {art:`<div class="annv"><div class="bub">${mono(B('puff'),1)}<b style="color:${B('puff').c}">조커</b><span>3번! 무조건 3번이야.</span></div>
-     <div class="bdgs"><div><span class="bdg hi">📢2/3</span><small>세 번 중 두 번 지킴</small></div><div><span class="bdg lo">📢0/2</span><small>말만 하고 딴 데 앉음</small></div></div></div>`,
+     <div class="bdgs"><div><span class="bdg hi">${ico('speak')}2/3</span><small>세 번 중 두 번 지킴</small></div><div><span class="bdg lo">${ico('speak')}0/2</span><small>말만 하고 딴 데 앉음</small></div></div></div>`,
    line:'앉기 전에 갈 의자를 선언할 수 있습니다. 거짓말도 허용됩니다.',memo:'다만 말한 대로 앉았는지는 모두가 봅니다.'},
   {art:`<div class="tlw"><div class="tl"><span>1R</span>›<span>2R</span>›<span>3R</span></div><div class="tlb">= 1바퀴</div>
      <div class="mis">${Array.from({length:8},(x,i)=>`<div class="mi${i===7?' gone':''}" style="animation-delay:${i*60}ms">${CHAIR}</div>`).join('')}</div><div class="tlb">탈락 1명 · 의자 8 → 7</div></div>`,
-   line:'세 라운드가 한 바퀴. 한 바퀴 동안 칩이 가장 적은 사람이 탈락합니다.',memo:'탈락자가 나올 때마다 의자도 하나 치워집니다. 동점이면 전체 칩이 적은 쪽이 떠납니다.'},
-  {art:`<div class="win1"><div class="bc">${CHAIR}</div><div class="kick">LAST SEAT</div></div>`,
-   line:'마지막 의자에 앉는 단 한 사람. 그 사람이 우승자입니다.',memo:'결승 1:1에는 도둑 의자가 나옵니다. 상대가 큰 의자에 앉으면 그 칩을 빼앗습니다.'},
+   line:'세 라운드가 한 바퀴. 그동안 칩이 가장 적은 사람이 탈락합니다.',memo:'의자도 하나씩 치워집니다. 마지막 의자에 앉는 한 사람이 우승자입니다.'},
   {art:`<div class="tlw"><div class="castrow">${CAST.map((p,i)=>mono(p).replace('">',`;animation-delay:${i*80}ms">`)).join('')}</div><div class="kick">PLAYERS 8</div></div>`,
    line:'그럼, 게임을 시작하겠습니다.'},
 ]}};
@@ -1006,14 +1022,14 @@ let IX=null,typ=null;
 const SUMS={chair:{goal:'끝까지 남아 마지막 의자에 앉기',core:['라운드마다 모두 몰래 의자 하나를 골라요. 혼자 고른 사람만 칩을 받아요.','3라운드마다 그동안 칩이 가장 적은 사람이 탈락하고 의자가 치워져요.','앉기 전에 갈 의자를 말할 수 있어요. 거짓말도 돼요.']}};
 const sumLi=m=>m.core.map(x=>`<li>${esc(x)}</li>`).join('');
 const ruleBody=(m,full)=>m&&m.goal?`<div class="rgoal"><small>목표</small>${esc(m.goal)}</div><ol class="rcore">${sumLi(m)}</ol><details class="rmore"><summary>자세한 규칙</summary>${full}</details>`:full;
-const sumCard=m=>`<div class="isum"><small>정리하면</small><div class="isg">${esc(m.goal)}</div><ol>${sumLi(m)}</ol></div>`;
+const sumCard=m=>`<div class="isum">${IX?gicon(IX.id):''}<small>정리하면</small><div class="isg">${esc(m.goal)}</div><ol>${sumLi(m)}</ol></div>`;
 const SUMK='lastseat_sum',sumSeen=()=>{try{return JSON.parse(localStorage.getItem(SUMK))||{}}catch(e){return{}}};
 function markSum(id){const o=sumSeen();if(o[id])return;o[id]=1;try{localStorage.setItem(SUMK,JSON.stringify(o))}catch(e){}}
 // 건너뛰기: 이 게임 요약을 아직 못 봤으면 마지막 장(요약)으로, 봤으면 바로 닫기
 function skipIntro(){if(IX&&IX.mode!=='review'&&SUMS[IX.id]&&!sumSeen()[IX.id]&&IX.i<IX.g.slides.length-1){if(typ){clearInterval(typ.h);typ=null}IX.i=IX.g.slides.length-1;slide()}else closeIntro(true)}
 function openIntro(mode,id='chair',then){
   if(!INTRO[id])return;
-  IX={g:INTRO[id],i:0,mode,id,then};$('#iKick').textContent=IX.g.kick;$('#intro').hidden=false;slide();$('#iNext').focus({preventScroll:true});
+  IX={g:INTRO[id],i:0,mode,id,then};$('#iKick').innerHTML=`${esc(IX.g.kick)}<b class="ikt">${esc(id==='chair'?'마지막 의자':(GAMES[id]||{}).title||'')}</b>`;$('#intro').hidden=false;slide();$('#iNext').focus({preventScroll:true});
 }
 function slide(){
   const sl=IX.g.slides,s=sl[IX.i],lastS=IX.i===sl.length-1,sm=lastS&&SUMS[IX.id];
@@ -1038,13 +1054,15 @@ function closeIntro(go){
   // ready = 온라인 대기실: 끝까지 보든 건너뛰든 닫으면 '준비 완료'(online.js)
   if(m==='ready'){if(th)th()}else if(go&&m==='start')th?th():id==='chair'?start():startGame(id);
 }
+// 12-08 디자인: 소개 첫 장이 제목 카드(class="tcard")면 뺀 사본. 마지막 장(정리 카드 자리)은 제목 카드 모양이어도 둔다. 게임 파일의 intro는 그대로
+const noTitle=x=>Array.isArray(x.slides)&&x.slides.length>2&&/class="tcard"/.test(x.slides[0].art||'')?{...x,slides:x.slides.slice(1)}:x;
 // ── 게임 목록·공용 판: 게임마다 games/<id>.js 파일 하나(만드는 법은 games/README.md) ──
 const AUTO=new URLSearchParams(location.search).get('auto'); // 화면 시험용: ?auto=<id> 이면 내 차례도 자동
 const SLOW=new URLSearchParams(location.search).has('slow'); // 화면 시험에서 사진 찍을 틈
 // 게임 진행 빠르기: 봇 생각·결과 보여 주는 틈을 모두 이 배율만큼 늘린다(대표 12-06 '봇 플레이가 너무 빨라 순식간에 넘어감' → 1.5배)
 const PACE=1.5;
 const DEV=new URLSearchParams(location.search).get('dev'); // 만드는 중인 게임 파일을 시험으로 불러오기(?dev=<id>)
-const GVER='20261208i';
+const GVER='20261208j';
 // f:1 = 파일이 있음(없는 건 '곧 열려요'로만 보인다)
 // 12-06 대표 결정으로 목록에서 뺀 게임(파일은 games/에 남김): memory 짝 맞추기·blackjack 블랙잭·spot 틀린 그림 찾기·recall 순간 기억·omok 오목
 const PLAN=[
@@ -1053,38 +1071,38 @@ const PLAN=[
   {id:'bluff',cat:'main',t:'허세 카드',d:'엎은 카드로 큰소리치고, 믿을지 의심할지.',f:1},
   {id:'dutch',cat:'main',t:'떨이 경매',d:'값이 점점 내려가는 상자. 먼저 누르면 사지만 속은 일부만 보여요.',f:1},
   {id:'bridge',cat:'main',t:'출렁다리',d:'몰래 올린 무게 합이 한계를 넘으면 가장 무거운 사람이 벌점.',f:1},
-  {id:'cards3',cat:'main',t:'사라진 카드 3장',d:'숨은 카드 3장을 질문을 주고받으며 맞혀요.',f:1},
+  {id:'cards3',cat:'main',t:'사라진 카드 3장',d:'사라진 카드 3장을 질문을 주고받으며 맞혀요.',f:1},
   {id:'vault',cat:'main',t:'비밀 금고',d:'숫자 3개 비밀번호를 서로 노리는 추리 대결.',f:1},
   {id:'dice',cat:'main',t:'주사위 거짓말',d:'숨긴 주사위로 선언을 올리거나 의심하는 전통 놀이.',f:1},
   {id:'dots',cat:'main',t:'땅 넓히기',d:'점과 선을 이어 칸을 닫으면 내 땅.',f:1},
   {id:'council',cat:'main',t:'의자 회의',d:'의장이 칩 나누는 안을 내고 모두 몰래 찬반 투표.',f:1},
   {id:'masque',cat:'main',t:'가면 무도회',d:'숨은 도둑과 탐정. 방문과 고발로 정체를 밝혀요.',f:1},
-  {id:'market',cat:'main',t:'마감 장터',d:'싼 상자부터 손님 수만큼 팔리는 가격 눈치.',f:1},
+  {id:'market',cat:'main',t:'마감 장터',d:'상자 값을 몰래 정해요. 싼 상자부터 손님 수만큼 팔려요.',f:1},
   {id:'race',cat:'main',t:'몰래 응원 경주',d:'응원할 말을 숨기고 밀어 주고 끌어내리기.',f:1},
   {id:'pact',cat:'main',t:'약속의 잔',d:'서로 고른 둘이 짝. 잔을 나눌지 혼자 마실지 몰래 골라요.',f:1},
   {id:'tablefit',cat:'main',t:'합석',d:'정원이 딱 차는 테이블에만 칩. 모자라도 넘쳐도 꽝.',f:1},
-  {id:'jar',cat:'main',t:'쌓이는 항아리',d:'커지는 항아리를 언제 들고 나갈까. 혼자 손 넣은 사람만 가져가요.',f:1,nw:1},
-  {id:'gauge',cat:'main',t:'모두의 눈금',d:'평균×배수 목표에 가장 가까운 숫자를 몰래. 1등 숫자가 겹치면 무효',f:1,nw:1},
-  {id:'chicken',cat:'cliff',t:'정면 승부',d:'무게 카드 1~6을 한 번씩 내고 마주 달리기. 피할까 버틸까.',f:1},
-  {id:'duel9',cat:'cliff',t:'숫자 결투',d:'1~9 카드를 몰래 내 상금을 따요. 낸 카드는 공개돼요.',f:1},
+  {id:'jar',cat:'main',t:'쌓이는 항아리',d:'커지는 항아리를 언제 들고 나갈까요? 혼자 손 넣은 사람만 가져가요.',f:1,nw:1},
+  {id:'gauge',cat:'main',t:'모두의 눈금',d:'평균×배수 목표에 가장 가까운 숫자를 몰래 내요. 1등 숫자가 겹치면 무효예요.',f:1,nw:1},
+  {id:'chicken',cat:'cliff',t:'정면 승부',d:'무게 카드 1~6을 한 번씩 내고 마주 달리기. 피할까, 버틸까?',f:1},
+  {id:'duel9',cat:'cliff',t:'숫자 결투',d:'1~9 카드를 몰래 내서 상금을 따요. 낸 카드는 공개돼요.',f:1},
   {id:'holdem',cat:'cliff',t:'홀덤 한 판',d:'간단한 텍사스 홀덤.',f:1},
-  {id:'buzzer',cat:'cliff',t:'숫자 조합 버저',d:'이어진 칸으로 목표 수를 먼저 만드는 계산 속도전.',f:1},
-  {id:'pass21',cat:'cliff',t:'떠넘기기 21',d:'카드를 갖거나 떠넘겨 21에 가깝게. 넘기면 나도 한 장 엎어 받기.',f:1},
-  {id:'rps',cat:'cliff',t:'선언 가위바위보',d:'낼 손을 먼저 말하고 몰래 내요. 거짓말도 됩니다.',f:1},
-  {id:'bomb',cat:'cliff',t:'폭탄 상자',d:'숨긴 폭탄과 진실 또는 거짓 힌트. 어디서 멈출까요.',f:1},
+  {id:'buzzer',cat:'cliff',t:'숫자 조합 버저',d:'붙은 칸으로 목표 수를 먼저 만드는 계산 속도전.',f:1},
+  {id:'pass21',cat:'cliff',t:'떠넘기기 21',d:'카드를 갖거나 떠넘겨 21에 가깝게. 떠넘기면 나도 한 장 엎어 받아요.',f:1},
+  {id:'rps',cat:'cliff',t:'선언 가위바위보',d:'낼 손을 먼저 말하고 몰래 내요. 거짓말도 돼요.',f:1},
+  {id:'bomb',cat:'cliff',t:'폭탄 상자',d:'숨긴 폭탄과 진실 또는 거짓 힌트. 상자를 어디까지 열까요?',f:1},
   {id:'tug',cat:'cliff',t:'칩 줄다리기',d:'몰래 건 칩이 많은 쪽이 줄을 당겨요.',f:1},
-  {id:'eqguess',cat:'cliff',t:'수식 맞히기',d:'7칸 수식을 몰래 정하고 동시에 맞히는 1:1. 3판 2선승',f:1,nw:1},
+  {id:'eqguess',cat:'cliff',t:'수식 맞히기',d:'7칸 수식을 몰래 정하고, 동시에 상대 수식을 추측하는 1:1. 3판 2선승.',f:1,nw:1},
   {id:'flippoker',cat:'cliff',t:'뒤집힌 포커',d:'8초 본 카드 12장을 외워, 번갈아 한 칸씩 가져가 족보를 겨뤄요.',f:1,nw:1},
   {id:'memcalc',cat:'cliff',t:'기억 계산 버저',d:'4초 본 숫자판에서 목표 수가 되는 두 칸을 버저로 먼저 맞혀요.',f:1,nw:1},
-  {id:'targetbet',cat:'cliff',t:'목표 숫자 베팅',d:'목표 카드 두 장의 합에 가장 가깝게. 두 번째 목표는 늦게 열려요.',f:1,nw:1},
-  {id:'halves',cat:'cliff',t:'반 나누기',d:'한 사람이 보석을 둘로 나누고 상대가 골라요. 서로 아는 보석이 달라요.',f:1,nw:1},
+  {id:'targetbet',cat:'cliff',t:'목표 숫자 베팅',d:'내 카드 합을 목표 카드 두 장의 합에 넘지 않고 가장 가깝게. 두 번째 목표는 늦게 열려요.',f:1,nw:1},
+  {id:'halves',cat:'cliff',t:'나누고 고르기',d:'한 사람이 보석을 둘로 나누고 상대가 골라요. 서로 아는 보석이 달라요.',f:1,nw:1},
   {id:'magic',cat:'puzzle',t:'마방진',d:'가로·세로·대각선 합이 모두 같게.',f:1},
   {id:'link',cat:'puzzle',t:'선 잇기',d:'같은 색 점끼리 이어 판의 모든 칸을 채워요.',f:1},
   {id:'knight',cat:'puzzle',t:'나이트 투어',d:'말 한 마리로 ✕ 칸을 뺀 모든 칸을 한 번씩.',f:1},
   {id:'fence',cat:'puzzle',t:'울타리',d:'숫자만큼 둘러싼 고리 하나 그리기.',f:1},
   {id:'tangram',cat:'puzzle',t:'칠교 실루엣',d:'일곱 조각으로 그림자 모양 채우기.',f:1},
   {id:'liar',cat:'puzzle',t:'거짓말쟁이 찾기',d:'엇갈린 말 속에서 거짓말한 사람을 찾아요.',f:1},
-  {id:'scale',cat:'puzzle',t:'가짜 칩 저울',d:'판마다 조건이 바뀌는 저울로 가짜 칩을 찾아요.',f:1},
+  {id:'scale',cat:'puzzle',t:'가짜 칩 저울',d:'단계마다 조건이 바뀌는 저울로 가짜 칩을 찾아요.',f:1},
   {id:'skyline',cat:'puzzle',t:'빌딩 숲',d:'바깥 숫자는 보이는 빌딩 수. 줄마다 높이 1~4를 한 번씩.',f:1,nw:1},
   {id:'pixel',cat:'puzzle',t:'숫자 그림',d:'줄 옆 숫자만큼 이어 칠해 숨은 그림을 완성해요.',f:1,nw:1},
   {id:'tiger',cat:'final',t:'호랑이와 염소',d:'호랑이 넷과 염소 스물의 전통 보드 놀이.',f:1},
@@ -1093,7 +1111,7 @@ const PLAN=[
   {id:'kalah',cat:'final',t:'만칼라',d:'씨앗을 뿌려 더 많이 모으는 전통 놀이. 선후 바꿔 두 판.',f:1},
   {id:'bid4',cat:'final',t:'경매 사목',d:'칸마다 몰래 칩을 걸어 더 건 쪽이 돌을 놓아요. 넷을 한 줄로.',f:1},
   {id:'seize',cat:'final',t:'의자 쟁탈',d:'둘이 동시에 몰래 움직여 의자를 차지해요.',f:1},
-  {id:'linkduel',cat:'final',t:'선 잇기 대결',d:'숫자 말을 번갈아 놓아 길을 조여요. 못 이을 판이면 막혔다!를 외쳐요.',f:1,nw:1},
+  {id:'linkduel',cat:'final',t:'선 잇기 대결',d:'숫자 말을 번갈아 놓아 길을 조여요. 못 이을 판이면 「막혔다!」를 외쳐요.',f:1,nw:1},
   {id:'reversi',cat:'final',t:'흑백 뒤집기',d:'상대 돌을 내 돌 사이에 끼워 뒤집어요. 돌이 많은 쪽 승.',f:1,nw:1},
 ];
 const CATS=[['main','메인 게임','GAME'],['cliff','벼랑 끝','CLIFF'],['puzzle','<span class="tw">재도전 </span>퍼즐','PUZZLE'],['final','결승 보드','FINAL']];
@@ -1103,7 +1121,7 @@ let TAB='main',CUR=null,LASTID=null;
 const LS={register(g){
   if(!g||!PLAN.find(x=>x.id===g.id)||typeof g.play!=='function'||!g.title){console.error('게임 등록 실패:',g&&g.id);return}
   if(g.css){const st=document.createElement('style');st.textContent=g.css;document.head.appendChild(st)}
-  g.no=g.no||PLAN.find(x=>x.id===g.id).no;GAMES[g.id]=g;if(g.intro)INTRO[g.id]=g.intro;if(g.goal&&Array.isArray(g.core))SUMS[g.id]=g;
+  g.no=g.no||PLAN.find(x=>x.id===g.id).no;GAMES[g.id]=g;if(g.intro)INTRO[g.id]=noTitle(g.intro);if(g.goal&&Array.isArray(g.core))SUMS[g.id]=g;
   if(!$('#lobby').hidden)renderCat();
   if(AUTO===g.id)startGame(g.id);
 }};
@@ -1122,10 +1140,11 @@ function recG(){try{const o=JSON.parse(localStorage.getItem('lastseat_games')||'
 function saveG(id,pos){const r=recG(),x=r[id]||{p:0,w:0,b:0};x.p++;if(pos===1)x.w++;if(!x.b||pos<x.b)x.b=pos;r[id]=x;try{localStorage.setItem('lastseat_games',JSON.stringify(r))}catch(e){}}
 const ready=x=>x.id==='chair'||!!GAMES[x.id];
 function renderCat(){
-  $('#tabs').innerHTML=CATS.map(([k,t])=>{const l=PLAN.filter(x=>x.cat===k);return`<button class="tab" data-tab="${k}" role="tab" aria-pressed="${k===TAB}">${t}<small>${l.filter(ready).length}/${l.length}</small></button>`}).join('');
+  $('#tabs').innerHTML=CATS.map(([k,t])=>{const l=PLAN.filter(x=>x.cat===k),n=l.filter(ready).length;return`<button class="tab" data-tab="${k}" role="tab" aria-pressed="${k===TAB}">${t}<small>${n<l.length?n+'/':''}${l.length}</small></button>`}).join('');
   const rg=recG();
-  $('#cat').innerHTML=PLAN.filter(x=>x.cat===TAB).map(x=>{const g=GAMES[x.id],ok=ready(x),r=rg[x.id];
-    return`<div class="gm${ok?'':' lock'}"><div class="t"><span class="no">${esc(x.no)}</span><b>${esc(g?g.title:x.t)}</b>${x.nw&&ok?'<span class="nw">새 게임</span>':''}<div class="d">${esc(g&&g.desc||x.d)}${ok?'':' 곧 열려요.'}</div>${r?`<div class="d">내 기록 ${r.p}판 · 1위 ${r.w}번</div>`:''}</div>${ok?`<button class="btn ghost sm gq" type="button" data-grule="${x.id}" aria-label="${esc(g?g.title:x.t)} 규칙 보기">?</button><button class="btn ghost sm" data-play="${x.id}">시작</button>`:''}</div>`}).join('');
+  // 12-08 디자인: 게임마다 그림 타일 하나(타일 = 시작 단추, 오른쪽 위 ? = 규칙). 폭이 좁으면 한 줄에 하나
+  $('#cat').innerHTML=PLAN.filter(x=>x.cat===TAB).map(x=>{const g=GAMES[x.id],ok=ready(x),r=rg[x.id],tt=esc(g?g.title:x.t);
+    return`<div class="gm${ok?'':' lock'}"><button class="gp" type="button"${ok?` data-play="${x.id}"`:' disabled'}>${gicon(x.id)}<b>${tt}</b><span class="d">${esc(g&&g.desc||x.d)}${ok?'':' 곧 열려요.'}</span>${r?`<span class="d gr">내 기록 ${r.p}판 · 1위 ${r.w}번</span>`:''}${x.nw&&ok?'<span class="nw">새 게임</span>':''}${ok?'<span class="sr">시작</span>':''}</button>${ok?`<button class="btn ghost sm gq" type="button" data-grule="${x.id}" aria-label="${tt} 규칙 보기">?</button>`:''}</div>`}).join('');
 }
 // fromLobby: 로비 카드의 「?」에서만 '연습 한 판'(판 도중 규칙 창에서 누르면 그 판·서바이벌이 끊기니 숨김)
 function gameRules(id,fromLobby){const g=GAMES[id];if(!g)return;const pr=fromLobby&&g.practice;
@@ -1159,11 +1178,12 @@ function startGame(id,o={}){
   // 차례 띠: 참가자 얼굴 줄 + 지금 누구 차례인지. 내 입력을 기다리면 저절로 '당신 차례'(금색)
   const nm=id=>(P.find(p=>p.id===id)||{}).name||'';let myTurn=false,hintTx='';
   const myLab=()=>{const h=hintTx.split(/[.!?]\s/)[0].replace(/[.!?]$/,'');return'당신 차례'+(h&&h.length<=22?' · '+h:'')};
-  $('#pcast').innerHTML=P.length>1?P.map(p=>`<span class="mono" data-tid="${esc(p.id)}" style="--c:${p.c}">${esc(p.name[0])}</span>`).join(''):'';
+  $('#pcast').innerHTML=P.length>1?P.map(p=>`<span class="mono" data-tid="${esc(p.id)}" style="--c:${p.c}">${face(p)}</span>`).join(''):'';
   const setTurn=(tid,label)=>{if(run.dead)return;$('#pcast').querySelectorAll('.mono').forEach(e=>e.classList.toggle('on',e.dataset.tid===tid));
     $('#pturn').className='turn'+(tid==='me'&&!o.spect?' me':tid?' op':'');$('#plab').textContent=label||''};
   setTurn(null,P.length>1?`참가자 ${P.length}명`:'혼자 푸는 방');
   const ctx={id,players:P,seed,R,auto:!!AUTO||!!o.spect,body:$('#pbody'),bar:$('#pbar'),talk,
+    ico,face,gicon, // 그림 부품(icons.js, 쓰는 법 docs/icons.md)
     // 말한 봇은 얼굴에만 불(차례 글은 그대로)
     say(pid,text){if(run.dead)return;sayTo(talk,P,pid,text);if(pid&&pid!=='me'&&!myTurn){const e=$('#pcast').querySelector(`[data-tid="${CSS.escape(pid)}"]`);$('#pcast').querySelectorAll('.mono').forEach(x=>x.classList.toggle('on',x===e))}},
     pill(t){if(!run.dead)$('#ppill').textContent=t},

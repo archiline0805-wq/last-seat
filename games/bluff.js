@@ -95,13 +95,13 @@ LS.register({
 <li><b>의심하면</b> 카드를 뒤집어요. 말이 맞으면 의심한 사람이 <b>2배</b>를 주고 판돈도 내 것. 거짓이면 내가 2배를 주고 판돈은 의심한 사람 것.</li>
 <li>${BL_ROUNDS}바퀴가 끝나면 칩이 가장 많은 사람이 1위. 남은 카드 한 장은 쓰지 않아요.</li></ol>`,
   intro:{kick:'GAME 03',slides:[
-    {art:`<div class="tcard"><div class="kick">GAME 03</div><div class="tt serif">허세 카드</div><div class="ts">MAIN MATCH · 참가자 8인</div><div class="ln2"></div></div>`,line:'세 번째 게임을 소개하겠습니다.'},
+    {art:`<div class="tcard"><div class="kick">GAME 03</div><div class="tt serif">허세 카드</div><div class="ts">MAIN GAME · 참가자 8인</div><div class="ln2"></div></div>`,line:'세 번째 게임을 소개하겠습니다.'},
     {art:`<div class="tlw"><div class="bluff-hand">${[2,5,7,9].map(v=>CARD(v)).join('')}</div><div class="tlb">칩 ${BL_START}개 · 카드 ${BL_HAND}장</div></div>`,
      line:`모두 칩 ${BL_START}개와, 1부터 9까지 중 카드 ${BL_HAND}장을 받습니다.`,memo:`${BL_ROUNDS}바퀴 동안 차례마다 한 장씩 냅니다.`},
     {art:`<div class="bub">${mono(BOTS.find(b=>b.id==='puff'),1)}<b style="color:${BOTS.find(b=>b.id==='puff').c}">조커</b>${CARD(0,' bluff-sm')}<span>7 이상!</span></div>`,
      line:'차례가 오면 참가비 1칩을 판돈에 넣고, 카드를 엎어 내며 몇 이상인지 말합니다.',memo:'거짓말도 됩니다.'},
     {art:`<div class="tlw"><div class="tl"><span>3·4 → 1칩</span><span>5·6 → 2칩</span></div><div class="tl"><span>7·8 → 3칩</span><span>9 → 4칩</span></div><div class="tlb">믿으면 카드는 끝까지 비밀</div></div>`,
-     line:'왼쪽 사람이 믿으면 카드는 공개하지 않습니다. 믿은 사람이 말한 숫자만큼 칩을 줍니다.'},
+     line:'왼쪽 사람이 믿으면 카드는 공개하지 않습니다. 믿은 사람이 말한 숫자에 따라 칩을 줍니다.'},
     {art:`<div class="bluff-ill"><div>${CARD(8,' bluff-ok')}<span class="bluff-get">"7 이상" 참<br>의심한 쪽이 2배</span></div><div>${CARD(3,' bluff-no')}<span class="bluff-get bluff-neg">"7 이상" 거짓<br>말한 쪽이 2배</span></div></div>`,
      line:'의심하면 카드를 뒤집습니다. 틀린 쪽이 두 배를 물고, 맞힌 쪽이 판돈까지 가져갑니다.',memo:'끝나면 칩이 가장 많은 사람이 1위입니다.'},
     {art:`<div class="tlw"><div class="castrow">${CAST.map(p=>mono(p)).join('')}</div><div class="kick">PLAYERS 8</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
@@ -161,7 +161,7 @@ LS.register({
     const $b=s=>ctx.body.querySelector(s),pot=$b('.bluff-pot b'),claim=$b('.bluff-claim'),ps=$b('.bluff-ps');
     const drawPs=(ci,qi)=>{ps.innerHTML=S.P.map((p,i)=>{const q=info(p.id);
       const cls='bluff-p'+(p.me?' bluff-me':'')+(i===ci?' bluff-c':'')+(i===qi?' bluff-q':''),tag=i===ci?'말함':i===qi?'판정':'';
-      return`<div class="${cls}">${tag?`<span class="bluff-tag">${tag}</span>`:''}${mono(q,1)}<div class="nm">${esc(q.name)}</div><div class="st">칩 <b>${p.chips}</b></div><div class="bluff-rec">카드 ${p.hand.length} · 들킴 ${p.lies}</div></div>`}).join('');pot.textContent=S.pot};
+      return`<div class="${cls}">${tag?`<span class="bluff-tag">${tag}</span>`:''}${mono(q,1)}<div class="nm">${esc(q.name)}</div><div class="st">${ctx.ico('chip',null,'칩')} <b>${p.chips}</b></div><div class="bluff-rec">카드 ${p.hand.length} · 들킴 ${p.lies}</div></div>`}).join('');pot.textContent=S.pot};
     const drawMine=(sel)=>{mineEl.innerHTML=`<div class="bluff-mine"><small>내 카드</small>${me.hand.map(v=>sel!==undefined?`<button data-c="${v}" aria-pressed="${v===sel}" aria-label="카드 ${v}">${CARD(v)}</button>`:CARD(v)).join('')}</div>`};
     const drawClaim=(c,q,N,card,res)=>{claim.innerHTML=c==null?'<span class="mu">카드를 기다리는 중</span>':
       `${mono(info(c),1)}${CARD(res&&res.doubt?card:0,res&&res.doubt?(res.truth?' bluff-ok':' bluff-no'):'')}<span class="bluff-say">${N} 이상</span><span class="bluff-arr">→</span>${mono(info(q),1)}`+
@@ -181,9 +181,9 @@ LS.register({
           let card=me.hand[me.hand.length-1],N=Math.max(3,card);
           const draw=()=>{drawMine(card);
             mineEl.insertAdjacentHTML('beforeend',`<div class="bluff-n">${[3,4,5,6,7,8,9].map(n=>`<button data-n="${n}" aria-pressed="${n===N}" class="${n>card?'bluff-lie':''}" aria-label="${n} 이상">${n}<small>+${BL_PAY[n]}</small></button>`).join('')}</div>
-              <div class="bluff-tip">${N>card?`거짓말! 들키면 ${2*BL_PAY[N]}칩을 물고 판돈도 넘어갑니다`:`참말. 믿으면 +${BL_PAY[N]}칩, 의심받으면 +${2*BL_PAY[N]}칩과 판돈`}</div>`)};
+              <div class="bluff-tip">${N>card?`거짓말! 들키면 ${2*BL_PAY[N]}칩을 물고 판돈도 넘어가요`:`참말. 믿으면 +${BL_PAY[N]}칩, 의심받으면 +${2*BL_PAY[N]}칩과 판돈`}</div>`)};
           mineEl.onclick=e=>{const t=e.target.closest('button');if(!t)return;if(t.dataset.c)card=+t.dataset.c;else if(t.dataset.n)N=+t.dataset.n;draw()};
-          draw();ctx.hint('카드 한 장과 말할 숫자를 고르세요. 숫자가 카드보다 크면 거짓말입니다.');
+          draw();ctx.hint('카드 한 장과 말할 숫자를 고르세요. 숫자가 카드보다 크면 거짓말이에요.');
           ctx.bar.innerHTML='<button class="btn">엎어서 내기 (참가비 1칩)</button>';ctx.bar.firstChild.onclick=()=>res({card,N});
         });
         mineEl.onclick=null;ctx.bar.innerHTML='';ctx.hint('');
@@ -199,7 +199,7 @@ LS.register({
           const [a,b]=ctx.bar.children;a.onclick=()=>res(false);b.onclick=()=>res(true)});
         ctx.bar.innerHTML='';ctx.hint('');
       }else{if(q.me)await ctx.wait(150);else await ctx.think(q.id);doubt=q.me?blBotDoubt(S,{...q,type:q.type||'calc'},c,cl.N):blBotDoubt(S,q,c,cl.N)}
-      if(!q.me)await line(q.id,doubt?(S.R()<.5?'의심!':'뒤집어 봐.'):(S.R()<.5?'믿을게.':'그래, 믿어 주지.'));
+      if(!q.me){const po=['safe','loyal','calc','coward'].includes(q.type);await line(q.id,doubt?(S.R()<.5?'의심!':po?'뒤집어 보죠.':'뒤집어 봐.'):S.R()<.5?(po?'믿을게요.':'믿을게.'):po?'믿어 보죠.':'그래, 믿어 주지.')}
       const r=blPlay(S,cl.card,cl.N,doubt);
       drawPs(ci,qi);drawClaim(c.id,q.id,cl.N,cl.card,r);
       // 결과 한 줄(짧게): 누가 몇 칩을 받는지

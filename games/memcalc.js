@@ -96,11 +96,11 @@ const dcell=(v,c='')=>`<span class="memcalc-ic${c?' '+c:''}">${v}</span>`;
 LS.register({
   id:'memcalc',title:'기억 계산 버저',cat:'cliff',players:2,range:[2,2],sim:mcSim,
   desc:'4초 본 숫자판을 외워, 목표 수를 만드는 두 칸을 버저로 먼저 맞히는 1:1 기억전.',
-  goal:"외운 두 칸으로 먼저 7점",core:["숫자 16개를 4초 보여 주고 덮어요. 자리를 외워 두세요.","목표 수와 기호(+·×)가 나오면 버저를 누르고 두 칸을 골라요.","맞히면 +1, 버저 뒤 틀리면 −2. 7점을 먼저 모으면 승리."],
+  goal:"외운 두 칸으로 먼저 7점",core:["숫자 16개를 4초 보여 주고 덮어요. 자리를 외워 두세요.","목표 수와 기호(+·×)가 나오면 버저를 누르고 두 칸을 골라요.","맞히면 +1, 버저를 누르고 틀리면 −2. 7점을 먼저 모으면 승리."],
   rules:`<ol><li>1~20 중 서로 다른 숫자 16개를 4×4 판에 깔아 <b>4초</b> 보여 주고 덮어요. 판은 경기 내내 그대로예요.</li>
 <li>문제마다 <b>목표 수와 기호</b>(+ 또는 ×)가 나와요. 판의 두 칸을 그 기호로 계산해 목표 수가 되면 정답이에요.</li>
 <li>버저를 먼저 누른 사람이 6초 안에 <b>두 칸</b>을 골라요. 고른 두 칸은 맞든 틀리든 둘 다에게 2초 보여 주고 다시 덮어요.</li>
-<li>맞히면 <b>+1점</b>. 버저를 누르고 틀리거나 시간이 넘으면 <b>−${MC_PEN}점</b>이고, 상대가 6초 안에 답할 기회를 얻어요(이때는 틀려도 감점 없음).</li>
+<li>맞히면 <b>+1점</b>. 버저를 누르고 틀리거나 시간이 지나면 <b>−${MC_PEN}점</b>이고, 상대가 6초 안에 답할 기회를 얻어요(이때는 틀려도 감점 없음).</li>
 <li>10초 안에 아무도 안 누르거나 둘 다 틀리면 다음 문제로 가요. 같은 문제는 다시 나오지 않아요.</li>
 <li><b>${MC_GOAL}점</b>을 먼저 모으면 승리. ${MC_LIMIT}문제가 끝나면 점수가 높은 쪽, 같으면 덜 틀린 쪽이 이겨요(그래도 같으면 무승부).</li></ol>`,
   intro:{kick:'CLIFF 11',slides:[
@@ -113,9 +113,7 @@ LS.register({
      line:'두 칸이 떠오르면 버저를 누르십시오. 먼저 누른 사람이 6초 안에 두 칸을 고릅니다.',memo:'고른 두 칸은 두 사람 모두에게 2초 동안 보였다가 다시 덮입니다.'},
     {art:`<div class="tlw"><div class="tl"><span>맞힘 +1</span><span>버저 뒤 틀림 −${MC_PEN}</span></div><div class="tlb">틀리면 상대에게 답할 기회</div></div>`,
      line:`버저를 누르고 틀리면 ${MC_PEN}점을 잃고, 상대에게 답할 기회가 넘어갑니다.`,memo:'상대의 기회에는 감점이 없습니다. 내가 연 칸은 상대도 봅니다.'},
-    {art:`<div class="tlw"><div class="tl"><span>${MC_GOAL}점</span>›<span>먼저 모으면 승리</span></div><div class="tlb">${MC_LIMIT}문제가 끝나면 점수가 높은 쪽</div></div>`,
-     line:`${MC_GOAL}점을 먼저 모으는 사람이 이깁니다.`},
-    {art:`<div class="tlw"><div class="castrow">${mono(CAST[0])}<span class="memcalc-vs">VS</span>${mono(CAST[2])}</div><div class="kick">1 : 1</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
+    {art:`<div class="tlw"><div class="castrow">${mono(CAST[0])}<span class="memcalc-vs">VS</span>${mono(CAST[2])}</div><div class="kick">1 : 1</div></div>`,line:'그럼, 게임을 시작하겠습니다.',memo:`${MC_LIMIT}문제가 끝나면 점수가 높은 쪽이 이깁니다.`},
   ]},
   css:`
 .memcalc-sc{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;margin-bottom:8px}
@@ -163,7 +161,7 @@ LS.register({
     const myPick=async second=>{
       sel=[];can=true;drawG();let done=false,pass=false;
       ctx.turn('me',second?'기회 · 두 칸을 고르십시오':'두 칸을 고르십시오');
-      ctx.hint('기억한 두 칸을 차례로 누르십시오. 두 번째 칸을 누르면 바로 답합니다.');
+      ctx.hint('기억한 두 칸을 차례로 누르세요. 두 번째 칸을 누르면 바로 답해요.');
       ctx.bar.innerHTML=second?'<button class="btn ghost">넘기기</button>':'<button class="btn" disabled>두 칸을 고르세요</button>';
       if(second)ctx.bar.firstChild.onclick=()=>{pass=true};
       g.onclick=e=>{const b=e.target.closest('button[data-i]');if(!b||b.disabled||done)return;const i=+b.dataset.i;if(!(i>=0&&i<MC_N))return;
@@ -191,7 +189,7 @@ LS.register({
       const pl=[0,1].map(i=>i===mi&&!ctx.auto?null:mcPlan(S,S.P[i]));
       let t=0,bz=-1,press=false;
       if(!ctx.auto){ctx.bar.innerHTML='<button class="btn memcalc-bar-bz">버저!</button>';ctx.bar.firstChild.onclick=()=>{press=true};
-        ctx.turn('me','두 칸이 떠오르면 버저');ctx.hint('답이 될 두 칸이 떠오르면 버저를 누르십시오.')}
+        ctx.turn('me','두 칸이 떠오르면 버저');ctx.hint('답이 될 두 칸이 떠오르면 버저를 누르세요.')}
       while(bz<0&&t<MC_BUZZ){
         setBar(1-t/MC_BUZZ,`버저 · ${Math.ceil((MC_BUZZ-t)/1000)}초`,MC_BUZZ-t<=3000);
         await ctx.wait(TICK);t+=TICK;

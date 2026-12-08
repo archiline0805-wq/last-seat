@@ -144,11 +144,11 @@ LS.register({
   sim(R,players){const id=players&&players[0]?players[0].id:'me',solved=R()<FC_ODDS;return{order:[id],solved,score:{[id]:solved?Math.floor(FC_T*(.2+.6*R())):0}}},
   desc:'숫자만큼 둘러싼 고리 하나 그리기.',
   goal:"끊기지 않는 고리 하나 그리기",core:["점과 점 사이를 눌러 선을 그어요.","칸 안 숫자 = 그 칸을 둘러싼 선의 개수예요.","선은 갈라지지 않는 고리 하나로 닫혀야 해요."],
-  rules:`<ol><li>점과 점 사이를 눌러 <b>울타리 선</b>을 긋습니다.</li>
-<li>칸 안의 숫자는 그 칸의 네 변 중 <b>선이 그어진 변의 개수</b>입니다.</li>
-<li>숫자가 없는 칸은 몇 개든 괜찮습니다.</li>
-<li>선은 끊기거나 갈라지지 않는 <b>고리 하나</b>로 닫혀야 합니다.</li>
-<li>한 번 누르면 선, 두 번 누르면 ×(선 없음 표시), 세 번 누르면 지워집니다.</li>
+  rules:`<ol><li>점과 점 사이를 눌러 <b>울타리 선</b>을 그어요.</li>
+<li>칸 안의 숫자는 그 칸의 네 변 중 <b>선이 그어진 변의 개수</b>예요.</li>
+<li>숫자가 없는 칸은 몇 개든 괜찮아요.</li>
+<li>선은 끊기거나 갈라지지 않는 <b>고리 하나</b>로 닫혀야 해요.</li>
+<li>한 번 누르면 선, 두 번 누르면 ×(선 없음 표시), 세 번 누르면 지워져요.</li>
 <li>제한 시간 <b>4분</b>, 힌트 <b>1번</b>(틀린 선을 지우고 맞는 선을 몇 개 그어 줌).</li></ol>`,
   intro:{kick:'PUZZLE 04',slides:[
     {art:`<div class="tcard"><div class="kick">PUZZLE 04</div><div class="tt serif">울타리</div><div class="ts">RETRY ROOM · 혼자 도전</div><div class="ln2"></div></div>`,

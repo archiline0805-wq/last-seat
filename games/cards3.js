@@ -87,7 +87,7 @@ const c3Rank=S=>shuffle(S.P.slice(),S.R).sort((a,b)=>b.pts-a.pts||(a.done||99)-(
 // 판 기록(12-08): 숨긴 카드, 모두의 패, 차례대로 누가 누구에게 무엇을 물었고 답이 무엇이었는지(두 사람만 알던 것)·맞히기. nm(id)=부를 이름
 // 40줄이 넘으면 맞히기는 모두 남기고 질문을 앞에서부터 남긴다
 function c3Review(S,nm){
-  const cn=cs=>cs.map(c3Name).join(' '),H=[`숨긴 카드: ${cn(S.hid)}`,...S.P.map(p=>`${nm(p.id)} 패: ${cn(p.hand)}`)];
+  const cn=cs=>cs.map(c3Name).join(' '),H=[`사라진 카드: ${cn(S.hid)}`,...S.P.map(p=>`${nm(p.id)} 패: ${cn(p.hand)}`)];
   if(S.open.length)H.push(`공개 카드: ${cn(S.open)}`);
   const ev=S.ev||[],gs=ev.filter(e=>e.g).length,room=40-H.length-1-gs,L=[...H];let q=0,cut=0;
   for(const e of ev){if(e.g)L.push(`${nm(e.i)} 맞히기 ${cn(e.g)} → ${e.ok?'정답':'틀림'}`);
@@ -99,7 +99,7 @@ const EXPORT={C3_N,c3Review,C3_Q,C3_ROUNDS,C3_PTS,C3_MISS,c3New,c3Prop,c3Cands,c
 // CORE END
 
 const SC=['#e3b84a','#9fc0e0','#b9a0f5'];
-const ASKL={greedy:'빨리 말해. 뭐 갖고 있어?',safe:'조심스럽게 하나만 여쭐게요.',calc:'확률을 좁혀 보죠.',bluff:'이 질문엔 숨은 뜻이 있지.',loyal:'솔직하게 주고받아요.',fox:'너만 알려 주면 돼.',coward:'저, 하나만 물어봐도 될까요…'};
+const ASKL={greedy:'빨리 말해. 뭐 갖고 있어?',safe:'조심스럽게 하나만 여쭐게요.',calc:'후보를 좁혀 보죠.',bluff:'이 질문엔 숨은 뜻이 있지.',loyal:'솔직하게 주고받아요.',fox:'너만 알려 주면 돼.',coward:'저, 하나만 물어봐도 될까요…'};
 const NOL={greedy:'싫어. 내가 먼저 맞힐 거야.',safe:'이번엔 넘어갈게요.',calc:'지금 거래는 손해입니다.',bluff:'비밀이야, 하하.',loyal:'…다음에 해요.',fox:'너한텐 안 알려 줘.',coward:'저, 저는 말 안 할래요…'};
 const GOL={greedy:'감 왔다. 맞힌다!',safe:'둘 중 하나까진 좁혔습니다.',calc:'계산 끝났습니다.',bluff:'느낌이 왔어!',loyal:'정답이라 믿어요.',fox:'다들 늦었네.',coward:'마, 맞겠죠…?'};
 const ans=has=>has.length?`${has.map(c3Name).join('·')} 있어요.`:'하나도 없어요.';
@@ -109,7 +109,7 @@ LS.register({
   id:'cards3',title:'사라진 카드 3장',cat:'main',players:5,range:[3,6],
   sim(R,players){const S=c3New(R,players);while(!c3Over(S)){c3Turn(S,S.turn);c3Next(S)}
     return{order:c3Rank(S),score:Object.fromEntries(S.P.map(p=>[p.id,p.pts]))}},
-  desc:'숨은 카드 3장을 질문을 주고받으며 맞혀요. 질문 하나 받으면 하나 답해 줘야 해요.',
+  desc:'사라진 카드 3장을 질문을 주고받으며 맞혀요. 질문을 받아 주면 하나 되물을 수 있어요.',
   goal:"사라진 카드 3장을 먼저 맞히기",core:["내 차례엔 한 사람에게 카드 3장을 짚어 \"이 중 가진 건?\" 하고 물어요.","질문받은 사람은 답해 주고 나에게 하나 되물을 수 있어요.","알겠으면 \"맞히기\". 먼저 맞힐수록 점수가 크고, 틀리면 −5점."],
   rules:`<ol><li>해·달·별 × 1~5, 카드 15장. 무늬마다 한 장씩 <b>3장이 사라졌어요</b>. 나머지는 나눠 갖고, 남는 카드는 공개해요.</li>
 <li>내 차례엔 한 사람을 골라 <b>카드 3장</b>을 짚고 "이 중 가진 카드는?" 하고 물어요.</li>
@@ -118,7 +118,7 @@ LS.register({
 <li>질문 대신 <b>맞히기</b>를 선언할 수 있어요. 먼저 맞힐수록 10·7·5·3·2점. 틀리면 −5점.</li>
 <li>맞힌 사람은 패를 공개하고 일어나요. 10바퀴가 지나거나 한 명만 남으면 끝, 점수 1위가 이겨요.</li></ol>`,
   intro:{kick:'GAME 06',slides:[
-    {art:`<div class="tcard"><div class="kick">GAME 06</div><div class="tt serif">사라진 카드 3장</div><div class="ts">MAIN MATCH · 참가자 5인</div><div class="ln2"></div></div>`,line:'여섯 번째 게임을 소개하겠습니다.'},
+    {art:`<div class="tcard"><div class="kick">GAME 06</div><div class="tt serif">사라진 카드 3장</div><div class="ts">MAIN GAME · 참가자 5인</div><div class="ln2"></div></div>`,line:'여섯 번째 게임을 소개하겠습니다.'},
     {art:`<div class="cards3-deck">${C3_ALL.map((c,i)=>cardEl(c).replace('style="','style="animation-delay:'+i*40+'ms;')).join('')}</div>`,
      line:'해, 달, 별 세 무늬에 숫자 1부터 5까지. 카드는 모두 열다섯 장입니다.',memo:'이 중 무늬마다 한 장씩, 세 장이 사라졌습니다.'},
     {art:`<div class="tlw"><div class="cards3-hide">${[0,1,2].map(s=>`<span class="cards3-k cards3-back" style="--s:${SC[s]}">${C3_SUIT[s]}<b>?</b></span>`).join('')}</div><div class="tlb">나머지 12장은 모두에게 똑같이 나눕니다</div></div>`,
@@ -127,9 +127,7 @@ LS.register({
      line:'질문은 거래입니다. 카드 세 장을 짚어 그중 가진 카드를 묻고, 상대도 하나 되묻습니다.',memo:'답은 늘 참이며 게임이 대신 답합니다. 거래를 거절할 수도 있습니다.'},
     {art:`<div class="tlw"><div class="cards3-hide">${[2,8,11].map(c=>cardEl(c,'cards3-ok')).join('')}</div><div class="tl"><span>+10</span><span>+7</span><span>+5</span><span>…</span></div><div class="tlb">틀리면 −5점</div></div>`,
      line:'내 차례에 질문 대신 맞히기를 선언할 수 있습니다. 먼저 맞힐수록 점수가 큽니다.',memo:'맞힌 사람은 패를 공개하고 자리에서 일어납니다.'},
-    {art:`<div class="tlw"><div class="tl"><span>10바퀴</span>또는<span>한 명 남음</span></div><div class="tlb">= 끝 · 점수 1위가 승리</div></div>`,
-     line:'열 바퀴가 지나거나 한 명만 남으면 끝납니다. 점수가 가장 높은 사람이 1위입니다.',memo:'메모장에는 확실한 것만 자동으로 표시됩니다.'},
-    {art:`<div class="tlw"><div class="castrow">${CAST.map(p=>mono(p)).join('')}</div><div class="kick">PLAYERS 5</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
+    {art:`<div class="tlw"><div class="castrow">${CAST.map(p=>mono(p)).join('')}</div><div class="kick">PLAYERS 5</div></div>`,line:'열 바퀴가 지나거나 한 명만 남으면 끝납니다. 그럼, 게임을 시작하겠습니다.',memo:'메모장에는 확실한 것만 자동으로 표시됩니다.'},
   ]},
   css:`/* 12-06 UI 최적화: 11px 미만 글씨를 11px로 */
 .cards3-k{display:inline-flex;align-items:baseline;gap:1px;font-size:12px;font-weight:800;color:var(--s);border:1px solid var(--s);border-radius:6px;padding:0 4px;margin:0 1px;line-height:18px;background:#15151a;animation:fin .4s backwards}

@@ -86,7 +86,7 @@ LS.register({
 <li>1등이 동점이면 아무도 못 가져가고 보물은 <b>다음 상자에 더해져요</b>.</li>
 <li>끝나면 <b>보물 + 남은 칩</b>이 가장 많은 사람이 1위예요.</li></ol>`,
   intro:{kick:'GAME 02',slides:[
-    {art:`<div class="tcard"><div class="kick">GAME 02</div><div class="tt serif">눈치 경매</div><div class="ts">MAIN MATCH · 참가자 8인</div><div class="ln2"></div></div>`,line:'두 번째 게임을 소개하겠습니다.'},
+    {art:`<div class="tcard"><div class="kick">GAME 02</div><div class="tt serif">눈치 경매</div><div class="ts">MAIN GAME · 참가자 8인</div><div class="ln2"></div></div>`,line:'두 번째 게임을 소개하겠습니다.'},
     {art:`<div class="auction-strip big">${[7,4,11,5,9,3].map((v,i)=>`<div class="auction-bx" style="animation-delay:${i*80}ms">${BOX()}<b>+${v}</b></div>`).join('')}</div>`,
      line:'상자 여섯 개가 차례로 경매에 오릅니다. 모두 칩 15개로 시작합니다.',memo:'상자의 숫자만큼 보물 점수를 받습니다.'},
     {art:`<div class="auction-demo">${['gold','fox','salt'].map(id=>{const p=BOTS.find(b=>b.id===id);return`<div>${mono(p)}<span class="auction-env">?</span></div>`}).join('')}</div>`,
@@ -95,8 +95,6 @@ LS.register({
      line:'1등이 낸 칩은 은행이 아니라 2등에게 넘어갑니다.',memo:'2등이 여럿이면 똑같이 나눕니다. 1등을 노릴지, 2등을 노릴지.'},
     {art:`<div class="auction-carry"><div class="auction-bx dim"><b>+7</b><i>동점</i></div><div class="auction-arrow">→</div><div class="auction-bx on"><b>+11</b><i>7 + 4</i></div></div>`,
      line:'1등이 동점이면 아무도 못 가져가고, 보물은 다음 상자에 더해집니다.'},
-    {art:`<div class="tlw"><div class="tl"><span>보물</span>+<span>남은 칩</span></div><div class="tlb">= 내 점수</div></div>`,
-     line:'끝나면 보물과 남은 칩을 더해, 가장 많은 사람이 1위입니다.'},
     {art:`<div class="tlw"><div class="castrow">${CAST.map(p=>mono(p)).join('')}</div><div class="kick">PLAYERS 8</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
   ]},
   css:`/* 12-06 UI 최적화: 11px 미만 글씨를 11px로 */
@@ -151,7 +149,7 @@ LS.register({
       return`<div class="${cls}">${BOX()}<b>+${v}</b>${sub}</div>`}).join('')};
     const drawPs=(r)=>{ps.innerHTML=S.P.map(p=>{const q=info(p.id);let cls='auction-p'+(p.me?' auction-me':''),bd='';
       if(r){const b=r.bids.find(x=>x.id===p.id).b;bd=`<span class="bd">${b}</span>`;if(r.winner===p.id)cls+=' auction-win';else if(r.to.includes(p.id))cls+=' auction-two'}
-      return`<div class="${cls}">${bd}${mono(q,1)}<div class="nm">${esc(q.name)}</div><div class="st">칩 <b>${p.chips}</b><br>보물 <b>${p.tre}</b></div></div>`}).join('')};
+      return`<div class="${cls}">${bd}${mono(q,1)}<div class="nm">${esc(q.name)}</div><div class="st">${ctx.ico('chip',null,'칩')} <b>${p.chips}</b><br>${ctx.ico('gem',null,'보물')} <b>${p.tre}</b></div></div>`}).join('')};
     drawStrip();drawPs();
     ctx.card({kick:'GAME 02',big:'눈치 경매',sm:`상자 ${AU_ROUNDS}개 · 칩 ${AU_START}개로 시작`});
     await ctx.wait(1900);
@@ -167,7 +165,7 @@ LS.register({
       if(ctx.auto){await ctx.wait(100);mine=auBotBid(S,{...me,type:me.type||'calc'})}
       else mine=await ctx.input(res=>{
         let b=Math.min(me.chips,Math.round(V*.5));
-        bidBox.innerHTML=`<div class="auction-bid"><button class="auction-pm" data-d="-1" aria-label="1칩 빼기">−</button><div><b class="auction-v"></b><small>입찰 칩 · 가진 칩 ${me.chips}</small></div><button class="auction-pm" data-d="1" aria-label="1칩 더하기">+</button></div><div class="auction-q"><button data-q="0">0칩</button><button data-q="h">절반</button><button data-q="a">전부</button></div><div class="auction-tip">1등은 상자를, 2등은 1등이 낸 칩을 받아요</div>`;
+        bidBox.innerHTML=`<div class="auction-bid"><button class="auction-pm" data-d="-1" aria-label="1칩 빼기">−</button><div><b class="auction-v"></b><small>입찰 칩 · 가진 ${ctx.ico('chip',null,'칩')} ${me.chips}</small></div><button class="auction-pm" data-d="1" aria-label="1칩 더하기">+</button></div><div class="auction-q"><button data-q="0">0칩</button><button data-q="h">절반</button><button data-q="a">전부</button></div><div class="auction-tip">1등은 상자를, 2등은 1등이 낸 칩을 받아요</div>`;
         const draw=()=>{bidBox.querySelector('.auction-v').textContent=b;const [m,p]=bidBox.querySelectorAll('.auction-pm');m.disabled=b<=0;p.disabled=b>=me.chips};
         bidBox.onclick=e=>{const t=e.target.closest('button');if(!t)return;
           if(t.dataset.d)b+=+t.dataset.d;else if(t.dataset.q)b=t.dataset.q==='0'?0:t.dataset.q==='h'?Math.floor(me.chips/2):me.chips;
@@ -189,7 +187,7 @@ LS.register({
         ctx.flash('낙찰',r.winner==='me'?'good':'',`${NM(r.winner)} · 칩 ${r.pay}개`);await ctx.wait(600);
         await line(null,`${jo(NM(r.winner),'이','가')} 칩 ${r.pay}개로 보물 ${r.V}개를 가져갑니다.`);
         if(r.to.length)await line(null,`낸 칩은 2등 ${r.to.map(NM).join(', ')}에게 갑니다.`+(r.to.length>1?` ${r.each}개씩 나눕니다.`:''));
-        else await line(null,'2등이 없어 칩은 금고로 들어갑니다.');
+        else await line(null,'2등이 없어 칩은 은행으로 들어갑니다.');
       }
       if(ctx.auto)await ctx.wait(100);
       else await ctx.input(res=>{ctx.bar.innerHTML=`<button class="btn">${S.round<AU_ROUNDS?'다음 상자':'결과 보기'}</button>`;ctx.bar.firstChild.onclick=()=>res()});

@@ -150,9 +150,7 @@ LS.register({
      line:'여는 사람은 상자를 하나씩 열어 칩을 모읍니다. 언제든 멈추고 챙길 수 있습니다.'},
     {art:`<div class="tlw">${MINI({ok:[0,2],x:4})}<div class="tlb bomb-red">폭탄! 모은 칩 7개가 사라집니다</div></div>`,
      line:'폭탄을 열면 그 세트에 모은 칩을 모두 잃습니다.',memo:'세트가 끝나면 폭탄 자리와 힌트의 참·거짓을 공개합니다.'},
-    {art:`<div class="tlw"><div class="tl"><span>숨기기</span>⇄<span>열기</span></div><div class="tlb">${BX_SETS}세트 · 칩이 많은 사람이 승리</div></div>`,
-     line:`역할을 바꿔 가며 ${BX_SETS}세트. 칩을 더 많이 모은 사람이 이깁니다.`,memo:'상대가 언제 참말을 하는지, 어디까지 여는지 기억해 두십시오.'},
-    {art:`<div class="tlw"><div class="castrow">${mono(CAST[0])}<span class="bomb-vs">VS</span>${mono(CAST[5])}</div><div class="kick">1 : 1</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
+    {art:`<div class="tlw"><div class="castrow">${mono(CAST[0])}<span class="bomb-vs">VS</span>${mono(CAST[5])}</div><div class="kick">1 : 1</div></div>`,line:`역할을 바꿔 가며 ${BX_SETS}세트를 합니다. 그럼, 게임을 시작하겠습니다.`,memo:'상대가 언제 참말을 하는지, 어디까지 여는지 기억해 두십시오.'},
   ]},
   css:`/* 12-06 UI 최적화: 11px 미만 글씨를 11px로 */
 .bomb-sc{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;margin-bottom:8px}
@@ -199,17 +197,17 @@ LS.register({
     const q=s=>ctx.body.querySelector(s),grid=q('.bomb-grid'),pick=q('.bomb-pick'),guide=q('.bomb-guide'),hintEl=q('.bomb-hint'),[roleEl,bankEl]=q('.bomb-info').children;
     const line=async(id,t)=>{ctx.say(id,t);await ctx.wait(900+40*t.length)}; // 다음 줄까지 읽을 시간
     let M=null,sel=null,selH=null,boomAt=-1;
-    const drawSc=()=>{q('.bomb-sc').innerHTML=[me,null,op].map(p=>p?`<div class="bomb-pl${p.me?' bomb-me':''}">${mono(p.me?mi:oi,1)}<div><b>${esc((p.me?mi:oi).name)}</b><span>폭탄 ${p.booms}번</span></div><em>${p.chips}</em></div>`:'<span class="bomb-vs">VS</span>').join('')};
+    const drawSc=()=>{q('.bomb-sc').innerHTML=[me,null,op].map(p=>p?`<div class="bomb-pl${p.me?' bomb-me':''}">${mono(p.me?mi:oi,1)}<div><b>${esc((p.me?mi:oi).name)}</b><span>${ctx.ico('bomb',null,'폭탄')} ${p.booms}번</span></div><em>${p.chips}</em></div>`:'<span class="bomb-vs">VS</span>').join('')};
     const drawInfo=()=>{const iHide=M.hider===me;
       roleEl.textContent=iHide?`당신이 숨기고 ${jo(oi.name,'이','가')} 엽니다`:`${jo(oi.name,'이','가')} 숨기고 당신이 엽니다`;
-      bankEl.innerHTML=`모은 칩 <b>${M.bank}</b>`};
-    const drawHint=()=>{if(M.hint==null){hintEl.className='bomb-hint bomb-idle';hintEl.textContent=M.hider===me?'폭탄과 힌트를 정하십시오.':'힌트를 기다리는 중…';return}
+      bankEl.innerHTML=`모은 ${ctx.ico('chip',null,'칩')} <b>${M.bank}</b>`};
+    const drawHint=()=>{if(M.hint==null){hintEl.className='bomb-hint bomb-idle';hintEl.textContent=M.hider===me?'폭탄과 힌트를 정하세요.':'힌트를 기다리는 중…';return}
       hintEl.className='bomb-hint';hintEl.innerHTML=`<small>HINT</small><span>폭탄은 ${esc(BX_LN[M.hint])}에 있습니다</span>`};
     // mode: 'hide'=내가 폭탄 고르기, 'open'=내가 열기, 그 밖=보기만
     const drawGrid=mode=>{const hl=mode==='hide'?(selH!=null?BX_LINES[selH]:[]):M.hint!=null?BX_LINES[M.hint]:[];
       grid.innerHTML=M.vals.map((v,i)=>{const op_=M.open.includes(i),isB=M.bomb===i||(mode==='hide'&&sel===i),bx=!!M.res&&M.bomb===i;
         const cls=bx?' bomb-x':op_?' bomb-ok':'';const on=(mode==='hide')||(mode==='open'&&!op_);
-        return`<button class="bomb-b${cls}${!bx&&!op_&&hl.includes(i)?' bomb-hl':''}${mode==='hide'&&sel===i?' bomb-sel':''}${i===boomAt?' bomb-boom':''}" data-i="${i}"${on?'':' disabled'} aria-label="칩 ${v}개 상자${op_?', 열림':''}">${bx?BOMB:`<b>${v}</b><small>칩</small>`}${!bx&&isB&&M.hider===me?`<i>${BOMB}</i>`:''}</button>`}).join('')};
+        return`<button class="bomb-b${cls}${!bx&&!op_&&hl.includes(i)?' bomb-hl':''}${mode==='hide'&&sel===i?' bomb-sel':''}${i===boomAt?' bomb-boom':''}" data-i="${i}"${on?'':' disabled'} aria-label="칩 ${v}개 상자${op_?', 열림':''}">${bx?BOMB:`<b>${v}</b><small>${ctx.ico('chip',null,'칩')}</small>`}${!bx&&isB&&M.hider===me?`<i>${BOMB}</i>`:''}</button>`}).join('')};
     const drawPick=on=>{pick.innerHTML=on?BX_LN.map((t,k)=>{const tr=sel!=null?BX_LINES[k].includes(sel):null;
       return`<button class="bomb-l" data-l="${k}" aria-pressed="${selH===k}">${esc(t)}<small class="${tr==null?'':tr?'bomb-t':'bomb-f'}">${tr==null?'':tr?'참말':'거짓말'}</small></button>`}).join(''):''};
     const draw=mode=>{drawSc();drawInfo();drawHint();drawGrid(mode)};
@@ -225,11 +223,11 @@ LS.register({
       if(iHide&&ctx.auto){await ctx.wait(150);h=bxBotHide(S,M,{...me,type:me.type||'calc'})}
       else if(iHide){
         h=await ctx.input(res=>{
-          ctx.hint('폭탄 자리와 힌트 줄을 고르십시오.');
+          ctx.hint('폭탄 자리와 힌트 줄을 고르세요.');
           ctx.bar.innerHTML='<button class="btn" disabled></button>';const go=ctx.bar.firstChild;
           const upd=()=>{drawGrid('hide');drawPick(true);go.disabled=sel==null||selH==null;
             go.textContent=sel==null?'폭탄 넣을 상자를 고르세요':selH==null?'힌트 줄을 고르세요':'이대로 숨기기';
-            guide.textContent=sel==null?'① 폭탄을 넣을 상자를 누르십시오.':'② 힌트로 말할 줄을 고르십시오. 거짓말도 됩니다.'};
+            guide.textContent=sel==null?'① 폭탄을 넣을 상자를 누르세요.':'② 힌트로 말할 줄을 고르세요. 거짓말도 돼요.'};
           grid.onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const i=+b.dataset.i;if(bxOk(i,9)){sel=i;upd()}};
           pick.onclick=e=>{const b=e.target.closest('button');if(!b)return;const l=+b.dataset.l;if(bxOk(l,6)){selH=l;upd()}};
           go.onclick=()=>{if(bxOk(sel,9)&&bxOk(selH,6))res({bomb:sel,hint:selH})};
@@ -246,8 +244,8 @@ LS.register({
         if(!iHide&&ctx.auto){await ctx.wait(120);i=bxBotOpen(S,M,{...me,type:me.type||'calc'})}
         else if(!iHide){
           i=await ctx.input(res=>{
-            ctx.hint('열 상자를 누르거나 멈추십시오.');
-            guide.textContent=M.bank?`더 열거나, 멈추고 칩 ${M.bank}개를 챙기십시오.`:'열 상자를 누르십시오. 폭탄이면 모은 칩을 잃습니다.';
+            ctx.hint('열 상자를 누르거나 멈추세요.');
+            guide.textContent=M.bank?`더 열거나, 멈추고 칩 ${M.bank}개를 챙기세요.`:'열 상자를 누르세요. 폭탄이면 모은 칩을 잃어요.';
             drawGrid('open');
             ctx.bar.innerHTML=`<button class="btn ghost">${M.bank?`멈추고 칩 ${M.bank}개 챙기기`:'멈추기'}</button>`;
             grid.onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const x=+b.dataset.i;if(bxOk(x,9)&&!M.open.includes(x))res(x)};

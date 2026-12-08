@@ -122,7 +122,7 @@ function paReview(S,nm,anns=[]){
   const L=[`이번 판은 ${S.rounds}라운드(6~8 중 비밀)`],A=a=>a==='t'?'혼자':'나눔';
   for(const x of S.hist){const st=new Set(x.str.map(p=>p.join())),items=x.pairs.map(([a,b])=>`${st.has([a,b].join())?'낯선 ':''}${nm(a)}·${nm(b)} ${A(x.act[a])}/${A(x.act[b])}`);
     const lie=(anns[x.k-1]||[]).filter(a=>a.tgt&&x.pick[a.id]!==a.tgt).map(a=>`${nm(a.id)}(${nm(a.tgt)}라더니 ${x.pick[a.id]?nm(x.pick[a.id]):'안 고름'})`);
-    let cur=`${x.k}R`;for(const it of[...(items.length?items:['짝 없음']),...(lie.length?['말 거짓:',...lie]:[])]){if((cur+' '+it).length>60){L.push(cur);cur='   '+it}else cur+=' '+it}L.push(cur)}
+    let cur=`${x.k}R`;for(const it of[...(items.length?items:['짝 없음']),...(lie.length?['거짓말:',...lie]:[])]){if((cur+' '+it).length>60){L.push(cur);cur='   '+it}else cur+=' '+it}L.push(cur)}
   return L.slice(0,40);
 }
 const EXPORT={PA_START,paReview,PA_MIN,PA_MAX,PA_CLEAN,PA_CUP,PA_HURT,PA_BOTH,paOut,paPay,paNew,paGet,paTrust,paFuture,paFixPick,paFixAct,paMatch,paLead,paPickBot,paRival,paActBot,paBotPicks,paPlay,paEnd,paCmp,paRank,paBotActs,paSim};
@@ -135,7 +135,7 @@ const PA_SAY={
   ann:{loyal:'{n}, 저랑 약속해요.',coward:'저, {n} 고를게요…',safe:'{n}, 기록이 깨끗하네요.',calc:'계산상 {n이} 맞습니다.',greedy:'{n}, 나랑 나눠요. 진짜로.',fox:'{n}, 날 믿어도 돼요.',bluff:'난 {n} 고른다! 아마도.'},
   rest:'이번엔 쉬겠습니다.',
   hurt:{loyal:'잊지 않을게요.',coward:'흑, 믿었는데요…',safe:'역시 조심했어야 했어요.',calc:'기록해 두겠습니다.',greedy:'감히 나를?',fox:'흥, 다음엔 내 차례.',bluff:'괜찮아, 다 계획이야!'},
-  took:{greedy:'잔은 먼저 든 사람 거지.',fox:'미안, 1등은 견제해야죠.',bluff:'하하, 농담 아니었어!',calc:'지금이 맞는 때였습니다.',safe:'먼저 지킨 겁니다.',loyal:'받은 대로 돌려드렸어요.',coward:'저, 저도 모르게…'},
+  took:{greedy:'잔은 먼저 든 사람 거지.',fox:'미안, 1등은 견제해야지.',bluff:'하하, 농담 아니었어!',calc:'지금이 맞는 때였습니다.',safe:'먼저 지킨 겁니다.',loyal:'받은 대로 돌려드렸어요.',coward:'저, 저도 모르게…'},
   kept:{loyal:'약속은 지켰어요.',coward:'다행이다…',safe:'안전하게 한 잔.',calc:'예상대로입니다.',greedy:'이번만 나눈 거야.',fox:'좋아, 아직은 친구.',bluff:'봤지? 난 믿을 만해!'},
 };
 const paSg=n=>n>0?'+'+n:n<0?'−'+(-n):'0';
@@ -163,9 +163,7 @@ LS.register({
      line:'약속 짝이 둘 다 나누면 3칩씩. 한쪽만 혼자 마시면 그쪽이 5칩, 나눈 쪽은 1칩입니다.',memo:'둘 다 혼자 마시면 2칩씩 잃습니다. 낯선 잔은 1칩 작습니다(나누면 2칩, 혼자 4칩).'},
     {art:`<div class="pact-demo pact-row2"><div class="pact-p pact-dp">${mono(paBot('loyal'))}<div class="pact-nm">${esc(paBot('loyal').name)}</div><div class="pact-c"><b>19</b>칩</div><div class="pact-rec"><span>지킴 <b class="pact-k">3</b></span><span>배신 <b>0</b></span></div></div><div class="pact-p pact-dp" style="animation-delay:.15s">${mono(paBot('fox'))}<div class="pact-nm">${esc(paBot('fox').name)}</div><div class="pact-c"><b>17</b>칩</div><div class="pact-rec"><span>지킴 <b class="pact-k">2</b></span><span>배신 <b class="pact-bd">1</b></span></div></div></div>`,
      line:'누가 누구를 골랐는지, 누가 혼자 마셨는지 모두 공개됩니다.',memo:'방금 혼자 마신 사람은 다음 라운드에 낯선 잔에 끼지 못합니다. 서로 골라 줘야 짝이 됩니다.'},
-    {art:`<div class="tlw"><div class="tl"><span>${PA_MIN}~${PA_MAX}라운드</span>›<span>끝은 비밀</span></div><div class="tlb">끝까지 배신 0번 → +${PA_CLEAN}칩</div></div>`,
-     line:'라운드는 여섯에서 여덟 사이. 언제 끝날지는 알려 드리지 않습니다.',memo:`끝까지 배신이 0번인 사람은 칩 ${PA_CLEAN}개를 더 받습니다. 모두 칩 ${PA_START}개로 시작합니다.`},
-    {art:`<div class="tlw"><div class="castrow">${CAST.map(p=>mono(p)).join('')}</div><div class="kick">PLAYERS 8</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
+    {art:`<div class="tlw"><div class="castrow">${CAST.map(p=>mono(p)).join('')}</div><div class="kick">PLAYERS 8</div></div>`,line:'라운드는 여섯에서 여덟 사이, 언제 끝날지는 비밀입니다. 그럼, 게임을 시작하겠습니다.',memo:`끝까지 배신이 0번인 사람은 칩 ${PA_CLEAN}개를 더 받습니다. 모두 칩 ${PA_START}개로 시작합니다.`},
   ]},
   css:`.pact-top{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:7px 10px;margin:2px 0 10px;font-size:13px;min-height:46px;background:linear-gradient(180deg,rgba(236,210,154,.07),rgba(236,210,154,0))}
 .pact-top svg{width:22px;height:22px;flex:none}
@@ -225,12 +223,12 @@ button.pact-p{border-color:var(--line)}
     const tag=id=>id==='me'&&info(id).name==='나'?'당신':info(id).name+' 님'; // 봇이 부르는 이름
     const line=async(id,t)=>{ctx.say(id,t);await ctx.wait(900+t.length*40)}; // 읽을 틈: 0.9초 + 글자당 0.04초
     const head=(html,right)=>{top.innerHTML=`${PA_IC}<div>${html}</div>${right!=null?`<div class="pact-r">${right}</div>`:''}`};
-    const myChips=()=>`내 칩<br><b>${me.chips}</b>`;
+    const myChips=()=>`내 ${ctx.ico('chip',null,'칩')}<br><b>${me.chips}</b>`;
     // 얼굴 칸: o.to=고른 사람(짝 못 됨), o.badge=[글, 클래스], o.solo=짝 없음(흐리게), o.off=방금 짝(못 고름)
     const card=(p,o={})=>{const q=info(p.id),btn=o.pickable&&!p.me&&!o.off;if(o.off)o={...o,badge:['방금 짝','pact-am']};else if(o.pk&&paOut(S,p))o={...o,badge:['낯선 잔 ✕','pact-am']};
       let bd='';if(o.to)bd+=`<span class="pact-to">→${mono(info(o.to),1)}</span>`;if(o.badge)bd+=`<span class="pact-a ${o.badge[1]}">${o.badge[0]}</span>`;
       const cls='pact-p'+(p.me?' pact-me':'')+(o.sel===p.id?' pact-sel':'')+(o.solo?' pact-solo':'')+(o.off?' pact-off':'');
-      const inner=`${bd}${mono(q)}<div class="pact-nm">${esc(q.name)}</div><div class="pact-c"><b>${p.chips}</b>칩</div><div class="pact-rec"><span>지킴 <b class="pact-k">${p.kept}</b></span><span>배신 <b class="${p.bet?'pact-bd':''}">${p.bet}</b></span></div>`;
+      const inner=`${bd}${mono(q)}<div class="pact-nm">${esc(q.name)}</div><div class="pact-c">${ctx.ico('chip',null,'칩')} <b>${p.chips}</b></div><div class="pact-rec"><span>지킴 <b class="pact-k">${p.kept}</b></span><span>배신 <b class="${p.bet?'pact-bd':''}">${p.bet}</b></span></div>`;
       return btn?`<button class="${cls}" data-pa="${esc(p.id)}" aria-label="${esc(q.name)} 고르기">${inner}</button>`:`<div class="${cls}">${inner}</div>`};
     // 고르기: {pk, sel, pickable, prev=지난 라운드 고름(→)} · 짝 공개: {pairs=약속 짝, str=낯선 잔, pick} · 잔 공개: {pairs, str, pick, r} · 끝: {pairs:[], bonus}
     const draw=(o={})=>{
@@ -283,7 +281,7 @@ button.pact-p{border-color:var(--line)}
         if(mp){
           if(ctx.auto){await ctx.wait(100);act.me=paActBot(S,me,pq,mst)}
           else act.me=await ctx.input(res=>{
-            ctx.hint(`${mst?'낯선 잔':'약속 잔'}을 고르세요. 둘 다 나누면 ${cup}칩씩. 혼자 마시면 더 받지만 다음 라운드 낯선 잔에 못 껴요.`);
+            ctx.hint(`나눌지 혼자 마실지 고르세요. 둘 다 나누면 ${cup}칩씩. 혼자 마시면 더 받지만 다음 라운드 낯선 잔에 못 껴요.`);
             ctx.bar.innerHTML=`<button class="btn ghost pact-bar">혼자 마시기<small>+${cup+2} 또는 −${PA_BOTH}</small></button><button class="btn pact-bar">나누기<small>+${cup} 또는 +${PA_HURT}</small></button>`;
             ctx.bar.children[0].onclick=()=>res('t');ctx.bar.children[1].onclick=()=>res('s');
           });

@@ -135,7 +135,7 @@ function p21Sim(R,players){
 // 판 기록: 판마다 두 사람의 가진 카드(처음+갖기)·받은 카드(상대가 떠넘김)·엎은 카드(떠넘긴 대가). N(id)=보일 이름
 function p21Review(S,N){
   const nm=S.P.map(p=>N(p.id)),vw=t=>[...t].reduce((a,c)=>a+(c>'ÿ'?2:1),0),W=Math.max(...nm.map(vw)),pad=t=>t+' '.repeat(W-vw(t));
-  const o=['가진=처음·갖은 카드 · 받은=상대가 떠넘김 · 엎은=떠넘긴 대가'];
+  const o=['가진=처음 카드+가져간 카드 · 받은=상대가 떠넘김 · 엎은=떠넘긴 대가'];
   S.hist.forEach((r,k)=>{
     o.push(`${k+1}판 ${nm[0]} ${r.t[0]} : ${nm[1]} ${r.t[1]} → ${r.w?N(r.w)+' 승':'무승부'}`);
     nm.forEach((n,i)=>o.push(`  ${pad(n)} 가진 ${r.own[i].join(' ')}${r.got[i].length?' · 받은 '+r.got[i].join(' '):''}${r.blind[i].length?' · 엎은 '+r.blind[i].join(' '):''}`))});
@@ -183,8 +183,6 @@ LS.register({
      line:'떠넘긴 카드는 엎어서 줍니다. 받은 사람은 숫자를 모릅니다.',memo:'대신 떠넘긴 사람도 다음 카드 한 장을 엎어서 받습니다.'},
     {art:`<div class="tlw"><div class="tl"><span>멈추기</span>›<span>더 안 받음</span></div><div class="tlb">둘 다 멈추면 모두 공개</div></div>`,
      line:'더 받고 싶지 않으면 멈추십시오. 멈춘 사람에게는 떠넘길 수 없습니다.',memo:'카드를 뽑는 대신 멈출 수 있습니다.'},
-    {art:`<div class="tlw"><div class="tl"><span>3판</span>›<span>먼저 이기면</span></div><div class="tlb">최종 승리</div></div>`,
-     line:'세 판을 먼저 이기는 쪽이 승리합니다.'},
     {art:`<div class="tlw"><div class="castrow">${mono(CAST[0])}<span class="pass21-vs">VS</span>${mono(CAST[4])}</div><div class="kick">1 : 1</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
   ]},
   css:`
@@ -256,8 +254,8 @@ LS.register({
           let a;
           if(ctx.auto){await ctx.wait(150);a=p21Bot(S,{...me,type:me.type||'calc'})}
           else a=await ctx.input(res=>{
-            msg=H.h[oi].stop?'상대는 멈췄습니다. <b>카드 뽑기</b> 또는 <b>멈추기</b>.':'<b>카드 뽑기</b>: 몰래 보고 갖거나 떠넘깁니다. <b>멈추기</b>: 더 받지 않습니다.';draw();
-            ctx.hint('카드를 뽑거나 멈추십시오. 멈추면 더는 떠넘겨 받지 않습니다.');
+            msg=H.h[oi].stop?'상대는 멈췄어요. <b>카드 뽑기</b> 또는 <b>멈추기</b>.':'<b>카드 뽑기</b>: 몰래 보고 갖거나 떠넘겨요. <b>멈추기</b>: 더 받지 않아요.';draw();
+            ctx.hint('카드를 뽑거나 멈추세요. 멈추면 더는 떠넘겨 받지 않아요.');
             ctx.bar.innerHTML='<button class="btn ghost">멈추기</button><button class="btn">카드 뽑기</button>';
             const[x,y]=ctx.bar.children;x.onclick=()=>res('stop');y.onclick=()=>res('draw');
           });
@@ -267,8 +265,8 @@ LS.register({
           let b;
           if(ctx.auto){msg=`뽑은 카드 <b>${c}</b>`;draw();await ctx.wait(150);b=p21Bot(S,{...me,type:me.type||'calc'})}
           else b=await ctx.input(res=>{
-            msg=can?`뽑은 카드는 <b>${c}</b>. 내가 가질까요, 떠넘길까요?`:`뽑은 카드는 <b>${c}</b>. 떠넘길 수 없어 가져야 합니다.`;draw();
-            ctx.hint(can?'떠넘기면 상대는 숫자를 모르고, 나는 다음 카드를 엎어서 받습니다.':'떠넘길 수 없습니다. 카드를 가지십시오.');
+            msg=can?`뽑은 카드는 <b>${c}</b>. 내가 가질까요, 떠넘길까요?`:`뽑은 카드는 <b>${c}</b>. 떠넘길 수 없어 가져야 해요.`;draw();
+            ctx.hint(can?'떠넘기면 상대는 숫자를 모르고, 나는 다음 카드를 엎어서 받아요.':'떠넘길 수 없어요. 카드를 가지세요.');
             ctx.bar.innerHTML=`<button class="btn ghost"${can?'':' disabled'}>${can?'떠넘기기':'떠넘기기 못 함'}</button><button class="btn">갖기</button>`;
             const[x,y]=ctx.bar.children;x.onclick=()=>{if(p21Can(S).pass)res('pass')};y.onclick=()=>res('keep');
           });
@@ -282,7 +280,7 @@ LS.register({
             const t=p21StopTell(S,op);p21Act(S,'stop');draw();
             await line(op.id,p21StopLine(op,t));await line(null,`${jo(on.name,'이','가')} 멈췄습니다. 이제 떠넘길 수 없습니다.`);continue;
           }
-          const c=p21Act(S,'draw');msg=`${esc(jo(on.name,'이','가'))} 뽑은 카드를 봅니다.`;draw();
+          const c=p21Act(S,'draw');msg=`${esc(jo(on.name,'이','가'))} 뽑은 카드를 봐요.`;draw();
           await ctx.wait(800);
           const b=p21Bot(S,op),tell=b==='pass'?p21Tell(op,c,S.R):null;
           p21Act(S,b);msg='';draw();

@@ -41,7 +41,7 @@ const pxLineOk=(n,st,clues,k)=>{const r=pxRuns(pxLines(n)[k].map(i=>st[i]));retu
 function pxCheck(n,clues,st){if(!Array.isArray(st)||st.length!==n*n||!st.every(v=>v===0||v===1||v===2))return false;return clues.every((c,k)=>pxLineOk(n,st,clues,k))}
 // 끝난 뒤 복기(글자 줄): 성공은 검산, 실패는 정답 그림(# 칠할 칸, . 빈칸)과 줄 힌트
 function pxReview(P,st,ok){const n=P.n,hs=c=>c.length?c.join(' '):'0';
-  if(ok)return[`가로 ${n}줄·세로 ${n}줄 힌트 모두 맞음 · 칠한 칸 ${st.filter(v=>v===1).length}개 ✓`];
+  if(ok)return[`가로 ${n}줄·세로 ${n}줄 숫자 모두 맞음 · 칠한 칸 ${st.filter(v=>v===1).length}개 ✓`];
   const w=Math.max(...P.clues.slice(0,n).map(c=>hs(c).length)),cc=P.clues.slice(n).map(c=>c.length?c:[0]),hh=Math.max(...cc.map(c=>c.length));
   return['정답 그림 · # 칠할 칸 · 숫자는 줄 힌트',...[...Array(hh).keys()].map(k=>(' '.repeat(w+3)+cc.map(c=>k<hh-c.length?' ':String(c[k-hh+c.length])).join(' ')).trimEnd()), // 세로 힌트는 칸 위에 세워서
     ...[...Array(n).keys()].map(r=>`${hs(P.clues[r]).padStart(w)} | `+[...Array(n).keys()].map(c=>P.sol[r*n+c]?'#':'.').join(' '))]}
@@ -61,18 +61,18 @@ LS.register({
   id:'pixel',title:'숫자 그림',cat:'puzzle',players:1,range:[1,1],
   sim:pxSim,
   desc:'줄 옆 숫자만큼 이어 칠해 숨은 그림을 완성해요.',
-  goal:"숫자 힌트대로 칠해 그림 완성하기",core:["줄 옆 숫자 = 그 줄에 이어서 칠할 칸 수예요.","숫자가 여럿이면 그 순서대로, 사이는 한 칸 이상 비워요.","가로·세로 힌트가 모두 맞으면 그림이 완성돼요."],
-  rules:`<ol><li>가로줄 왼쪽, 세로줄 위의 숫자는 그 줄에 <b>이어서 칠할 칸 수</b>입니다.</li>
-<li>숫자가 여럿이면 그 순서대로 칠하고, 묶음 사이는 <b>한 칸 이상</b> 비웁니다. 0은 빈 줄입니다.</li>
-<li>가로·세로 모든 줄의 숫자가 맞으면 완성입니다.</li>
-<li>'■ 칠하기'로 칸을 칠하고, '× 표시'로 빈칸이라고 적어 둡니다. 같은 칸을 다시 누르면 지워집니다.</li>
-<li>숫자가 다 맞은 줄은 힌트가 흐려집니다.</li>
+  goal:"숫자대로 칠해 그림 완성하기",core:["줄 옆 숫자 = 그 줄에 이어서 칠할 칸 수예요.","숫자가 여럿이면 그 순서대로, 사이는 한 칸 이상 비워요.","가로·세로 숫자가 모두 맞으면 그림이 완성돼요."],
+  rules:`<ol><li>가로줄 왼쪽, 세로줄 위의 숫자는 그 줄에 <b>이어서 칠할 칸 수</b>예요.</li>
+<li>숫자가 여럿이면 그 순서대로 칠하고, 묶음 사이는 <b>한 칸 이상</b> 비워요. 0은 빈 줄이에요.</li>
+<li>가로·세로 모든 줄의 숫자가 맞으면 완성이에요.</li>
+<li>'■ 칠하기'로 칸을 칠하고, '× 표시'로 빈칸이라고 적어 둬요. 같은 칸을 다시 누르면 지워져요.</li>
+<li>다 맞은 줄은 숫자가 흐려져요.</li>
 <li>제한 시간 <b>4분</b>, 힌트 <b>1번</b>(틀린 칸을 지우고 한 줄을 채워 줌).</li></ol>`,
   intro:{kick:'PUZZLE 09',slides:[
     {art:`<div class="tcard"><div class="kick">PUZZLE 09</div><div class="tt serif">숫자 그림</div><div class="ts">RETRY ROOM · 혼자 풀기</div><div class="ln2"></div></div>`,line:'재도전 방의 퍼즐, 숫자 그림을 소개하겠습니다.'},
     {art:demo(DG),line:'줄 옆의 숫자는 그 줄에 이어서 칠할 칸 수입니다.',memo:'가로줄은 왼쪽, 세로줄은 위에 숫자가 있습니다.'},
     {art:DROW,line:'숫자가 여럿이면 그 순서대로 칠하고, 사이는 한 칸 이상 비웁니다.',memo:'"3 1"은 3칸을 칠하고, 띄우고, 1칸을 칠한다는 뜻입니다.'},
-    {art:`<div class="tlw">${demo(DG.map((v,i)=>i<10?(v?1:2):0))}<div class="pixel-dmode"><i>■ 칠하기</i><i>× 표시</i></div></div>`,line:'아래 단추로 칠하기와 × 표시를 바꿔 가며 칸을 누르십시오.',memo:'×는 "여기는 빈칸"이라는 메모입니다. 다 맞은 줄은 힌트가 흐려집니다.'},
+    {art:`<div class="tlw">${demo(DG.map((v,i)=>i<10?(v?1:2):0))}<div class="pixel-dmode"><i>■ 칠하기</i><i>× 표시</i></div></div>`,line:'아래 단추로 칠하기와 × 표시를 바꿔 가며 칸을 누르십시오.',memo:'×는 "여기는 빈칸"이라는 메모입니다. 다 맞은 줄은 숫자가 흐려집니다.'},
     {art:`<div class="tlw"><div class="tl"><span>4:00</span>·<span>힌트 1번</span></div><div class="tlb">시간 안에 그림을 완성하면 재도전 성공</div></div>`,line:'4분 안에 모든 줄의 숫자를 맞추면 재도전 성공입니다.',memo:'힌트는 틀린 칸을 지우고 한 줄을 채워 줍니다.'},
     {art:demo(D0),line:'그럼, 게임을 시작하겠습니다.'},
   ]},
@@ -109,7 +109,7 @@ LS.register({
     const tick=()=>ctx.pill(mmss(left));
     const check=()=>{
       if(!pxCheck(n,P.clues,st)){const all=st.filter(v=>v===1).length===P.sol.filter(Boolean).length;
-        if(all&&!warned){warned=true;ctx.say(null,'칠한 칸 수는 맞지만 힌트와 다른 줄이 있습니다.')}else if(!all)warned=false;return}
+        if(all&&!warned){warned=true;ctx.say(null,'칠한 칸 수는 맞지만 숫자와 다른 줄이 있습니다.')}else if(!all)warned=false;return}
       over=true;lock=true;draw();bd.classList.remove('pixel-hot');bd.classList.add('pixel-win');fin(true)};
     const tapCell=i=>{if(lock||!(i>=0&&i<n*n))return;st[i]=st[i]===mode?0:mode;draw();check()};
     const setMode=m=>{if(lock||(m!==1&&m!==2))return;mode=m;draw()};

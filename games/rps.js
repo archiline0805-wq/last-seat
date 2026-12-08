@@ -156,7 +156,7 @@ LS.register({
       q('.rps-hs').innerHTML=`<div><span>${esc(O.name)}의 지난 판 <small>말한 손›낸 손</small></span><span>말대로 ${S.round-op.lie} · 거짓 ${op.lie}</span></div><div class="rps-cells">${
         Array.from({length:6},(x,k)=>{const h=hs[k];if(!h)return'<div class="rps-hc">·</div>';const d=h.d[1-mi],p=h.p[1-mi];return`<div class="rps-hc${p!==d?' rps-hl':''}">${ICON(d)}›${ICON(p)}</div>`}).join('')}</div>`};
     const pickHand=ph=>ctx.input(done=>{
-      ctx.hint(ph?'낼 손을 고르십시오. 말한 대로 이기면 2점, 거짓으로 이기면 1점입니다.':'말할 손을 고르십시오. 거짓말이어도 됩니다.');
+      ctx.hint(ph?'낼 손을 고르세요. 말한 대로 이기면 2점, 거짓으로 이기면 1점이에요.':'말할 손을 고르세요. 거짓말이어도 돼요.');
       ctx.bar.innerHTML=[0,1,2].map(x=>{const h=ph&&x===myD;return`<button class="btn rps-hb${h?'':' ghost'}" data-h="${x}" aria-label="${RP_N[x]} ${ph?'내기':'말하기'}">${ICON(x)}<b>${RP_N[x]}</b><small>${!ph?'이 손을 말하기':h?'말한 대로 · 2점':'거짓 · 1점'}</small></button>`}).join('');
       ctx.bar.onclick=e=>{const t=e.target.closest('button');if(!t)return;const x=+t.dataset.h;if(rpOk(x)){ctx.bar.onclick=null;done(x)}};
     });
@@ -168,12 +168,12 @@ LS.register({
     while(!S.over){
       const k=S.round+1;myD=myP=opD=opP=res=null;
       ctx.pill(`${k}판 · ${RP_GOAL}점 먼저`);ctx.picked(null);
-      drawAr('① 말할 손을 고르십시오<small>거짓말도 됩니다</small>');
+      drawAr('① 말할 손을 고르세요<small>거짓말도 돼요</small>');
       ctx.say(null,k===1?'첫 판입니다. 낼 손을 먼저 말하십시오.':`${k}번째 판입니다. 말할 손을 고르십시오.`);
       myD=ctx.auto?(await ctx.wait(150),rpBotDecl(S,{...me,type:me.type||'calc'})):await pickHand(0);
       drawAr();await waitOp();
       opD=rpBotDecl(S,op);rpDeclare(S,...two(myD,opD));ctx.bar.innerHTML='';
-      drawAr('② 낼 손을 고르십시오<small>말한 대로 이기면 2점</small>');ctx.picked(null);
+      drawAr('② 낼 손을 고르세요<small>말한 대로 이기면 2점</small>');ctx.picked(null);
       const dl=`선언 공개. 당신은 ${RP_N[myD]}, ${jo(O.name,'은','는')} ${RP_N[opD]}입니다.`;ctx.say(null,dl);
       if(ctx.R()<.6){await ctx.wait(900+40*dl.length);const L=LINES[op.type]||LINES.calc;ctx.say(op.id,L[Math.floor(ctx.R()*L.length)])}
       myP=ctx.auto?(await ctx.wait(150),rpBotPlay(S,{...me,type:me.type||'calc'})):await pickHand(1);

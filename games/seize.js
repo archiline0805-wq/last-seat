@@ -185,7 +185,7 @@ LS.register({
     const myMove=()=>ctx.input(resolve=>{
       const ms=szMoves(S,1);can=ms.map(m=>szDest(S.pos[1],m));sel=null;draw();
       ctx.bar.innerHTML='<button class="btn" disabled>갈 칸을 누르세요</button>';const go=ctx.bar.firstChild;
-      ctx.hint('빛나는 칸을 눌러 갈 곳을 고르세요. 내 칸을 누르면 제자리입니다.');
+      ctx.hint('빛나는 칸을 눌러 갈 곳을 고르세요. 내 칸을 누르면 제자리예요.');
       g.onclick=e=>{const t=e.target.closest('[data-i]');if(!t)return;const i=+t.dataset.i;if(!can.includes(i))return;sel=i;draw();
         go.disabled=false;go.textContent=i===S.pos[1]?'제자리에 있기':`${SZ_GO[ms[can.indexOf(i)]]} 가기`};
       go.onclick=()=>{if(sel==null||!can.includes(sel))return;const m=ms[can.indexOf(sel)];g.onclick=null;can=[];sel=null;ctx.bar.innerHTML='';resolve(m)};
@@ -212,7 +212,7 @@ LS.register({
       h.cap.forEach(c=>flips.add(c.i));draw();await ctx.wait(450);
       const mine=h.cap.find(c=>c.p===1),his=h.cap.find(c=>c.p===2);
       if(mine){myCaps++;if(mine.stole)mySteal++}if(h.bump)myBump++;
-      if(his&&his.stole)ctx.flash('빼앗김','bad',`${his.v}점 의자`);else if(mine&&mine.stole)ctx.flash('빼앗음','good',`${mine.v}점 의자`);else if(h.bump)ctx.flash('충돌','',`둘 다 제자리`);
+      if(his&&his.stole)ctx.flash('빼앗김','bad',`${his.v}점 의자`);else if(mine&&mine.stole)ctx.flash('빼앗음','good',`${mine.v}점 의자`);else if(h.bump)ctx.flash('부딪힘','',`둘 다 제자리`);
       const ln=[];
       if(h.bump)ln.push('부딪혔습니다. 둘 다 제자리로 돌아갑니다.');
       for(const c of h.cap)ln.push(`${sub(c.p)} ${c.v}점 의자를 ${c.stole?'빼앗았':'차지했'}습니다.`);

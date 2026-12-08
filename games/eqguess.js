@@ -17,18 +17,18 @@ function eqShape(s){
 function eqVal(s){
   const t=s.match(/\d+|[-+*/]/g);let acc=0,sign=1,cur=+t[0];
   for(let i=1;i<t.length;i+=2){const o=t[i],n=+t[i+1];
-    if(o==='*')cur*=n;else if(o==='/'){if(n===0||cur%n)return'나누어떨어지지 않습니다';cur/=n}
+    if(o==='*')cur*=n;else if(o==='/'){if(n===0||cur%n)return'나누어떨어지지 않아요';cur/=n}
     else{acc+=sign*cur;sign=o==='+'?1:-1;cur=n}}
   acc+=sign*cur;
-  return acc<0?'음수가 될 수 없습니다':acc;
+  return acc<0?'음수가 될 수 없어요':acc;
 }
 // 맞는 식이면 '', 아니면 이유
 function eqWhy(s){
-  if(typeof s!=='string'||s.length!==EQ_LEN)return'7칸을 모두 채우십시오';
-  if([...s].some(c=>!EQ_KEYS.includes(c)))return'쓸 수 없는 글자가 있습니다';
+  if(typeof s!=='string'||s.length!==EQ_LEN)return'7칸을 모두 채우세요';
+  if([...s].some(c=>!EQ_KEYS.includes(c)))return'쓸 수 없는 글자가 있어요';
   const p=s.split('=');if(p.length!==2)return"'='는 딱 하나여야 합니다";
   const w=eqShape(p[0])||eqShape(p[1]);if(w)return w;
-  const d=s.match(/\d/g);if(new Set(d).size!==d.length)return'같은 숫자는 한 번만 쓸 수 있습니다';
+  const d=s.match(/\d/g);if(new Set(d).size!==d.length)return'같은 숫자는 한 번만 쓸 수 있어요';
   const a=eqVal(p[0]),b=eqVal(p[1]);
   if(typeof a==='string')return a;if(typeof b==='string')return b;
   return a===b?'':`양쪽 값이 다릅니다(${jo(String(a),"과","와")} ${b})`;
@@ -147,9 +147,7 @@ LS.register({
      line:'칸마다 힌트가 켜집니다. 금색은 맞음, 금 테두리는 자리 다름, 흐린 칸은 없음입니다.',memo:'3은 정답에 있지만 자리가 다릅니다.'},
     {art:`<div class="tlw"><div class="tl"><span>먼저 맞힘</span>›<span>그 판 승리</span></div><div class="tlb">6번 안에 못 맞히면 마지막 맞음 칸이 많은 쪽</div></div>`,
      line:'먼저 맞히는 쪽이 그 판을 가져갑니다. 같은 라운드에 둘 다 맞히면 무승부입니다.'},
-    {art:`<div class="tlw"><div class="tl"><span>3판</span>›<span>2선승</span></div><div class="tlb">무승부 판은 다시 하지 않습니다</div></div>`,
-     line:'세 판 중 두 판을 먼저 이기면 승리합니다.',memo:'3판 뒤 같으면 모든 추측의 맞음 칸 합으로 가립니다.'},
-    {art:`<div class="tlw"><div class="castrow">${mono(CAST[0])}<span class="eqguess-vs">VS</span>${mono(CAST[3])}</div><div class="kick">1 : 1</div></div>`,line:'그럼, 게임을 시작하겠습니다.'},
+    {art:`<div class="tlw"><div class="castrow">${mono(CAST[0])}<span class="eqguess-vs">VS</span>${mono(CAST[3])}</div><div class="kick">1 : 1</div></div>`,line:'그럼, 게임을 시작하겠습니다.',memo:'3판 뒤 같으면 모든 추측의 맞음 칸 합으로 가립니다.'},
   ]},
   css:`.eqguess-top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:6px;align-items:center;margin-bottom:6px}
 .eqguess-pl{display:flex;align-items:center;gap:6px;border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:4px 7px;min-width:0}
@@ -212,7 +210,7 @@ LS.register({
         key('*','곱하기')+key('/','나누기')+key('=','같다')+`<button data-c="del" class="eqguess-del" aria-label="한 칸 지우기"${mode&&typed?'':' disabled'}>⌫ 지우기</button>`};
     const sync=()=>{const m=q('.eqguess-msg'),w=typed.length===EQ_LEN?eqWhy(typed):null,go=ctx.bar.querySelector('.eqguess-go');
       m.className='eqguess-msg'+(w?' eqguess-bad':w===''?' eqguess-ok':'');
-      m.textContent=!mode?'':w===null?(typed?`${typed.length}/${EQ_LEN}칸`:mode==='set'?'숫자○숫자=숫자○숫자 · 숫자 넷은 모두 달라요':'자판으로 상대 정답을 추측해 7칸을 넣으세요'):w||'맞는 식입니다';
+      m.textContent=!mode?'':w===null?(typed?`${typed.length}/${EQ_LEN}칸`:mode==='set'?'숫자○숫자=숫자○숫자 · 숫자 넷은 모두 달라요':'자판으로 상대 정답을 추측해 7칸을 넣으세요'):w||'맞는 식이에요';
       if(go){go.disabled=w!=='';go.textContent=w===''?(mode==='set'?'이 식을 정답으로':'이 식으로 추측'):w?'맞지 않는 식':`${typed.length}/${EQ_LEN}칸`}};
     const draw=()=>{drawTop();drawSec();drawBd();drawKp();sync()};
     q('.eqguess-kp').onclick=e=>{const t=e.target.closest('button');if(!t||t.disabled||!mode)return;const c=t.dataset.c;
@@ -230,7 +228,7 @@ LS.register({
     await ctx.wait(1900);
     while(!S.over){
       const n=S.set+1;showOp=false;
-      ctx.pill(`${n}판 · 정답`);ctx.picked(null);setting=true;draw();
+      ctx.pill(`${n}판 · 정답 정하기`);ctx.picked(null);setting=true;draw();
       await line(null,n===1?'정답 수식을 몰래 만드십시오. 숫자 넷은 모두 달라야 합니다.':`${n}번째 판입니다. 새 정답을 만드십시오.`);
       const mine=ctx.auto?(await ctx.wait(100),eqBotSecret(S)):await ask('set');
       ctx.picked(me.id);await ctx.think(op.id,700+ctx.R()*900);ctx.picked(op.id);
