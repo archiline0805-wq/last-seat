@@ -119,6 +119,7 @@ LS.register({
 .reversi-side .reversi-st{width:22px;height:22px;flex:none}
 .reversi-side div{min-width:0;line-height:1.2}
 .reversi-side b{display:block;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.reversi-side .reversi-lv{font-style:normal;font-weight:600;font-size:10.5px;color:var(--mu);margin-left:5px}
 .reversi-side small{display:block;font-size:11px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .reversi-mid{flex:none;display:grid;place-items:center;text-align:center;min-width:40px;line-height:1.1}
 .reversi-mid b{font-size:18px;color:var(--gold2);font-weight:900}.reversi-mid small{font-size:11px;color:var(--mu)}
@@ -153,7 +154,7 @@ button.reversi-can{cursor:pointer}button.reversi-can:active{background:#2a6e55}
     ctx.body.innerHTML=`<div class="reversi-wrap"><div class="reversi-info"></div><div class="reversi-bd"></div></div>`;
     const wrap=ctx.body.firstChild,info=wrap.querySelector('.reversi-info'),bd=wrap.querySelector('.reversi-bd');
     wrap.appendChild(ctx.talk);
-    const side=p=>{const c=rvCount(S.b);return`<div class="reversi-side${S.turn===p&&!S.over?' reversi-turn':''}">${rvSt(p)}<div><b>${esc(who(p).name)}</b><small>${p===1?'검은 돌':'흰 돌'} ${c[p]}개${p===mine?'':' · '+RV_LVN[lv]}</small></div></div>`};
+    const side=p=>{const c=rvCount(S.b);return`<div class="reversi-side${S.turn===p&&!S.over?' reversi-turn':''}">${rvSt(p)}<div><b>${esc(who(p).name)}${p===mine?'':`<i class="reversi-lv">${RV_LVN[lv]}</i>`}</b><small>${p===1?'검은 돌':'흰 돌'} ${c[p]}개</small></div></div>`};
     const lab=(i,v,can)=>`${'abcdef'[i%6]}${(i/6|0)+1} ${v?v===mine?'내 돌':'상대 돌':can?'둘 수 있는 빈 칸':'빈 칸'}`;
     // o.can=둘 수 있는 칸(내 차례), o.put=방금 놓은 칸, o.f=뒤집힌 칸(차례대로 뒤집힘)
     const draw=(o={})=>{const can=o.can||new Set();
