@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090a0e">
+<meta name="color-scheme" content="dark">
+<title>라스트 시트 주소가 바뀌었어요 — lastseatgame.github.io</title>
+<meta name="description" content="라스트 시트 LAST SEAT가 새 주소 lastseatgame.github.io 로 옮겼어요.">
+<link rel="canonical" href="https://lastseatgame.github.io/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23090a0e'/%3E%3C/svg%3E">
+<style>
+html{background:#090a0e}
+body{margin:0;min-height:100svh;display:grid;place-items:center;color:#ece6d8;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR","Malgun Gothic",sans-serif;word-break:keep-all;line-height:1.55}
+main{width:100%;max-width:440px;box-sizing:border-box;padding:32px 20px;text-align:center}
+.k{margin:0;font-size:12px;letter-spacing:.3em;color:#c9a45c;font-weight:700}
+h1{margin:10px 0 18px;font-size:23px;color:#ecd29a}
+.addr{display:block;padding:14px 10px;border:1px solid rgba(201,164,92,.45);border-radius:12px;background:rgba(255,255,255,.04);font-size:19px;font-weight:800;color:#ecd29a;text-decoration:none;overflow-wrap:anywhere}
+.cta{display:flex;align-items:center;justify-content:center;min-height:50px;margin-top:12px;border-radius:10px;font-weight:900;font-size:16px;color:#1a140a;background:linear-gradient(180deg,#e6c47f,#b38a45);text-decoration:none}
+#cd{margin:10px 0 0;font-size:13.5px;color:#8e8a80}
+ul{margin:22px 0 0;padding:14px 16px 14px 32px;text-align:left;font-size:14px;color:#c9c3b6;border-top:1px solid rgba(201,164,92,.2)}
+li+li{margin-top:4px}
+</style>
+</head>
+<body>
+<main>
+<p class="k">LAST SEAT</p>
+<h1>라스트 시트 주소가 바뀌었어요</h1>
+<a class="addr" data-go href="https://lastseatgame.github.io/">lastseatgame.github.io</a>
+<a class="cta" data-go href="https://lastseatgame.github.io/">새 주소로 가기</a>
+<p id="cd" role="status">5초 뒤 새 주소로 넘어가요.</p>
+<ul>
+<li>이 기기에 있던 기록과 별명도 함께 옮겨요.</li>
+<li>가입한 분은 새 주소에서 한 번만 다시 로그인해 주세요. 기록은 계정에 그대로 있어요.</li>
+<li>즐겨찾기나 홈 화면 바로가기는 새 주소로 다시 저장해 주세요.</li>
+</ul>
+</main>
+<script>
+// 옛 주소(archiline0805-wq.github.io/last-seat) 안내, 2026-12-13 주소 이전. index.html·games.html·404.html이 모두 이 파일.
+// 친구 초대(?room=)는 그대로 붙이고, 첫 화면으로 갈 땐 이 기기 기록을 #mv=에 담아 넘긴다(# 뒤는 서버로 안 감). 받는 쪽은 새 index.html 첫 스크립트
+const NEW='https://lastseatgame.github.io/';
+const K=['lastseat_rec','lastseat_games','lastseat_surv_rec','lastseat_surv','lastseat_nick','lastseat_guest','ls_coach','ls_note','ls_olhide'];
+const page=/\/games\.html$/.test(location.pathname)?'games.html':'';
+const d={};
+try{for(const k of K){const v=localStorage.getItem(k);if(v!==null&&v.length<=15000)d[k]=v}}catch(e){}
+const url=NEW+page+location.search+(page===''&&Object.keys(d).length?'#mv='+encodeURIComponent(JSON.stringify(d)):'');
+for(const a of document.querySelectorAll('[data-go]'))a.href=url;
+let n=5;const cd=document.getElementById('cd');
+const t=setInterval(()=>{if(--n>0){cd.textContent=n+'초 뒤 새 주소로 넘어가요.';return}clearInterval(t);location.replace(url)},1000);
+</script>
+</body>
+</html>
